@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Clapperboard, Dices } from "lucide-react";
+import {
+  ArrowLeft,
+  Clapperboard,
+  Clock,
+  Dices,
+  MonitorPlay,
+  Play,
+} from "lucide-react";
 import { ThemeProvider } from "@/components/ghad/theme";
+import { Poster } from "@/components/christmas/movies/Poster";
 import { ShareLink } from "@/components/christmas/movies/ShareLink";
+import movies from "@/components/christmas/movies/movies.module.css";
 import styles from "@/components/christmas/christmas.module.css";
 import { readAsk, writeAsk } from "@/domain/christmas/discover";
 import {
+  FILMS,
   KINDS,
   NIGHT_IN,
   WATCHING,
@@ -18,6 +28,12 @@ import {
   type Kind,
   type Watching,
 } from "@/domain/christmas/movies";
+import {
+  featuredFilm,
+  posterFor,
+  trailerUrl,
+  whereToWatchUrl,
+} from "@/domain/christmas/posters";
 
 export const metadata: Metadata = {
   title: "Christmas movies — Go Have a Christmas",
@@ -74,7 +90,7 @@ export default async function ChristmasMoviesPage({
     <ThemeProvider className="block">
       <main className={`${styles.page} min-h-screen pb-28`}>
         <header className={styles.night}>
-          <div className="mx-auto max-w-4xl px-4 pt-4 pb-6 sm:px-6 sm:pt-8">
+          <div className="mx-auto max-w-5xl px-4 pt-4 pb-5 sm:px-6 sm:pt-8">
             <Link
               href={`/christmas${place ? `?${place}` : ""}`}
               className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-bold text-white/90 hover:text-white"
@@ -94,10 +110,16 @@ export default async function ChristmasMoviesPage({
               and we&apos;ll pick three.
             </p>
           </div>
+          <div className={movies.snowfall} aria-hidden />
+          <Featured
+            film={featuredFilm(FILMS, new Date())}
+            href={href}
+            who={who}
+          />
           <div className={styles.lights} aria-hidden />
         </header>
 
-        <div className="mx-auto max-w-4xl space-y-10 px-4 pt-6 sm:px-6">
+        <div className="mx-auto max-w-5xl space-y-10 overflow-x-clip px-4 pt-6 sm:px-6">
           <section
             id="movie-night"
             className="scroll-mt-20 rounded-[26px] bg-white p-5 ring-1 ring-black/5 sm:p-6"
@@ -175,7 +197,7 @@ export default async function ChristmasMoviesPage({
                         Any.
                       </p>
                     ) : (
-                      <ul className="grid gap-3 sm:grid-cols-3">
+                      <ul className={movies.shelf}>
                         {three.films.map((f) => (
                           <li key={f.id}>
                             <FilmCard
@@ -202,11 +224,32 @@ export default async function ChristmasMoviesPage({
             )}
           </section>
 
+          <nav
+            aria-label="Kinds of Christmas film"
+            className={`${movies.chips} sticky top-0 z-10 -mt-4 bg-[#fbf6ec]/95 backdrop-blur`}
+            data-testid="kind-nav"
+          >
+            {KINDS.map((k) => (
+              <a
+                key={k.id}
+                href={`#shelf-${k.id}`}
+                className="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm font-bold ring-1 ring-black/10 hover:ring-black/30"
+                data-testid={`jump-${k.id}`}
+              >
+                <span aria-hidden className="mr-1.5">
+                  {k.emoji}
+                </span>
+                {k.label.replace(" movies", "")}
+              </a>
+            ))}
+          </nav>
+
           {KINDS.map((k) => (
             <section
               key={k.id}
               aria-labelledby={`shelf-${k.id}`}
               data-testid={`shelf-${k.id}`}
+              className="scroll-mt-16"
             >
               <h2
                 id={`shelf-${k.id}`}
@@ -215,9 +258,9 @@ export default async function ChristmasMoviesPage({
                 <span aria-hidden>{k.emoji}</span> {k.label}
               </h2>
               <p className="text-base text-[var(--gh-ink-soft)]">{k.line}</p>
-              <ul className="-mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6">
+              <ul className={`${movies.shelf} mt-3`}>
                 {shelf(k.id).map((f) => (
-                  <li key={f.id} className="w-[15.5rem] shrink-0 snap-start">
+                  <li key={f.id}>
                     <FilmCard
                       film={f}
                       choose={href({ who: who ?? "grownups", film: f.id })}
@@ -232,17 +275,27 @@ export default async function ChristmasMoviesPage({
             className="max-w-3xl text-sm text-[var(--gh-ink-soft)]"
             data-testid="no-streaming"
           >
-            Where to watch: we don&apos;t list what&apos;s streaming in Canada —
-            it changes every season and we won&apos;t guess. Check the apps you
-            already have, borrow it from the library, or{" "}
+            Where to watch: every film has a{" "}
+            <em className="font-semibold not-italic">
+              Where to watch in Canada
+            </em>{" "}
+            link that opens JustWatch&apos;s live Canadian listing. Passport has
+            no streaming feed of its own — it changes every season and we
+            won&apos;t guess — so the answer you get is the current one. Or
+            borrow it from the library, or{" "}
             <Link
               href={nightOut}
               className="font-semibold underline underline-offset-4"
             >
               make it a night out at the cinema
             </Link>
-            . Ratings are the US MPA&apos;s where it rated the film; runtimes
-            are about.
+            . Ratings are the US MPA&apos;s where it rated the film (NR: made
+            for television, or not rated); runtimes are about. Posters of{" "}
+            {FILMS.filter((f) => posterFor(f.id))
+              .map((f) => f.title)
+              .join(", ")}{" "}
+            are public domain, from Wikimedia Commons; other films wear designed
+            key art until a poster can be licensed.
           </p>
         </div>
       </main>
@@ -278,14 +331,64 @@ function Chip({
   );
 }
 
-function facts(f: ChristmasFilm): string {
-  return [
-    String(f.year),
-    `about ${f.runtimeMinutes} min`,
-    f.certification ? `${f.certification.code}` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+function Rating({ film }: { readonly film: ChristmasFilm }) {
+  return (
+    <span
+      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-extrabold ring-1 ring-current/40"
+      title={
+        film.certification
+          ? `Rated ${film.certification.code} by the MPA`
+          : "Not rated by the MPA (made for television, or unrated)"
+      }
+      data-testid="rating"
+    >
+      {film.certification ? film.certification.code : "NR"}
+    </span>
+  );
+}
+
+function Meta({ film }: { readonly film: ChristmasFilm }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--gh-ink-soft)]">
+      <span>{film.year}</span>
+      <span aria-hidden>·</span>
+      <span className="inline-flex items-center gap-1">
+        <Clock className="h-3.5 w-3.5" aria-hidden />
+        about {film.runtimeMinutes} min
+      </span>
+      <Rating film={film} />
+    </p>
+  );
+}
+
+function WhereToWatch({ film }: { readonly film: ChristmasFilm }) {
+  return (
+    <a
+      href={whereToWatchUrl(film)}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+      data-testid="where-to-watch"
+    >
+      <MonitorPlay className="h-4 w-4" aria-hidden />
+      Where to watch in Canada
+    </a>
+  );
+}
+
+function Trailer({ film }: { readonly film: ChristmasFilm }) {
+  return (
+    <a
+      href={trailerUrl(film)}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+      data-testid="trailer"
+    >
+      <Play className="h-4 w-4" aria-hidden />
+      {film.trailerId ? "Trailer" : "Find the trailer"}
+    </a>
+  );
 }
 
 function FilmCard({
@@ -296,36 +399,87 @@ function FilmCard({
   readonly choose: string;
 }) {
   return (
-    <article
-      className="flex h-full flex-col rounded-[20px] bg-[#fffaf0] p-4 ring-1 ring-black/10"
-      data-testid="film"
-      data-film={film.id}
-    >
-      <h3 className="text-lg leading-tight font-extrabold">{film.title}</h3>
-      <p className="mt-0.5 text-sm text-[var(--gh-ink-soft)]">{facts(film)}</p>
-      <p className="mt-2 flex-1 text-base">{film.line}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Link
-          href={choose}
-          className="inline-flex min-h-11 items-center rounded-full bg-[#b3242f] px-4 text-sm font-bold text-white hover:brightness-110"
-          data-testid="choose-film"
-        >
-          Watch this tonight
-        </Link>
-        <a
-          href={
-            film.trailerId
-              ? `https://www.youtube.com/watch?v=${film.trailerId}`
-              : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${film.title} ${film.year} trailer`)}`
-          }
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex min-h-11 items-center px-2 text-sm font-semibold underline underline-offset-4"
-        >
-          {film.trailerId ? "Trailer" : "Find the trailer"}
-        </a>
+    <article className={movies.card} data-testid="film" data-film={film.id}>
+      <Link
+        href={choose}
+        aria-label={`Watch ${film.title} tonight`}
+        tabIndex={-1}
+      >
+        <Poster film={film} />
+      </Link>
+      <h3 className="mt-2.5 text-base leading-tight font-extrabold">
+        {film.title}
+      </h3>
+      <Meta film={film} />
+      <p className={`${movies.clamp} mt-1.5 flex-1 text-sm`}>{film.line}</p>
+      <Link
+        href={choose}
+        className="mt-2 inline-flex min-h-11 items-center justify-center rounded-full bg-[#b3242f] px-4 text-sm font-bold text-white hover:brightness-110"
+        data-testid="choose-film"
+      >
+        Watch tonight
+      </Link>
+      <div className="flex flex-wrap gap-x-3">
+        <Trailer film={film} />
+        <WhereToWatch film={film} />
       </div>
     </article>
+  );
+}
+
+/** Today's film, large, at the top: the one to put on if you can't choose. */
+function Featured({
+  film,
+  href,
+  who,
+}: {
+  readonly film: ChristmasFilm;
+  readonly href: (q: Record<string, string | number | undefined>) => string;
+  readonly who: Watching | undefined;
+}) {
+  return (
+    <section
+      aria-label="Featured Christmas movie"
+      className="mx-auto max-w-5xl px-4 pb-8 sm:px-6"
+      data-testid="featured"
+      data-film={film.id}
+    >
+      <p className="mb-3 text-xs font-bold tracking-[0.18em] text-[#ffd98a] uppercase">
+        Tonight&apos;s feature
+      </p>
+      <div className="flex gap-4 sm:gap-8">
+        <div className="w-[8.5rem] shrink-0 sm:w-56">
+          <Poster film={film} priority />
+        </div>
+        <div className="min-w-0 flex-1 self-center text-white">
+          <h2 className="ghad-display text-[1.7rem] leading-[1] font-extrabold tracking-[-0.03em] text-balance sm:text-5xl">
+            {film.title}
+          </h2>
+          <div className="mt-2 text-white/85 [&_p]:text-white/85">
+            <Meta film={film} />
+          </div>
+          <p className="mt-2 hidden max-w-lg text-base text-white/90 sm:block">
+            {film.line}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link
+              href={href({ who: who ?? "family", film: film.id })}
+              className="inline-flex min-h-12 items-center rounded-full bg-[#ffd98a] px-5 font-bold text-[#082319] hover:brightness-105"
+              data-testid="choose-featured"
+            >
+              Watch tonight
+            </Link>
+            <span className="[&_a]:text-white">
+              <Trailer film={film} />
+            </span>
+          </div>
+        </div>
+      </div>
+      <p className="mt-3 text-base text-white/90 sm:hidden">{film.line}</p>
+      <div className="mt-1 [&_a]:text-white">
+        <WhereToWatch film={film} />
+      </div>
+    </section>
   );
 }
 
@@ -343,21 +497,47 @@ function Tonight({
       <p className="text-xs font-bold tracking-[0.16em] text-[#b3242f] uppercase">
         Tonight&apos;s movie night
       </p>
-      <h2 className="ghad-display mt-1 text-3xl leading-tight font-extrabold">
-        {film.title}
-      </h2>
-      <p className="text-sm text-[var(--gh-ink-soft)]">{facts(film)}</p>
-      <p className="mt-2 text-base">{film.line}</p>
+      <div className="mt-2 flex gap-4 sm:gap-6">
+        <div className="w-28 shrink-0 sm:w-44">
+          <Poster film={film} priority />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="ghad-display text-3xl leading-tight font-extrabold text-balance">
+            {film.title}
+          </h2>
+          <Meta film={film} />
+          <p className="mt-2 text-base">{film.line}</p>
+          <div className="mt-2 flex flex-wrap gap-x-4">
+            <Trailer film={film} />
+          </div>
+        </div>
+      </div>
+      <div
+        className="mt-4 rounded-2xl bg-[#f6f1e6] p-4"
+        data-testid="tonight-where"
+      >
+        <h3 className="font-extrabold">Where to watch in Canada</h3>
+        <p className="mt-0.5 text-sm text-[var(--gh-ink-soft)]">
+          Streaming changes every season, so we open the live Canadian listing
+          for {film.title} rather than guess.
+        </p>
+        <a
+          href={whereToWatchUrl(film)}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#0f3b2b] px-5 font-bold text-white hover:brightness-110"
+          data-testid="tonight-where-link"
+        >
+          <MonitorPlay className="h-5 w-5" aria-hidden />
+          See where it&apos;s streaming
+        </a>
+      </div>
       <h3 className="mt-4 font-extrabold">Around it — ideas, not listings</h3>
       <ul className="mt-1 list-disc space-y-1 pl-5 text-base">
         {NIGHT_IN.map((i) => (
           <li key={i}>{i}</li>
         ))}
       </ul>
-      <p className="mt-3 text-sm text-[var(--gh-ink-soft)]">
-        Where to watch: check the apps you already have, or the library. We
-        don&apos;t list Canadian streaming.
-      </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <ShareLink
           title={`Movie night: ${film.title}`}

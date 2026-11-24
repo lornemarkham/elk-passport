@@ -74,3 +74,34 @@ test("My Christmas List names what was added on this phone, and lets it go", asy
   await page.getByTestId("list-added-remove").click();
   await expect(added).toHaveCount(0);
 });
+
+test("movies are poster-first: featured film, real public-domain posters, details, Canadian where-to-watch, no sideways page", async ({
+  page,
+}) => {
+  await page.goto("/christmas/movies?at=vernon");
+  await expect(page.getByTestId("featured")).toBeVisible();
+  const shelf = page.getByTestId("shelf-classic");
+  await shelf.scrollIntoViewIfNeeded();
+  const wonderful = shelf.locator('[data-film="wonderful-life"]');
+  await expect(wonderful.getByTestId("poster")).toHaveAttribute(
+    "data-poster",
+    "real",
+  );
+  await expect(wonderful).toContainText("1946");
+  await expect(wonderful).toContainText(/about \d+ min/);
+  await expect(wonderful.getByTestId("rating")).toBeVisible();
+  await expect(wonderful.getByTestId("where-to-watch")).toHaveAttribute(
+    "href",
+    /justwatch\.com\/ca\/search/,
+  );
+  await expect(wonderful.getByTestId("trailer")).toHaveAttribute(
+    "href",
+    /youtube\.com/,
+  );
+  for (const k of ["family", "comedy", "romance", "classic", "animated"])
+    await expect(page.getByTestId(`jump-${k}`)).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+});
