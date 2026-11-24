@@ -14,11 +14,12 @@ import { filmById, type Audience, type Film } from "@/lib/movies/catalogue";
  * audience ceiling, and one authored line. The Nightmare Before Christmas is
  * October's own entry, read from its catalogue, verified trailer and all.
  *
- * **There is no streaming availability.** Passport has no licensing feed for
- * Canada, and which app carries a film changes every season; a guess would be
- * an invented fact. The page says so, and points at the apps a person already
- * has, the library, or a cinema stop on a planned night out (Atlas finds the
- * cinema; showtimes are the cinema's own).
+ * **Streaming availability is not in this file.** Which service carries a
+ * film changes every season, so it is read live, for Canada only, from
+ * `streaming/` and carries the date it was checked. A film we could not check
+ * is "not confirmed", never guessed. This list holds no service name, price
+ * or showtime (the test below keeps it so); a cinema stop on a planned night
+ * out is Atlas's, and showtimes are the cinema's own.
  *
  * Runtimes are rounded to the minute as commonly published and shown as
  * "about"; an edition can differ by a few minutes.
@@ -411,9 +412,14 @@ export function threeFor(
   who: Watching,
   kind: Kind | undefined,
   round = 0,
+  /** Only these film ids (those confirmed to stream in Canada), if given. */
+  only?: ReadonlySet<string>,
 ): { films: ChristmasFilm[]; of: number } {
   const fit = FILMS.filter(
-    (f) => suits(f, who) && (!kind || f.kinds.includes(kind)),
+    (f) =>
+      suits(f, who) &&
+      (!kind || f.kinds.includes(kind)) &&
+      (!only || only.has(f.id)),
   )
     // A date leads with the romances; the comedies follow.
     .map((f, i) => ({ f, i }))

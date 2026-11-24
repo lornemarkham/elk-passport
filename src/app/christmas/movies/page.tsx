@@ -1,13 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Clapperboard,
-  Clock,
-  Dices,
-  MonitorPlay,
-  Play,
-} from "lucide-react";
+import { ArrowLeft, Clapperboard, Clock, Dices, Play } from "lucide-react";
 import { ThemeProvider } from "@/components/ghad/theme";
 import { Poster } from "@/components/christmas/movies/Poster";
 import { ShareLink } from "@/components/christmas/movies/ShareLink";
@@ -32,8 +25,15 @@ import {
   featuredFilm,
   posterFor,
   trailerUrl,
-  whereToWatchUrl,
 } from "@/domain/christmas/posters";
+import { availabilityFor } from "@/domain/christmas/streaming/service";
+import {
+  streamsTonight,
+  usable,
+  type Availability,
+} from "@/domain/christmas/streaming/model";
+import { TMDB_ATTRIBUTION } from "@/domain/christmas/streaming/tmdb";
+import { WhereCompact, WhereFull } from "@/components/christmas/movies/Where";
 
 export const metadata: Metadata = {
   title: "Christmas movies — Go Have a Christmas",
@@ -52,10 +52,12 @@ const one = (v: string | string[] | undefined) =>
  * tonight's plan with a few ideas around it. Every choice is in the address,
  * so the plan is shared as a link and reopened from it — no account.
  *
- * Below it, the shelves the brief names. No film says where it is
- * streaming: Passport has no Canadian availability feed and will not guess
- * (`src/domain/christmas/movies.ts`). A night out goes to the planner, which
- * finds a real cinema through Atlas and says showtimes are the cinema's own.
+ * Below it, the shelves the brief names. Every film says where it can be
+ * watched **in Canada**, in the words it is allowed (included with a
+ * subscription, free with ads, rent, buy), with the date it was checked and
+ * "not confirmed" when it was not (`streaming/`). A night out goes to the
+ * planner, which finds a real cinema through Atlas and says showtimes are
+ * the cinema's own.
  */
 export default async function ChristmasMoviesPage({
   searchParams,
@@ -72,15 +74,32 @@ export default async function ChristmasMoviesPage({
     ? (one(params.kind) as Kind)
     : undefined;
   const round = Math.max(0, Math.min(99, Number(one(params.r)) || 0));
+  const now = new Date();
+  const raw = await availabilityFor(FILMS);
+  const avail = (f: ChristmasFilm): Availability =>
+    usable(raw.get(f.id), f.id, now);
+  const streaming = FILMS.filter((f) => streamsTonight(avail(f)));
+  const wantStream = one(params.stream) === "1";
+  // "Only what I can stream" needs something confirmed to filter by.
+  const stream = wantStream && streaming.length > 0;
   const chosen = filmFor(one(params.film));
   const href = (q: Record<string, string | number | undefined>) => {
     const u = new URLSearchParams(place);
+    if (stream) u.set("stream", "1");
     for (const [k, v] of Object.entries(q))
       if (v !== undefined && v !== "") u.set(k, String(v));
+    if (q.stream === "") u.delete("stream");
     const s = u.toString();
     return `/christmas/movies${s ? `?${s}` : ""}#movie-night`;
   };
-  const three = who ? threeFor(who, kind, round) : null;
+  const three = who
+    ? threeFor(
+        who,
+        kind,
+        round,
+        stream ? new Set(streaming.map((f) => f.id)) : undefined,
+      )
+    : null;
   const nightOut = `/christmas/itinerary?${new URLSearchParams({
     say: "dinner and a movie",
     ...(at ? { at } : {}),
@@ -111,11 +130,18 @@ export default async function ChristmasMoviesPage({
             </p>
           </div>
           <div className={movies.snowfall} aria-hidden />
-          <Featured
-            film={featuredFilm(FILMS, new Date())}
-            href={href}
-            who={who}
-          />
+          {(() => {
+            const film = featuredFilm(FILMS, now);
+            return (
+              <Featured
+                film={film}
+                a={avail(film)}
+                now={now}
+                href={href}
+                who={who}
+              />
+            );
+          })()}
           <div className={styles.lights} aria-hidden />
         </header>
 
@@ -128,6 +154,8 @@ export default async function ChristmasMoviesPage({
             {chosen ? (
               <Tonight
                 film={chosen}
+                a={avail(chosen)}
+                now={now}
                 again={href({ who, kind, r: round })}
                 nightOut={nightOut}
               />
@@ -189,6 +217,23 @@ export default async function ChristmasMoviesPage({
                     </div>
                   </>
                 )}
+                {who && streaming.length > 0 && (
+                  <div className="mt-4">
+                    <Chip
+                      href={href({ who, kind, stream: stream ? "" : "1" })}
+                      on={stream}
+                      testId="only-streaming"
+                    >
+                      📺 Only films I can stream or watch free
+                    </Chip>
+                  </div>
+                )}
+                {wantStream && !stream && who && (
+                  <p className="mt-3 text-sm" data-testid="stream-unconfirmed">
+                    We can&apos;t confirm what&apos;s streaming in Canada right
+                    now, so these picks aren&apos;t filtered by service.
+                  </p>
+                )}
                 {three && (
                   <div className="mt-5" data-testid="three">
                     {three.films.length === 0 ? (
@@ -202,6 +247,8 @@ export default async function ChristmasMoviesPage({
                           <li key={f.id}>
                             <FilmCard
                               film={f}
+                              a={avail(f)}
+                              now={now}
                               choose={href({ who, kind, r: round, film: f.id })}
                             />
                           </li>
@@ -223,6 +270,36 @@ export default async function ChristmasMoviesPage({
               </>
             )}
           </section>
+
+          {streaming.length > 0 && (
+            <section
+              aria-labelledby="shelf-streaming"
+              data-testid="shelf-streaming"
+              className="scroll-mt-16"
+            >
+              <h2
+                id="shelf-streaming"
+                className="ghad-display text-2xl leading-tight font-extrabold"
+              >
+                <span aria-hidden>📺</span> Streaming in Canada now
+              </h2>
+              <p className="text-base text-[var(--gh-ink-soft)]">
+                On a subscription or free right now, as of the last check.
+              </p>
+              <ul className={`${movies.shelf} mt-3`}>
+                {streaming.slice(0, 10).map((f) => (
+                  <li key={f.id}>
+                    <FilmCard
+                      film={f}
+                      a={avail(f)}
+                      now={now}
+                      choose={href({ who: who ?? "grownups", film: f.id })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <nav
             aria-label="Kinds of Christmas film"
@@ -263,6 +340,8 @@ export default async function ChristmasMoviesPage({
                   <li key={f.id}>
                     <FilmCard
                       film={f}
+                      a={avail(f)}
+                      now={now}
                       choose={href({ who: who ?? "grownups", film: f.id })}
                     />
                   </li>
@@ -275,14 +354,12 @@ export default async function ChristmasMoviesPage({
             className="max-w-3xl text-sm text-[var(--gh-ink-soft)]"
             data-testid="no-streaming"
           >
-            Where to watch: every film has a{" "}
-            <em className="font-semibold not-italic">
-              Where to watch in Canada
-            </em>{" "}
-            link that opens JustWatch&apos;s live Canadian listing. Passport has
-            no streaming feed of its own — it changes every season and we
-            won&apos;t guess — so the answer you get is the current one. Or
-            borrow it from the library, or{" "}
+            Where to watch: Canadian availability only, with the date we last
+            checked. Services change what they carry every season, so a film we
+            couldn&apos;t check says &ldquo;not confirmed&rdquo; and we
+            won&apos;t guess. Subscription means a plan you already pay for;
+            rent and buy cost extra. {TMDB_ATTRIBUTION} You can also borrow a
+            film from the library, or{" "}
             <Link
               href={nightOut}
               className="font-semibold underline underline-offset-4"
@@ -361,21 +438,6 @@ function Meta({ film }: { readonly film: ChristmasFilm }) {
   );
 }
 
-function WhereToWatch({ film }: { readonly film: ChristmasFilm }) {
-  return (
-    <a
-      href={whereToWatchUrl(film)}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
-      data-testid="where-to-watch"
-    >
-      <MonitorPlay className="h-4 w-4" aria-hidden />
-      Where to watch in Canada
-    </a>
-  );
-}
-
 function Trailer({ film }: { readonly film: ChristmasFilm }) {
   return (
     <a
@@ -393,9 +455,13 @@ function Trailer({ film }: { readonly film: ChristmasFilm }) {
 
 function FilmCard({
   film,
+  a,
+  now,
   choose,
 }: {
   readonly film: ChristmasFilm;
+  readonly a: Availability;
+  readonly now: Date;
   readonly choose: string;
 }) {
   return (
@@ -419,9 +485,9 @@ function FilmCard({
       >
         Watch tonight
       </Link>
+      <WhereCompact film={film} a={a} now={now} />
       <div className="flex flex-wrap gap-x-3">
         <Trailer film={film} />
-        <WhereToWatch film={film} />
       </div>
     </article>
   );
@@ -430,10 +496,14 @@ function FilmCard({
 /** Today's film, large, at the top: the one to put on if you can't choose. */
 function Featured({
   film,
+  a,
+  now,
   href,
   who,
 }: {
   readonly film: ChristmasFilm;
+  readonly a: Availability;
+  readonly now: Date;
   readonly href: (q: Record<string, string | number | undefined>) => string;
   readonly who: Watching | undefined;
 }) {
@@ -476,8 +546,8 @@ function Featured({
         </div>
       </div>
       <p className="mt-3 text-base text-white/90 sm:hidden">{film.line}</p>
-      <div className="mt-1 [&_a]:text-white">
-        <WhereToWatch film={film} />
+      <div className="mt-1 text-white [&_a]:text-white">
+        <WhereCompact film={film} a={a} now={now} />
       </div>
     </section>
   );
@@ -485,10 +555,14 @@ function Featured({
 
 function Tonight({
   film,
+  a,
+  now,
   again,
   nightOut,
 }: {
   readonly film: ChristmasFilm;
+  readonly a: Availability;
+  readonly now: Date;
   readonly again: string;
   readonly nightOut: string;
 }) {
@@ -512,26 +586,7 @@ function Tonight({
           </div>
         </div>
       </div>
-      <div
-        className="mt-4 rounded-2xl bg-[#f6f1e6] p-4"
-        data-testid="tonight-where"
-      >
-        <h3 className="font-extrabold">Where to watch in Canada</h3>
-        <p className="mt-0.5 text-sm text-[var(--gh-ink-soft)]">
-          Streaming changes every season, so we open the live Canadian listing
-          for {film.title} rather than guess.
-        </p>
-        <a
-          href={whereToWatchUrl(film)}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-2 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#0f3b2b] px-5 font-bold text-white hover:brightness-110"
-          data-testid="tonight-where-link"
-        >
-          <MonitorPlay className="h-5 w-5" aria-hidden />
-          See where it&apos;s streaming
-        </a>
-      </div>
+      <WhereFull film={film} a={a} now={now} />
       <h3 className="mt-4 font-extrabold">Around it — ideas, not listings</h3>
       <ul className="mt-1 list-disc space-y-1 pl-5 text-base">
         {NIGHT_IN.map((i) => (

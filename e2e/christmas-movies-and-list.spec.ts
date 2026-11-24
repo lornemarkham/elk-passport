@@ -92,7 +92,9 @@ test("movies are poster-first: featured film, real public-domain posters, detail
   await expect(wonderful.getByTestId("rating")).toBeVisible();
   await expect(wonderful.getByTestId("where-to-watch")).toHaveAttribute(
     "href",
-    /justwatch\.com\/ca\/search/,
+    // A title-specific Canadian listing when availability was read; otherwise
+    // JustWatch Canada's search for the exact title.
+    /justwatch\.com\/ca\/search|themoviedb\.org\/movie\/.*locale=CA/,
   );
   await expect(wonderful.getByTestId("trailer")).toHaveAttribute(
     "href",
@@ -104,4 +106,117 @@ test("movies are poster-first: featured film, real public-domain posters, detail
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+/**
+ * **Canadian streaming availability** (M1078). Without a key the page must
+ * say "not confirmed" and still give a working Canadian link. With
+ * `E2E_TMDB_MOCK=1`, Passport runs against `e2e/support/tmdb-mock.mjs`.
+ */
+const WITH_TMDB = process.env.E2E_TMDB_MOCK === "1";
+
+test("without a streaming source, every film says not confirmed and still links to the Canadian listing", async ({
+  page,
+}) => {
+  test.skip(WITH_TMDB, "runs only against a server with no TMDB key");
+  await page.goto("/christmas/movies?at=vernon");
+  const film = page.locator('[data-testid="shelf-family"] [data-film="elf"]');
+  await expect(film.getByTestId("availability")).toHaveAttribute(
+    "data-status",
+    "unknown",
+  );
+  await expect(film.getByTestId("availability-headline")).toHaveText(
+    "Availability not confirmed",
+  );
+  await expect(film.getByTestId("where-to-watch")).toHaveAttribute(
+    "href",
+    /justwatch\.com\/ca\/search/,
+  );
+  await expect(page.getByTestId("shelf-streaming")).toHaveCount(0);
+  await page.goto("/christmas/movies?at=vernon&who=family&film=elf");
+  await expect(page.getByTestId("unknown-note")).toBeVisible();
+  await expect(page.getByTestId("checked-at")).toHaveCount(0);
+  // "Only what I can stream" never appears with nothing to filter by.
+  await page.goto("/christmas/movies?at=vernon&who=family&stream=1");
+  await expect(page.getByTestId("only-streaming")).toHaveCount(0);
+  await expect(page.getByTestId("stream-unconfirmed")).toBeVisible();
+  await expect(page.getByTestId("three").getByTestId("film")).toHaveCount(3);
+});
+
+test("with availability: Canadian offers in their own words, dated, never US-only", async ({
+  page,
+}) => {
+  test.skip(!WITH_TMDB, "needs the TMDB stand-in");
+  await page.goto("/christmas/movies?at=vernon&who=family&film=elf");
+  const where = page.getByTestId("tonight-where");
+  await expect(where).toHaveAttribute("data-streams", "true");
+  await expect(where.getByTestId("tonight-headline")).toHaveText(
+    "Included with Crave",
+  );
+  await expect(
+    where.getByTestId("offers-subscription").getByTestId("offer"),
+  ).toHaveText(["Crave"]);
+  await expect(
+    where.getByTestId("offers-rent").getByTestId("offer"),
+  ).toHaveText(["Apple TV"]);
+  await expect(where.getByTestId("offers-free-ads")).toHaveCount(0);
+  await expect(where.getByTestId("checked-at")).toContainText(
+    /Checked \w+ \d+/,
+  );
+  await expect(where.getByTestId("tonight-where-link")).toHaveAttribute(
+    "href",
+    /themoviedb\.org\/movie\/1-elf\/watch\?locale=CA/,
+  );
+
+  // Free with ads is not "included"; renting is not free.
+  await page.goto(
+    "/christmas/movies?at=vernon&who=grownups&film=wonderful-life",
+  );
+  const wl = page.getByTestId("tonight-where");
+  await expect(wl.getByTestId("tonight-headline")).toHaveText(
+    "Free with ads on Tubi TV",
+  );
+  await expect(wl.getByTestId("offers-subscription")).toHaveCount(0);
+  await expect(wl.getByTestId("offers-rent")).toContainText("Google Play");
+
+  // A film only a US service carries is not Canadian availability.
+  await page.goto("/christmas/movies?at=vernon&who=family&film=home-alone");
+  const ha = page.getByTestId("tonight-where");
+  await expect(ha).toHaveAttribute("data-status", "none");
+  await expect(ha).not.toContainText("Disney");
+  await expect(ha.getByTestId("tonight-headline")).toContainText(
+    "No Canadian streaming",
+  );
+});
+
+test("with availability: a streaming shelf and an only-streaming filter", async ({
+  page,
+}) => {
+  test.skip(!WITH_TMDB, "needs the TMDB stand-in");
+  await page.goto("/christmas/movies?at=vernon");
+  const shelf = page.getByTestId("shelf-streaming");
+  await expect(shelf).toBeVisible();
+  await expect(shelf.getByTestId("film")).toHaveCount(3);
+  for (const f of await shelf.getByTestId("film").all())
+    await expect(f.getByTestId("availability")).toHaveAttribute(
+      "data-streams",
+      "true",
+    );
+  // Cards of unchecked films say so.
+  await expect(
+    page
+      .locator('[data-testid="shelf-comedy"] [data-film="scrooged"]')
+      .getByTestId("availability-headline"),
+  ).toHaveText("Availability not confirmed");
+
+  await page.goto("/christmas/movies?at=vernon&who=family");
+  await page.getByTestId("only-streaming").click();
+  await expect(page).toHaveURL(/stream=1/);
+  const picks = page.getByTestId("three").getByTestId("film");
+  await expect(picks).toHaveCount(2);
+  for (const f of await picks.all())
+    await expect(f.getByTestId("availability")).toHaveAttribute(
+      "data-streams",
+      "true",
+    );
 });

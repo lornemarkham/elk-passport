@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   Check,
+  Clapperboard,
   ExternalLink,
   Info,
   Lock,
@@ -120,6 +121,7 @@ export function AdventCalendar({
   said,
   townName,
   lightsHref,
+  moviesHref,
   plannerBase,
   outage,
 }: {
@@ -133,6 +135,7 @@ export function AdventCalendar({
   readonly said: boolean;
   readonly townName: string;
   readonly lightsHref: string;
+  readonly moviesHref: string;
   /** `/christmas/itinerary?at=…` — an idea's sentence is added to it. */
   readonly plannerBase: string;
   readonly outage: boolean;
@@ -361,6 +364,7 @@ export function AdventCalendar({
           today={today}
           townName={townName}
           lightsHref={lightsHref}
+          moviesHref={moviesHref}
           plannerBase={plannerBase}
           onSwap={() => {
             setFresh(true);
@@ -461,6 +465,7 @@ function Reveal({
   today,
   townName,
   lightsHref,
+  moviesHref,
   plannerBase,
   onSwap,
   onDone,
@@ -473,6 +478,7 @@ function Reveal({
   readonly today: string;
   readonly townName: string;
   readonly lightsHref: string;
+  readonly moviesHref: string;
   readonly plannerBase: string;
   readonly onSwap: () => void;
   readonly onDone: (o: AdventOption | undefined) => void;
@@ -720,6 +726,19 @@ function Reveal({
                 >
                   <Sparkles className="h-4 w-4 text-[#b3242f]" aria-hidden />
                   Find real places for it
+                </Link>
+              )}
+              {option.movies && (
+                <Link
+                  href={moviesHref}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 ring-1 ring-black/10"
+                  data-testid="reveal-movies"
+                >
+                  <Clapperboard
+                    className="h-4 w-4 text-[#b3242f]"
+                    aria-hidden
+                  />
+                  Pick a film — and where to stream it in Canada
                 </Link>
               )}
               {option.lights && (

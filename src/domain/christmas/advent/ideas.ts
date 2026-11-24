@@ -34,6 +34,8 @@ export interface AdventIdea {
   readonly until?: string;
   readonly plan?: string;
   readonly lights?: true;
+  /** A film night: opens Christmas movies, which says where to stream it. */
+  readonly movies?: true;
   readonly careful?: string;
 }
 
@@ -48,7 +50,7 @@ const CARRIED: Readonly<
     }
   >
 > = {
-  "movie-night": { cost: "free", interests: ["movies"] },
+  "movie-night": { cost: "free", interests: ["movies"], movies: true },
   "chinese-and-games": { cost: "inexpensive", interests: ["food"] },
   cookies: { cost: "inexpensive", interests: ["food"] },
   gingerbread: { cost: "inexpensive", interests: ["food", "crafts"] },
@@ -60,7 +62,11 @@ const CARRIED: Readonly<
     ages: "grown",
   },
   "games-night": { cost: "free", interests: [], who: ["friends", "family"] },
-  "wrap-and-watch": { cost: "free", interests: ["movies", "crafts"] },
+  "wrap-and-watch": {
+    cost: "free",
+    interests: ["movies", "crafts"],
+    movies: true,
+  },
   "letters-to-santa": {
     cost: "free",
     interests: ["santa", "crafts"],
@@ -227,6 +233,7 @@ const ADVENT_OWN: readonly AdventIdea[] = [
     cost: "inexpensive",
     who: ["family", "couple"],
     interests: ["movies", "crafts"],
+    movies: true,
     on: ["12-24"],
   },
   {
