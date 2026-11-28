@@ -124,8 +124,10 @@ export const BETHLEHEM_STAR: FeaturedEvent = {
   },
   match: ["bethlehem star"],
   image: {
-    src: "https://dq5pwpg1q8ru0.cloudfront.net/2026/11/18/19/35/39/8ee331b6-bf17-4abb-a1d4-159316023c75/Bethlehem-Star-website-graphic.png",
-    alt: "Bethlehem Star 2026 poster: camels crossing a desert under a bright star above the town of Bethlehem",
+    // The church's 2026 artwork (emmanuelvernon.ca), cropped to the picture:
+    // its date-and-time panel is left off, the times live in our own text.
+    src: "/christmas/bethlehem-star.png",
+    alt: "Bethlehem Star 2026: camels and their riders in silhouette cross a desert under a bright star above the town of Bethlehem",
     credit: "Emmanuel Baptist Church",
   },
 };

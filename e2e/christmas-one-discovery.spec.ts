@@ -61,6 +61,15 @@ test("while it runs, the Bethlehem Star has its own showcase under Don't miss", 
   await expect(star).toBeVisible();
   await expect(star.getByRole("img")).toHaveAttribute("alt", /Bethlehem/);
   await expect(star.getByRole("link", { name: /Directions/ })).toBeVisible();
+  await expect(star.getByText(/Emmanuel Baptist Church/).first()).toBeVisible();
+  // The whole artwork, uncropped: shown at its own aspect ratio.
+  const box = await star.getByRole("img").boundingBox();
+  expect(box!.width / box!.height).toBeCloseTo(462 / 313, 1);
+  await star.getByRole("img").click();
+  await expect(page).toHaveURL(/\/christmas\/event\/bethlehem-star-2026/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Bethlehem Star",
+  );
 });
 
 test("a mood sets Explore's categories and lands on Explore; Everything clears them", async ({

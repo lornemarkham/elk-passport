@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { ThemeProvider } from "@/components/ghad/theme";
+import { FeaturedEventPage } from "@/components/christmas/FeaturedEventPage";
 import { CardPhoto } from "@/components/christmas/CardPhoto";
 import { FindCard } from "@/components/christmas/FindCard";
 import { EventSave } from "@/components/christmas/EventSave";
@@ -36,6 +37,7 @@ import {
   statedPlace,
   type Ask,
 } from "@/domain/christmas/discover";
+import { FEATURED } from "@/domain/christmas/featured";
 import { expectLines } from "@/domain/christmas/eventPage";
 import { hasChristmasPicture } from "@/domain/christmas/pictures";
 import { distinctWhere, tidyWhere } from "@/domain/christmas/tidy";
@@ -82,7 +84,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const [{ experiences }, view] = await Promise.all([pool(), composed(id)]);
   const name =
-    experiences.find((e) => e.id === id)?.title ?? view?.subject.name;
+    experiences.find((e) => e.id === id)?.title ??
+    view?.subject.name ??
+    FEATURED.find((f) => f.id === id)?.title;
   return {
     title: name ? `${name} — Christmas` : "Christmas event",
     robots: { index: false, follow: false },
@@ -116,6 +120,8 @@ export default async function ChristmasEventPage({ params }: Props) {
       adventureSession().catch(() => null),
     ]);
   const e = experiences.find((x) => x.id === id);
+  const featured = FEATURED.find((f) => f.id === id);
+  if (!e && !view && featured) return <FeaturedEventPage event={featured} />;
   if (!e && !view) {
     if (outage)
       return (

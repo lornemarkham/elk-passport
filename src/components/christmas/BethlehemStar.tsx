@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { CalendarDays, MapPin, Navigation, Phone } from "lucide-react";
 import { featuredAt } from "@/domain/christmas/featured";
+import { eventHref } from "@/domain/christmas/eventPage";
 
 const DAYS: readonly (readonly [string, string])[] = [
   ["Friday, December 4", "5:30–7:30 PM"],
@@ -17,6 +19,7 @@ const DAYS: readonly (readonly [string, string])[] = [
 export function BethlehemStar({ now }: { readonly now: Date }) {
   const { star } = featuredAt(now);
   if (!star?.image) return null;
+  const detail = eventHref(star.id);
   return (
     <article
       aria-labelledby="star-title"
@@ -28,16 +31,20 @@ export function BethlehemStar({ now }: { readonly now: Date }) {
       }}
     >
       <div className="grid gap-0 lg:grid-cols-[1.15fr_1fr]">
-        <figure className="relative bg-[#0a2a6b]">
-          {/* eslint-disable-next-line @next/next/no-img-element -- the church's own poster, outside the Next image pipeline */}
-          <img
-            src={star.image.src}
-            alt={star.image.alt}
-            className="h-full w-full object-cover"
-            loading="lazy"
-          />
-          <figcaption className="absolute right-2 bottom-2 rounded bg-black/55 px-2 py-0.5 text-xs">
-            Poster: {star.image.credit}
+        <figure className="flex flex-col items-center justify-center bg-[#0a2a6b] p-3 sm:p-5">
+          <Link href={detail} className="block w-full">
+            {/* eslint-disable-next-line @next/next/no-img-element -- the church's own artwork, outside the Next image pipeline */}
+            <img
+              src={star.image.src}
+              alt={star.image.alt}
+              width={462}
+              height={313}
+              className="h-auto w-full rounded-2xl"
+              loading="lazy"
+            />
+          </Link>
+          <figcaption className="mt-2 text-xs text-white/80">
+            Artwork: {star.image.credit}
           </figcaption>
         </figure>
         <div className="p-5 sm:p-8">
@@ -48,7 +55,7 @@ export function BethlehemStar({ now }: { readonly now: Date }) {
             id="star-title"
             className="ghad-display mt-1 text-[2rem] leading-[1] font-extrabold tracking-[-0.03em] sm:text-5xl"
           >
-            Bethlehem Star
+            <Link href={detail}>Bethlehem Star</Link>
           </h3>
           <p className="mt-1 text-lg text-[#ffd98a]">
             at Emmanuel Baptist Church, Vernon
