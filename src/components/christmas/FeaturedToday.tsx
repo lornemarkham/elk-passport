@@ -175,6 +175,70 @@ function Card({
 }
 
 /**
+ * A coming-soon event given the full width: the organiser's picture on the
+ * left, the facts on the right, stacked on a phone. White, like `Card`, and
+ * with the same actions and photo credit.
+ */
+function Showcase({
+  e,
+  eyebrow,
+  testId,
+}: {
+  readonly e: FeaturedEvent;
+  readonly eyebrow: string;
+  readonly testId: string;
+}) {
+  return (
+    <article
+      data-testid={testId}
+      className="overflow-hidden rounded-[28px] bg-white text-[var(--gh-ink)] shadow-[0_10px_30px_rgba(8,35,25,0.10)] ring-1 ring-black/5 md:grid md:grid-cols-[1.1fr_1fr]"
+    >
+      {e.image && (
+        <figure className="relative aspect-[16/9] bg-[#0f3b2b] md:aspect-auto md:min-h-[20rem]">
+          {/* eslint-disable-next-line @next/next/no-img-element -- organiser's own picture, outside the Next image pipeline */}
+          <img
+            src={e.image.src}
+            alt={e.image.alt}
+            className="absolute inset-0 h-full w-full object-cover"
+            loading="lazy"
+          />
+          <figcaption className="absolute right-2 bottom-2 rounded bg-black/55 px-2 py-0.5 text-xs text-white">
+            Photo: {e.image.credit}
+          </figcaption>
+        </figure>
+      )}
+      <div className="flex flex-col p-5 sm:p-7">
+        <p className="text-xs font-bold tracking-[0.14em] text-[#b3242f] uppercase">
+          {eyebrow}
+        </p>
+        <h3 className="ghad-display mt-1 text-[2rem] leading-[1] font-extrabold tracking-[-0.03em] sm:text-4xl">
+          {e.title}
+        </h3>
+        <p className="mt-3 max-w-xl text-base text-[var(--gh-ink-soft)]">
+          {e.blurb}
+        </p>
+        <div className="mt-4">
+          <Facts e={e} />
+        </div>
+        <details className="mt-2 text-sm text-[var(--gh-ink-soft)]">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4">
+            Good to know
+          </summary>
+          <ul className="list-disc space-y-1 pl-5">
+            {e.details.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+        </details>
+        <div className="mt-auto">
+          <Links e={e} />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/**
  * **Happening today** (owner brief M1154, the page's second band): today's
  * headline event large, with its photograph, then what else is on today.
  * Decided by the clock (`featuredAt`), so an evening that has ended is gone
@@ -256,9 +320,9 @@ export function DontMiss({ now }: { readonly now: Date }) {
       </h2>
       <BethlehemStar now={now} />
       {soon.length > 0 && (
-        <div data-testid="featured-soon" className="grid gap-4 md:grid-cols-2">
+        <div data-testid="featured-soon" className="space-y-4">
           {soon.map((e) => (
-            <Card
+            <Showcase
               key={e.id}
               e={e}
               eyebrow={isOnNow(e, now) ? `On now · ${e.dayLabel}` : e.dayLabel}
