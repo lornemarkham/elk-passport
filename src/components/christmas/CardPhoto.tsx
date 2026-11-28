@@ -14,6 +14,10 @@ import { cn } from "@/lib/utils";
  *
  * `fill` makes it an absolutely-filled backdrop (the hero, a theme tile)
  * rather than a block with its own proportions.
+ *
+ * `reserve` keeps the frame for a card with no picture: a plain panel of the
+ * same proportions, never a stock photo, so a row of Coming up cards keeps
+ * one picture shape whether or not each card has a photograph.
  */
 export function CardPhoto({
   experience,
@@ -21,12 +25,14 @@ export function CardPhoto({
   priority = false,
   showLabel = true,
   fill = false,
+  reserve = false,
 }: {
   readonly experience: Experience | undefined;
   readonly className?: string;
   readonly priority?: boolean;
   readonly showLabel?: boolean;
   readonly fill?: boolean;
+  readonly reserve?: boolean;
 }) {
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
   const picture = experience
@@ -42,7 +48,20 @@ export function CardPhoto({
     },
     [src],
   );
-  if (!picture) return null;
+  if (!picture) {
+    if (!reserve) return null;
+    return (
+      <div
+        aria-hidden
+        data-testid="card-frame-empty"
+        className={cn(
+          "bg-[linear-gradient(135deg,#0f3b2b,#1d5a44)]",
+          fill ? "absolute inset-0 h-full w-full" : "aspect-[16/9] w-full",
+          className,
+        )}
+      />
+    );
+  }
   return (
     <div
       className={cn(

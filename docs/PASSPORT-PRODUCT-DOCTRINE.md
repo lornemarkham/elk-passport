@@ -1101,6 +1101,14 @@ the fire (the hero is retired from the page; its components remain), and
 from 2026-11-26 the order (welcome → ways → discovery → plan) and the bar's
 "Home". One composition; it answers no open question below.
 
+_Coming up has one card shape 2026-11-28_ (owner brief "P0 — Coming up visual
+consistency"): tomorrow, this weekend and each "in the next two weeks" row
+are the same card, four across on a desktop, swipeable on a phone. Every card
+keeps the same 16:9 picture frame whether or not Atlas has a photograph; a
+frame with no photograph is a plain panel, never a stock image (§12, 2026-11-13).
+Save, Directions and View event are unchanged. This narrows nothing else on
+this page and answers no open question below.
+
 _Snow Day joined the menu 2026-11-02_ (release "Powder Day — integrate,
 verify, release"; `docs/product/snow/SHARING.md`): five — Conference, Hockey
 Night, October, Christmas, Snow Day. `/snow` is public; a one-phone day needs

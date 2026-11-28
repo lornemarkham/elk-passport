@@ -69,6 +69,7 @@ export function FindCard({
   compact = false,
   feature = false,
   theme: browsing,
+  reserveFrame = false,
 }: {
   readonly find: Find;
   readonly origin?: { latitude: number; longitude: number };
@@ -78,6 +79,8 @@ export function FindCard({
   readonly feature?: boolean;
   /** The category being browsed: the card says that one when it is one. */
   readonly theme?: ThemeId;
+  /** Keep the picture frame even without a photograph (Coming up rows). */
+  readonly reserveFrame?: boolean;
 }) {
   const { isKept, saving, toggleKeep } = usePicks();
   const e = find.experience;
@@ -119,6 +122,7 @@ export function FindCard({
           feature && "aspect-[4/3] sm:aspect-[16/9] md:aspect-auto md:h-full",
         )}
         {...(feature ? { priority: true } : {})}
+        {...(reserveFrame ? { reserve: true } : {})}
       />
       <div
         className={cn(

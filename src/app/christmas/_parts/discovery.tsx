@@ -67,10 +67,13 @@ function Cards({
   finds,
   ask,
   testId,
+  reserveFrame = false,
 }: {
   readonly finds: readonly Find[];
   readonly ask: Ask;
   readonly testId: string;
+  /** Every card keeps the same picture frame, pictured or not. */
+  readonly reserveFrame?: boolean;
 }) {
   const { origin } = place(ask);
   const age = youngest(ask);
@@ -82,6 +85,7 @@ function Cards({
           find={f}
           origin={origin}
           {...(age !== undefined ? { youngest: age } : {})}
+          {...(reserveFrame ? { reserveFrame: true } : {})}
         />
       ))}
     </Row>
@@ -160,7 +164,12 @@ export async function ComingUp({
           <h3 className="mb-3 text-sm font-bold tracking-[0.14em] text-[#b3242f] uppercase">
             {r.label}
           </h3>
-          <Cards finds={r.finds} ask={ask} testId={`coming-${r.id}-cards`} />
+          <Cards
+            finds={r.finds}
+            ask={ask}
+            testId={`coming-${r.id}-cards`}
+            reserveFrame
+          />
         </div>
       ))}
     </section>
