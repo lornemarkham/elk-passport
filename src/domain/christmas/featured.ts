@@ -160,6 +160,12 @@ export const SILVERSTAR_LIGHT_UP: FeaturedEvent = {
   },
 };
 
+/**
+ * Retired from the Christmas homepage (owner decision, 2026-11-28): not in
+ * `FEATURED`, so it is never shown as a showcase. The record stays here, with
+ * its source, so the event can come back as a direct community partnership
+ * with the organiser, and so the Atlas event it describes is not lost.
+ */
 export const NONA_LIGHTS: FeaturedEvent = {
   id: "nona-lights-2026",
   title: "John Christmas Light Tour — NONA Lights for Kids",
@@ -188,7 +194,6 @@ export const FEATURED: readonly FeaturedEvent[] = [
   HOSPICE_LIGHT_UP,
   BETHLEHEM_STAR,
   SILVERSTAR_LIGHT_UP,
-  NONA_LIGHTS,
 ];
 
 const NORTH_OKANAGAN: ReadonlySet<string> = new Set([
@@ -228,8 +233,8 @@ export interface FeaturedNow {
 /**
  * **What is featured at this moment.** An event whose end has passed appears
  * nowhere; one on today's date and still to end is Tonight; the rest are
- * Coming soon (or "on now" for a long run like the light tour). The
- * Bethlehem Star has its own showcase and is kept out of the soon list.
+ * Coming soon (or "on now" for a long run). The Bethlehem Star has its own
+ * showcase and is kept out of the soon list.
  */
 export function featuredAt(now: Date): FeaturedNow {
   const today = pacificDay(now);

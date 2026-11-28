@@ -236,8 +236,8 @@ export const TODAY_H2 =
 /**
  * **Don't miss this Christmas** (owner brief M1154, the third band): the
  * Bethlehem Star's own showcase, then the season's other big local dates —
- * SilverStar's Light Up, the NONA light tour — each with the organiser's
- * picture where there is one. Ended events leave on their own.
+ * today SilverStar's Light Up — each with the organiser's picture where there
+ * is one. Ended events leave on their own.
  */
 export function DontMiss({ now }: { readonly now: Date }) {
   const { soon, star } = featuredAt(now);

@@ -7,10 +7,7 @@ describe("featuredAt", () => {
   it("at 10 AM on Nov 27 both evening events are Tonight, soonest first", () => {
     const f = featuredAt(new Date("2026-11-27T10:00:00-08:00"));
     expect(ids(f.tonight)).toEqual(["frostival-2026", "nohs-light-up-2026"]);
-    expect(ids(f.soon)).toEqual([
-      "nona-lights-2026",
-      "silverstar-light-up-2026",
-    ]);
+    expect(ids(f.soon)).toEqual(["silverstar-light-up-2026"]);
     expect(f.star?.id).toBe("bethlehem-star-2026");
   });
 
@@ -34,11 +31,24 @@ describe("featuredAt", () => {
     expect(ids(all)).not.toContain("nohs-light-up-2026");
   });
 
-  it("SilverStar is Tonight on its day, and gone after; the tour runs on", () => {
+  it("SilverStar is Tonight on its day, and gone after", () => {
     const day = featuredAt(new Date("2026-12-05T12:00:00-08:00"));
     expect(ids(day.tonight)).toContain("silverstar-light-up-2026");
     const late = featuredAt(new Date("2026-12-06T09:00:00-08:00"));
-    expect(ids(late.soon)).toEqual(["nona-lights-2026"]);
+    expect(ids(late.soon)).toEqual([]);
+  });
+
+  it("the retired NONA light tour is not a showcase, but its record remains", () => {
+    const all = (f: ReturnType<typeof featuredAt>) => [
+      ...f.tonight,
+      ...f.soon,
+      ...(f.star ? [f.star] : []),
+    ];
+    for (const day of ["2026-11-27", "2026-12-01", "2026-12-06"]) {
+      const f = featuredAt(new Date(`${day}T10:00:00-08:00`));
+      expect(ids(all(f))).not.toContain(NONA_LIGHTS.id);
+    }
+    expect(NONA_LIGHTS.source.href).toMatch(/^https:\/\//);
     expect(isOnNow(NONA_LIGHTS, new Date("2026-12-06T09:00:00-08:00"))).toBe(
       true,
     );
