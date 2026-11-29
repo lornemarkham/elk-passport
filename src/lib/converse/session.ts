@@ -1,5 +1,7 @@
 import type { Action } from "./actions";
 import type { DiscoveryAsk } from "@/lib/ai/ask/read";
+import { parseProfile, type Profile } from "./profile";
+import type { Turn } from "./dialogue";
 
 /**
  * **Everything one discovery session has said and chosen, and nothing else.**
@@ -49,7 +51,13 @@ export interface ConverseState {
   readonly here?: { readonly lat: number; readonly lng: number };
   /** The place they last asked directions to. */
   readonly directions?: string;
+  /** Who it is for and what they like, kept until they say otherwise (M1202). */
+  readonly profile?: Profile;
+  /** The last few lines of the conversation, both sides, for a model's memory. */
+  readonly thread?: readonly Turn[];
 }
+
+export const MAX_THREAD = 12;
 
 export interface PlanState {
   /** The sentences the plan was asked for and revised with, in order. */
@@ -148,6 +156,11 @@ export function reduce(state: ConverseState, action: Action): ConverseState {
         compare: undefined,
       });
     }
+    case "note":
+      return {
+        ...state,
+        said: [...state.said, action.said].slice(-MAX_SAID),
+      };
     case "save":
       return {
         ...state,
@@ -324,5 +337,19 @@ export function parseState(raw: unknown): ConverseState {
           }
         : undefined,
     directions: id(s.directions),
+    profile: parseProfile(s.profile),
+    thread: Array.isArray(s.thread)
+      ? s.thread
+          .flatMap((t): Turn[] => {
+            if (!t || typeof t !== "object") return [];
+            const o = t as Record<string, unknown>;
+            return (o.from === "you" || o.from === "it") &&
+              typeof o.text === "string" &&
+              o.text.length > 0
+              ? [{ from: o.from, text: o.text.slice(0, 600) }]
+              : [];
+          })
+          .slice(-MAX_THREAD)
+      : undefined,
   });
 }

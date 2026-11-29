@@ -17,7 +17,7 @@ import { crossSiteRefused, isSameOrigin } from "@/lib/server/sameOrigin";
  * leaves the server. Without one this answers 503 and the page says to type.
  *
  * `GET` says whether it is available, so the page knows before asking for the
- * microphone. Clips are capped at 2 MB (about a minute of Opus) and never
+ * microphone. Clips are capped at 4 MB (a couple of minutes of Opus) and never
  * stored; a per-client limit keeps it a cost brake.
  */
 const limiter = rateLimiter({
@@ -48,14 +48,14 @@ export async function POST(request: Request) {
   if (!/^audio\/(webm|ogg|mp4|mpeg|wav|x-m4a|aac)/.test(type))
     return Response.json({ error: "audio" }, { status: 415 });
   const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > 2_000_000)
+  if (length > 4_000_000)
     return Response.json({ error: "too-large" }, { status: 413 });
 
   const decision = limiter.take(clientKey(request.headers));
   if (!decision.ok) return tooManyRequests(decision.retryAfterSeconds);
 
   const bytes = await request.arrayBuffer();
-  if (bytes.byteLength === 0 || bytes.byteLength > 2_000_000)
+  if (bytes.byteLength === 0 || bytes.byteLength > 4_000_000)
     return Response.json({ error: "audio" }, { status: 400 });
   const seconds = Number(request.headers.get("x-clip-seconds") ?? "0");
   const ext =

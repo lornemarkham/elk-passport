@@ -57,6 +57,12 @@ export type Action =
       readonly add?: string;
     }
   | { readonly kind: "directions"; readonly id: string }
+  /**
+   * Something they said that is worth remembering and is not yet a request —
+   * "my niece is five". Kept in the conversation, searches nothing. Never
+   * comes from a tap; the dialogue policy (`dialogue.ts`) makes it.
+   */
+  | { readonly kind: "note"; readonly said: string }
   | {
       readonly kind: "close";
       readonly what: "explore" | "compare" | "plan";
@@ -75,6 +81,7 @@ export const ACTION_NAMES: Readonly<Record<ActionKind, string>> = {
   "build-plan": "BUILD PLAN",
   "modify-plan": "MODIFY PLAN",
   directions: "GET DIRECTIONS",
+  note: "REMEMBER",
   close: "CLOSE",
 };
 

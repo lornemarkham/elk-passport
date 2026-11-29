@@ -8,6 +8,10 @@ import {
   SoftLink,
 } from "@/components/snow/kit";
 import { ResortFactsCard } from "@/components/snow/MountainFacts";
+import {
+  MountainTodaySection,
+  VillageSection,
+} from "@/components/snow/MountainToday";
 import { SilverStarConditions } from "@/components/snow/SilverStarConditions";
 import { ShareMountain } from "@/components/snow/ShareMountain";
 import { mountainById } from "@/domain/snow/mountains";
@@ -19,6 +23,7 @@ import {
   favouritesOnMountain,
 } from "@/domain/featured/locals";
 import { atlasNear, type AtlasNearby } from "../_server/atlas";
+import { atlasMountain } from "../_server/mountain";
 
 export const metadata: Metadata = {
   title: "SilverStar — Snow — Passport",
@@ -54,12 +59,20 @@ export default async function SilverStarPage() {
   const favourite = favouritesOnMountain("silverstar", "snow")[0];
   if (!mountain) return null;
 
-  const atlas: AtlasNearby = await atlasNear(mountain).catch(() => ({
-    status: "unavailable",
-    picks: [],
-    gaps: [],
-    request: "",
-  }));
+  const [atlas, mt]: [AtlasNearby, Awaited<ReturnType<typeof atlasMountain>>] =
+    await Promise.all([
+      atlasNear(mountain).catch((): AtlasNearby => ({
+        status: "unavailable",
+        picks: [],
+        gaps: [],
+        request: "",
+      })),
+      atlasMountain(mountain.id).catch(() => ({
+        today: null,
+        village: null,
+        directory: null,
+      })),
+    ]);
   const shelves =
     atlas.status === "connected" ? silverStarShelves(atlas.picks) : [];
 
@@ -98,44 +111,53 @@ export default async function SilverStarPage() {
           <h2 id="mountain-now" className="text-2xl font-black">
             The mountain today
           </h2>
-          <SilverStarConditions today={today()} />
-          {facts && (
-            <ul
-              className="flex flex-wrap gap-2 text-sm"
-              aria-label="SilverStar's own mountain pages"
-            >
-              {facts.links.lifts && (
-                <li>
-                  <a
-                    className="inline-flex min-h-11 items-center rounded-full border border-current px-4 font-semibold"
-                    href={facts.links.lifts}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Lifts &amp; trails open now ↗
-                  </a>
-                </li>
+          {mt.today ? (
+            <MountainTodaySection
+              today={mt.today}
+              resortConditionsUrl={facts?.links.conditions}
+            />
+          ) : (
+            <>
+              <SilverStarConditions today={today()} />
+              {facts && (
+                <ul
+                  className="flex flex-wrap gap-2 text-sm"
+                  aria-label="SilverStar's own mountain pages"
+                >
+                  {facts.links.lifts && (
+                    <li>
+                      <a
+                        className="inline-flex min-h-11 items-center rounded-full border border-current px-4 font-semibold"
+                        href={facts.links.lifts}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Lifts &amp; trails open now ↗
+                      </a>
+                    </li>
+                  )}
+                  {facts.links.webcams?.map((w) => (
+                    <li key={w.url}>
+                      <a
+                        className="inline-flex min-h-11 items-center rounded-full border border-current px-4 font-semibold"
+                        href={w.url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        📷 {w.label} ↗
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               )}
-              {facts.links.webcams?.map((w) => (
-                <li key={w.url}>
-                  <a
-                    className="inline-flex min-h-11 items-center rounded-full border border-current px-4 font-semibold"
-                    href={w.url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    📷 {w.label} ↗
-                  </a>
-                </li>
-              ))}
-            </ul>
+              <p className="text-sm opacity-75">
+                <Source kind="missing">snowfall, lifts, runs, trail map</Source>{" "}
+                SilverStar renders these in its own page, which Passport cannot
+                read, so they are one tap away rather than copied here. Passport
+                shows no figure it did not read.
+              </p>
+            </>
           )}
-          <p className="text-sm opacity-75">
-            <Source kind="missing">snowfall, lifts, runs, trail map</Source>{" "}
-            SilverStar renders these in its own page, which Passport cannot
-            read, so they are one tap away rather than copied here. Passport
-            shows no figure it did not read.
-          </p>
         </section>
 
         <section className="space-y-3" aria-labelledby="season">
@@ -165,6 +187,17 @@ export default async function SilverStarPage() {
               ))}
             </ul>
           )}
+        </section>
+
+        <section className="space-y-3" aria-labelledby="village">
+          <h2 id="village" className="text-2xl font-black">
+            Eat, drink &amp; do
+          </h2>
+          <VillageSection
+            village={mt.village}
+            directory={mt.directory}
+            diningUrl={facts?.links.dining}
+          />
         </section>
 
         <section className="space-y-3" aria-labelledby="after">

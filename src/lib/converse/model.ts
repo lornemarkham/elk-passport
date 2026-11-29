@@ -91,6 +91,10 @@ export async function chooseWithModel(
  */
 const PRICES: Readonly<Record<string, { in: number; out: number }>> = {
   "gpt-4o-mini": { in: 0.15, out: 0.6 },
+  "gpt-4.1-nano": { in: 0.1, out: 0.4 },
+  "gpt-4.1-mini": { in: 0.4, out: 1.6 },
+  "gpt-4.1": { in: 2, out: 8 },
+  "gpt-4o": { in: 2.5, out: 10 },
 };
 export const TRANSCRIBE_USD_PER_MINUTE = 0.003;
 

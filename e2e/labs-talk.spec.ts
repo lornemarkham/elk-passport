@@ -30,7 +30,10 @@ async function fakeSpeech(page: Page, mode: "hear" | "deny" | "absent") {
       });
       return;
     }
-    w.__heard = [] as string[];
+    // Each queued string is what one browser session hears. When more remain,
+    // the browser ends that session by itself (a pause), as Chrome does; the
+    // page must carry on listening and join the parts.
+    w.__queue = [] as string[];
     class Fake {
       lang = "";
       interimResults = false;
@@ -46,24 +49,21 @@ async function fakeSpeech(page: Page, mode: "hear" | "deny" | "absent") {
             this.onend?.();
             return;
           }
-          const text = (w.__heard as string[]).shift() ?? "";
-          const words = text.split(" ");
-          const half = words.slice(0, Math.ceil(words.length / 2)).join(" ");
-          const partial = Object.assign([{ transcript: half }], {
-            isFinal: false,
-          });
-          this.onresult?.({ resultIndex: 0, results: [partial] });
-          setTimeout(() => {
+          const queue = w.__queue as string[];
+          const text = queue.shift() ?? "";
+          if (text) {
             const done = Object.assign(
               [{ transcript: text, confidence: 0.92 }],
               { isFinal: true },
             );
             this.onresult?.({ resultIndex: 0, results: [done] });
-            this.onend?.();
-          }, 250);
+          }
+          if (queue.length > 0) setTimeout(() => this.onend?.(), 300);
         }, 250);
       }
-      stop() {}
+      stop() {
+        setTimeout(() => this.onend?.(), 50);
+      }
       abort() {
         this.onend?.();
       }
@@ -73,22 +73,35 @@ async function fakeSpeech(page: Page, mode: "hear" | "deny" | "absent") {
   }, mode);
 }
 
+/**
+ * Say a sentence the way people do: in two breaths with a pause between, then
+ * tap Done. Asserts the page waited — nothing is sent until Done.
+ */
 async function speak(page: Page, sentence: string) {
-  await page.evaluate((s) => {
-    (window as unknown as { __heard: string[] }).__heard.push(s);
-  }, sentence);
+  const words = sentence.split(" ");
+  const cut = Math.ceil(words.length / 2);
+  await page.evaluate(
+    (parts) => {
+      (window as unknown as { __queue: string[] }).__queue.push(...parts);
+    },
+    [words.slice(0, cut).join(" "), words.slice(cut).join(" ")],
+  );
   const reply = page.getByTestId("talk-reply");
   const before = (await reply.count()) > 0 ? await reply.textContent() : null;
   await page.getByTestId("talk-mic").click();
-  // Heard, shown for editing, then sent on its own.
+  await expect(page.getByTestId("talk-listening")).toBeVisible();
   await expect(page.getByTestId("talk-input")).toHaveValue(sentence);
-  await expect(page.getByTestId("talk-send")).toContainText(/Send \d/);
+  // The pause between breaths, and a while after: still listening, unsent.
+  await page.waitForTimeout(1800);
+  await expect(page.getByTestId("talk-listening")).toBeVisible();
+  expect(await ((await reply.count()) > 0 ? reply.textContent() : null)).toBe(
+    before,
+  );
+  await page.getByTestId("talk-done").click();
   await expect
     .poll(
       async () => ((await reply.count()) > 0 ? reply.textContent() : null),
-      {
-        timeout: 15_000,
-      },
+      { timeout: 15_000 },
     )
     .not.toBe(before);
 }
@@ -119,7 +132,7 @@ for (const [name, device] of [
     test("speak, refine by speaking, save, build an evening", async ({
       page,
     }) => {
-      // Five spoken turns, each with its two-second window to edit.
+      // Five spoken turns, each said in two breaths with a pause.
       test.setTimeout(120_000);
       await fakeSpeech(page, "hear");
       await page.goto("/labs/talk");
@@ -194,6 +207,66 @@ for (const [name, device] of [
       );
     });
 
+    test("a niece of five: asks her age, remembers, never a jazz club; Stop keeps the words", async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await fakeSpeech(page, "hear");
+      await page.goto("/labs/talk");
+      await speak(page, "I want to take my niece out this Saturday");
+      await expect(page.getByTestId("talk-reply")).toContainText(/how old/i);
+      await expect(page.getByTestId("talk-card")).toHaveCount(0);
+      await expect(page.getByTestId("talk-remembered")).toContainText("niece");
+      await shot(page, `${name}-7-asks-age`);
+      // Answer with a tap on the age chip.
+      await page
+        .getByTestId("talk-suggestions")
+        .getByRole("button", { name: "5", exact: true })
+        .click();
+      await expect(page.getByTestId("talk-card").first()).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(page.getByTestId("talk-remembered")).toContainText(
+        "5-year-old niece",
+      );
+      const titles = (
+        await page.getByTestId("talk-card").locator("h3").allTextContents()
+      ).join(" | ");
+      expect(titles).not.toMatch(
+        /jazz|hypno|comed|burlesque|brewery|pub\b|lounge/i,
+      );
+      await shot(page, `${name}-8-niece-five`);
+
+      // Stop leaves what was said in the box, sends nothing.
+      await page.evaluate(() => {
+        (window as unknown as { __queue: string[] }).__queue.push(
+          "does she like it if it is not too far",
+        );
+      });
+      const reply = await page.getByTestId("talk-reply").textContent();
+      await page.getByTestId("talk-mic").click();
+      await expect(page.getByTestId("talk-input")).toHaveValue(
+        "does she like it if it is not too far",
+      );
+      await page.getByTestId("talk-stop").click();
+      await expect(page.getByTestId("talk-listening")).toHaveCount(0);
+      await expect(page.getByTestId("talk-input")).toHaveValue(
+        "does she like it if it is not too far",
+      );
+      expect(await page.getByTestId("talk-reply").textContent()).toBe(reply);
+    });
+
+    test("hesitation is not a turn: the words stay in the box", async ({
+      page,
+    }) => {
+      await page.goto("/labs/talk");
+      await page.getByTestId("talk-input").fill("um, so, yeah");
+      await page.getByTestId("talk-send").click();
+      await expect(page.getByTestId("talk-reply")).toContainText(/listening/i);
+      await expect(page.getByTestId("talk-input")).toHaveValue("um, so, yeah");
+      await expect(page.getByTestId("talk-card")).toHaveCount(0);
+    });
+
     test("compare and directions, by words", async ({ page }) => {
       await page.goto("/labs/talk");
       await page
@@ -211,6 +284,7 @@ for (const [name, device] of [
         .getByRole("button", { name: "Close" })
         .first()
         .click();
+      await expect(page.getByTestId("talk-compare")).toHaveCount(0);
       await page.getByTestId("talk-input").fill("Directions to the first one");
       await page.getByTestId("talk-send").click();
       await expect(page.getByTestId("talk-directions")).toHaveAttribute(
