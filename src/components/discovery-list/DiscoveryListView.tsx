@@ -1820,7 +1820,7 @@ export function DiscoveryListView({
           {/* **What is in season, as plain links** — see `SeasonalShowcase`.
               Compact and under the questions, so ordinary Discovery is the
               first thing on the page and the season is one tap away. */}
-          <SeasonalShowcase className="mt-3" />
+          <SeasonalShowcase className="mt-2" />
 
           {/* Where a situation enters, rather than a search query. */}
           {/* **One answer to one question.** While a question's answer is on
