@@ -8,6 +8,7 @@ import { forDiscoveryPool } from "@/domain/discovery/hygiene";
 import { respond, type RespondOutput } from "./respond";
 import { EMPTY, type ConverseState } from "./session";
 import type { Action } from "./actions";
+import { readChristmas } from "@/domain/christmas/themes";
 
 /**
  * **The Lab brief's own sentences (M1183), against Atlas's real corpus.**
@@ -256,6 +257,24 @@ describe("M1225: what production got wrong", () => {
     ]);
     const plan = turn(saved.state, "build me an evening").view.plan!;
     expect(plan.stops.map((s) => s.card.id)).toContain(first.view.cards[0]!.id);
+  });
+
+  it("'Christmassy' offers only what Atlas ties to Christmas where there is any, and says so where there is none", () => {
+    const byId = new Map(pool.map((e) => [e.id, e]));
+    // The committed corpus (October) holds nothing Christmas near Vernon.
+    const vernon = turn(
+      { ...EMPTY, townId: "vernon" },
+      "Find something Christmassy.",
+    );
+    expect(vernon.view.reply).toMatch(/Atlas ties nothing .* to Christmas/);
+    // Kelowna has some: only those are offered.
+    const kelowna = turn(
+      { ...EMPTY, townId: "kelowna" },
+      "Find something Christmassy.",
+    );
+    expect(kelowna.view.cards.length).toBeGreaterThan(0);
+    for (const c of kelowna.view.cards)
+      expect(readChristmas(byId.get(c.id)!)?.christmas, c.title).toBe(true);
   });
 
   it("asks 'are they', never 'is they', about more than one child", () => {
