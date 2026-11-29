@@ -1314,6 +1314,23 @@ From the owner's _One search, one intelligent experience_ brief, recorded in
   it — a stated drive, the sky asked for, what was refused — and a section
   with nothing that fits is not shown rather than filled.
 
+### The homepage names what is in season, in one row (2026-11-29)
+
+From the owner's _GoHaveADay — Seasonal experience discovery_ brief (mission
+1187):
+
+- **One compact strip of plain links** under the questions — no banner, no
+  popup, nothing that pushes the first answers off the first screen. It
+  replaces the lone "I Am October" link. `SeasonalShowcase`, fed by `SEASONS`
+  in `src/lib/seasons.ts`; Christmas, Winter, Valentine's, Spring, Summer and
+  Halloween are named there.
+- **The active season is chosen, never computed** (`ACTIVE_SEASON`), the same
+  rule as the Seasonal Archive above: a person confirms the content is
+  current. Today: Go Have a Christmas · Snow Day · Sesh Wars · Winter
+  adventures (Discovery already answering "winter").
+- Audit of ordinary search: [`product/search-audit-m1187.md`](product/search-audit-m1187.md).
+  This answers no question in §15.
+
 ### Every activity is findable (decided 2026-10-16)
 
 From the owner's _Discovery activity taxonomy and explorer_ brief, recorded in
