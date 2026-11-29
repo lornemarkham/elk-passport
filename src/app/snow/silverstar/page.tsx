@@ -23,7 +23,11 @@ import {
   favouritesOnMountain,
 } from "@/domain/featured/locals";
 import { atlasNear, type AtlasNearby } from "../_server/atlas";
-import { atlasMountain } from "../_server/mountain";
+import {
+  PAGE_DEADLINE_MS,
+  atlasMountain,
+  withDeadline,
+} from "../_server/mountain";
 
 export const metadata: Metadata = {
   title: "SilverStar — Snow — Passport",
@@ -59,14 +63,19 @@ export default async function SilverStarPage() {
   const favourite = favouritesOnMountain("silverstar", "snow")[0];
   if (!mountain) return null;
 
+  const unavailable: AtlasNearby = {
+    status: "unavailable",
+    picks: [],
+    gaps: [],
+    request: "",
+  };
   const [atlas, mt]: [AtlasNearby, Awaited<ReturnType<typeof atlasMountain>>] =
     await Promise.all([
-      atlasNear(mountain).catch((): AtlasNearby => ({
-        status: "unavailable",
-        picks: [],
-        gaps: [],
-        request: "",
-      })),
+      withDeadline(
+        atlasNear(mountain).catch(() => unavailable),
+        PAGE_DEADLINE_MS,
+        () => unavailable,
+      ),
       atlasMountain(mountain.id).catch(() => ({
         route: "fault" as const,
         today: null,
