@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import {
   listDiscoveryCandidates,
@@ -91,28 +92,57 @@ class PoolOutage extends Error {
  * **The Christmas page's slice, shared between server instances** (M1225).
  * Every read above is cached in one instance's memory, and production runs
  * many: measured on gohaveaday.com, `/christmas` finished streaming in 2 s
- * on a warm instance and in 27 s on a cold one, because a cold one waits on
- * the whole Atlas corpus (6 MB — too big for the shared cache). The slice
- * is what the page keeps of it (`christmasSlice`), so it fits the Data
- * Cache and a cold instance reads it there. Ten minutes fresh, the same as
- * the corpus; served stale while it refreshes. An outage is thrown, so it is
- * never stored. Only on Vercel: locally and in the suites the page reads
- * exactly as before.
+ * on a warm instance and in 27 s on a cold one, and an event page took 12–55
+ * s, because a cold instance waits on the whole Atlas corpus (6 MB). The
+ * slice is what the page keeps of it (`christmasSlice`); it is stored in the
+ * Data Cache in pieces of `PIECE` subjects, because one entry holds at most
+ * 2 MB and Vercel silently declines anything larger — the first version
+ * stored it whole, and production's slice did not fit. Each piece carries a
+ * stamp of the whole slice it was cut from; pieces from two different fills
+ * are never stitched together. Ten minutes fresh, served stale while it
+ * refreshes. An outage is thrown, so it is never stored. Only on Vercel:
+ * locally and in the suites the page reads exactly as before.
  */
-const sharedSlice = unstable_cache(
-  async (ask: Pick<Ask, "at" | "km" | "ages" | "from" | "to">) => {
-    const { experiences, outage } = await christmasPool(ask);
-    if (outage) throw new PoolOutage(outage);
-    const town = townById(ask.at);
-    return christmasSlice(
-      experiences,
-      town ? { latitude: town.latitude, longitude: town.longitude } : undefined,
-      ask.km,
-    );
+// Overridable only so the stitching can be exercised on a small corpus.
+const PIECE = Number(process.env.CHRISTMAS_SLICE_PIECE) || 150;
+
+type SliceAsk = Pick<Ask, "at" | "km" | "ages" | "from" | "to">;
+
+async function slicedPool(ask: SliceAsk): Promise<Experience[]> {
+  const { experiences, outage } = await christmasPool(ask);
+  if (outage) throw new PoolOutage(outage);
+  const town = townById(ask.at);
+  return christmasSlice(
+    experiences,
+    town ? { latitude: town.latitude, longitude: town.longitude } : undefined,
+    ask.km,
+  );
+}
+
+const sharedPiece = unstable_cache(
+  async (ask: SliceAsk, piece: number) => {
+    const slice = await slicedPool(ask);
+    const stamp = createHash("sha1")
+      .update(slice.map((e) => e.id).join("\n"))
+      .digest("hex");
+    return {
+      stamp,
+      pieces: Math.max(1, Math.ceil(slice.length / PIECE)),
+      items: slice.slice(piece * PIECE, (piece + 1) * PIECE),
+    };
   },
-  ["christmas-slice-m1225"],
+  ["christmas-slice-piece-m1225"],
   { revalidate: 600 },
 );
+
+async function sharedSlice(ask: SliceAsk): Promise<Experience[] | null> {
+  const first = await sharedPiece(ask, 0);
+  const rest = await Promise.all(
+    Array.from({ length: first.pieces - 1 }, (_, i) => sharedPiece(ask, i + 1)),
+  );
+  if (rest.some((r) => r.stamp !== first.stamp)) return null;
+  return [first, ...rest].flatMap((r) => r.items);
+}
 
 /**
  * **`christmasFinds` for the Christmas page itself**: the same finds and the
@@ -120,7 +150,7 @@ const sharedSlice = unstable_cache(
  * `experiences` hold only those — the page reads nothing else from them.
  */
 export async function christmasPageFinds(
-  ask: Pick<Ask, "at" | "km" | "ages" | "from" | "to">,
+  ask: SliceAsk,
   today: string,
 ): ReturnType<typeof christmasFinds> {
   if (!process.env.VERCEL) return christmasFinds(ask, today);
@@ -133,6 +163,8 @@ export async function christmasPageFinds(
   };
   try {
     const experiences = await sharedSlice(key);
+    // Pieces from two fills: read once, directly, rather than mix them.
+    if (!experiences) return christmasFinds(ask, today);
     return { finds: findsIn(experiences, today, new Date()), experiences };
   } catch (error) {
     if (error instanceof PoolOutage) {
