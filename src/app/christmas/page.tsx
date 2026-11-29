@@ -7,6 +7,7 @@ import { RememberTown } from "@/components/christmas/RememberTown";
 import { RememberDistance } from "@/components/christmas/RememberDistance";
 import { KeepScroll } from "@/components/christmas/KeepScroll";
 import { DontMiss, HappeningToday } from "@/components/christmas/FeaturedToday";
+import { ResultsFirst } from "@/components/christmas/ThemeGate";
 import { PlanHero } from "@/components/christmas/PlanHero";
 import { DiscoverControls } from "@/components/christmas/DiscoverControls";
 import {
@@ -224,7 +225,7 @@ export default async function ChristmasPage({
                 </div>
               </header>
 
-              <PendingContent className="mx-auto max-w-7xl space-y-10 px-4 pt-6 sm:space-y-14 sm:px-6 sm:pt-8">
+              <PendingContent className="mx-auto flex max-w-7xl flex-col gap-10 px-4 pt-6 sm:gap-14 sm:px-6 sm:pt-8">
                 <Suspense fallback={null}>
                   <ActiveFilters />
                 </Suspense>
@@ -250,13 +251,15 @@ export default async function ChristmasPage({
 
                 {/* 4. Coming up — an undated look around only. */}
                 {!dated && (
-                  <Suspense
-                    fallback={streamed(
-                      `Finding what's coming up around ${townName}…`,
-                    )}
-                  >
-                    <ComingUp ask={ask} today={today} />
-                  </Suspense>
+                  <ResultsFirst>
+                    <Suspense
+                      fallback={streamed(
+                        `Finding what's coming up around ${townName}…`,
+                      )}
+                    >
+                      <ComingUp ask={ask} today={today} />
+                    </Suspense>
+                  </ResultsFirst>
                 )}
 
                 {/* 5. What are you in the mood for? */}
@@ -306,31 +309,35 @@ export default async function ChristmasPage({
                 </section>
 
                 {/* 6. Explore Christmas — the listings, filtered in the hand. */}
-                <section
-                  id="explore"
-                  aria-labelledby="explore-title"
-                  className="scroll-mt-16"
-                  data-testid="explore"
-                >
-                  <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <h2 id="explore-title" className={H2}>
-                      Explore Christmas
-                    </h2>
-                    <a
-                      href="#filters"
-                      className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
-                      data-testid="explore-change"
-                    >
-                      {whenLabel(ask, today)} · {ask.km} km of {townName} ·
-                      Change
-                    </a>
-                  </div>
-                  <Suspense
-                    fallback={streamed(`Finding what's on around ${townName}…`)}
+                <ResultsFirst>
+                  <section
+                    id="explore"
+                    aria-labelledby="explore-title"
+                    className="scroll-mt-16"
+                    data-testid="explore"
                   >
-                    <Explore ask={ask} today={today} />
-                  </Suspense>
-                </section>
+                    <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <h2 id="explore-title" className={H2}>
+                        Explore Christmas
+                      </h2>
+                      <a
+                        href="#filters"
+                        className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+                        data-testid="explore-change"
+                      >
+                        {whenLabel(ask, today)} · {ask.km} km of {townName} ·
+                        Change
+                      </a>
+                    </div>
+                    <Suspense
+                      fallback={streamed(
+                        `Finding what's on around ${townName}…`,
+                      )}
+                    >
+                      <Explore ask={ask} today={today} />
+                    </Suspense>
+                  </section>
+                </ResultsFirst>
 
                 {/* 7. Christmas lights — map, drives, community displays. */}
                 <Suspense fallback={null}>

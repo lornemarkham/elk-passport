@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { BethlehemStar } from "./BethlehemStar";
 import { FeaturedActions } from "./FeaturedActions";
+import { ThemeGate } from "./ThemeGate";
 import {
   featuredFor,
   isOnNow,
@@ -243,7 +244,9 @@ export function HappeningToday({
   readonly ask: FeaturedAsk;
   readonly also?: ReactNode;
 }) {
-  const [head, ...rest] = featuredFor(now, ask).tonight;
+  // The categories are the page's client state, so they are applied by
+  // `ThemeGate`; the server answers place, days and distance.
+  const [head, ...rest] = featuredFor(now, { ...ask, themes: [] }).tonight;
   if (!head && !also) return null;
   return (
     <section
@@ -254,24 +257,46 @@ export function HappeningToday({
     >
       {head && (
         <div data-testid="featured-today" className="space-y-4">
-          <h2 id="today-title" className={TODAY_H2}>
-            Happening today
-          </h2>
-          <div data-testid="featured-tonight" className="space-y-4">
-            <Headline e={head} />
-            {rest.length > 0 && (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {rest.map((e) => (
-                  <Card
-                    key={e.id}
-                    e={e}
-                    eyebrow={`Also today in ${townName} · ${e.timeLabel}`}
-                    testId="featured-also-tonight"
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+          <ThemeGate
+            heading={
+              <h2 id="today-title" className={TODAY_H2}>
+                Happening today
+              </h2>
+            }
+            cards={[head, ...rest].map((e) => ({
+              id: e.id,
+              themes: e.themes,
+              node: (
+                <Card
+                  e={e}
+                  eyebrow={`On today · ${e.timeLabel}`}
+                  testId="featured-result-card"
+                />
+              ),
+            }))}
+            unfiltered={
+              <>
+                <h2 id="today-title" className={TODAY_H2}>
+                  Happening today
+                </h2>
+                <div data-testid="featured-tonight" className="mt-4 space-y-4">
+                  <Headline e={head} />
+                  {rest.length > 0 && (
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {rest.map((e) => (
+                        <Card
+                          key={e.id}
+                          e={e}
+                          eyebrow={`Also today in ${townName} · ${e.timeLabel}`}
+                          testId="featured-also-tonight"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            }
+          />
         </div>
       )}
       {also}
@@ -296,33 +321,59 @@ export function DontMiss({
   readonly now: Date;
   readonly ask: FeaturedAsk;
 }) {
-  const { soon, star } = featuredFor(now, ask);
+  const { soon, star } = featuredFor(now, { ...ask, themes: [] });
   if (soon.length === 0 && !star) return null;
+  const all = [...(star ? [star] : []), ...soon];
   return (
-    <section
-      aria-labelledby="dont-miss-title"
-      data-testid="dont-miss"
-      className="space-y-4"
-    >
-      <h2
-        id="dont-miss-title"
-        className="ghad-display text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em] sm:text-4xl"
-      >
-        Don&apos;t miss this Christmas
-      </h2>
-      {star && <BethlehemStar star={star} />}
-      {soon.length > 0 && (
-        <div data-testid="featured-soon" className="space-y-4">
-          {soon.map((e) => (
-            <Showcase
-              key={e.id}
-              e={e}
-              eyebrow={isOnNow(e, now) ? `On now · ${e.dayLabel}` : e.dayLabel}
-              testId="featured-soon-card"
-            />
-          ))}
-        </div>
-      )}
-    </section>
+    <ThemeGate
+      heading={
+        <h2
+          id="dont-miss-title"
+          className="ghad-display text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em] sm:text-4xl"
+        >
+          Featured Christmas events
+        </h2>
+      }
+      cards={all.map((e) => ({
+        id: e.id,
+        themes: e.themes,
+        node: (
+          <Card
+            e={e}
+            eyebrow={isOnNow(e, now) ? `On now · ${e.dayLabel}` : e.dayLabel}
+            testId="featured-result-card"
+          />
+        ),
+      }))}
+      unfiltered={
+        <section
+          aria-labelledby="dont-miss-title"
+          data-testid="dont-miss"
+          className="space-y-4"
+        >
+          <h2
+            id="dont-miss-title"
+            className="ghad-display text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em] sm:text-4xl"
+          >
+            Don&apos;t miss this Christmas
+          </h2>
+          {star && <BethlehemStar star={star} />}
+          {soon.length > 0 && (
+            <div data-testid="featured-soon" className="space-y-4">
+              {soon.map((e) => (
+                <Showcase
+                  key={e.id}
+                  e={e}
+                  eyebrow={
+                    isOnNow(e, now) ? `On now · ${e.dayLabel}` : e.dayLabel
+                  }
+                  testId="featured-soon-card"
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      }
+    />
   );
 }
