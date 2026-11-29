@@ -501,7 +501,9 @@ export function Organizer({
           </ul>
           <AddToRoster
             players={o.players}
-            roster={o.roster.map((r) => r.person.id)}
+            roster={o.roster
+              .filter((r) => r.status !== "cancelled")
+              .map((r) => r.person.id)}
             onAdd={(id) => sact({ type: "register", playerId: id })}
           />
         </Card>
