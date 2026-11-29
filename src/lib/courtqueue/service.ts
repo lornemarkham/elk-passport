@@ -38,8 +38,10 @@ import {
 } from "./engine";
 import {
   emptyClub,
+  tidyClub,
+  cleanEmail,
   emptySession,
-  isSkill,
+  isActiveGame,
   type Club,
   type Player,
   type Session,
@@ -68,7 +70,8 @@ import {
   registrationState,
   upcomingNights,
 } from "./schedule";
-import { playerStats, promotionHint } from "./stats";
+import { cleanJourney } from "./journey";
+import { clubTable, playerStats } from "./stats";
 import { courtStore, NotReady, type DocStore } from "./store";
 import {
   clubhouseView,
@@ -146,7 +149,7 @@ const ATTEMPTS = 30;
 async function loadClub(store: DocStore, fresh = false) {
   const d = (await read(store, [CLUB], fresh)).get(CLUB);
   return d
-    ? { club: d.value as Club, version: d.version }
+    ? { club: tidyClub(d.value as Club), version: d.version }
     : { club: emptyClub(), version: 0 };
 }
 
@@ -165,6 +168,19 @@ async function changeClub<T>(
   return { ok: false, error: "Busy — try again." };
 }
 
+/** Courts with a game on them in any night not yet over. */
+async function courtsInUse(store: DocStore, club: Club): Promise<Set<number>> {
+  const keys = club.sessions.map((m) => sessionKey(m.id));
+  const docs = keys.length ? await read(store, keys, true) : new Map();
+  const out = new Set<number>();
+  for (const d of docs.values()) {
+    const s = d.value as Session;
+    if (s.status === "ended") continue;
+    for (const g of s.games) if (isActiveGame(g)) out.add(g.court);
+  }
+  return out;
+}
+
 async function changeSession(
   store: DocStore,
   id: string,
@@ -179,7 +195,7 @@ async function changeSession(
     if (!clubDoc || !doc)
       return { ok: false, error: "That session isn't here." };
     const out = applySession(
-      clubDoc.value as Club,
+      tidyClub(clubDoc.value as Club),
       doc.value as Session,
       actor,
       cmd,
@@ -188,7 +204,11 @@ async function changeSession(
     if (!out.ok) return out;
     if (await write(store, sessionKey(id), out.value, doc.version)) {
       sendLater(
-        changeNotices(clubDoc.value as Club, doc.value as Session, out.value),
+        changeNotices(
+          tidyClub(clubDoc.value as Club),
+          doc.value as Session,
+          out.value,
+        ),
       );
       return out;
     }
@@ -248,16 +268,19 @@ export type SignInOutcome = Outcome<{ cookie: string }>;
 export async function register(input: {
   name: unknown;
   pin: unknown;
-  skill: unknown;
-  statsPublic?: unknown;
+  email?: unknown;
 }): Promise<SignInOutcome> {
   const name = cleanName(input.name);
   if (name.length < 2) return { ok: false, error: "Tell us your name." };
+  const email = cleanEmail(input.email);
+  if (!email)
+    return {
+      ok: false,
+      error: "Add your email address, like you@example.com.",
+    };
   if (!validPin(input.pin))
     return { ok: false, error: "Pick a PIN of 4 to 8 digits." };
-  if (!isSkill(input.skill)) return { ok: false, error: "Pick your level." };
   const pin = input.pin;
-  const skill = input.skill;
   const store = courtStore();
   const pinHash = hashPin(pin);
   let cookie = "";
@@ -267,23 +290,25 @@ export async function register(input: {
         ok: false,
         error: "That name is taken. Sign in instead, or add your last initial.",
       };
+    if (Object.values(club.players).some((x) => x.email === email))
+      return {
+        ok: false,
+        error:
+          "That email is already registered. Sign in with your name and PIN.",
+      };
     if (Object.keys(club.players).length >= 400)
       return { ok: false, error: "The club is full." };
     const now = serverNow();
     const p: Player = {
       id: randomBytes(6).toString("base64url"),
       name,
-      skill,
+      email,
       createdAt: now,
       pinHash,
       tokenHashes: [],
-      statsPublic: input.statsPublic !== false,
       mentor: false,
       organizer: false,
       photo: false,
-      skillHistory: [
-        { at: now, from: null, to: skill, by: "self", reason: "Self-assessed" },
-      ],
     };
     cookie = newToken(p);
     const next = structuredClone(club);
@@ -406,8 +431,11 @@ export async function act(
   if (!me) return { ok: false, error: "Sign in first." };
   const actor = actorOf(me);
   if (body.scope === "club") {
+    const cmd = body.cmd as ClubCommand;
+    const inUse =
+      cmd?.type === "courts-count" ? await courtsInUse(store, club) : undefined;
     const out = await changeClub(store, (c) =>
-      applyClub(c, actor, body.cmd as ClubCommand, serverNow()),
+      applyClub(c, actor, cmd, serverNow(), inUse),
     );
     return out.ok ? { ok: true, value: null } : out;
   }
@@ -446,7 +474,7 @@ async function announceChallenge(
     const names = ch.slots.map((id) => club.players[id]?.name ?? "Someone");
     const kind = ch.rematch ? "rematch" : "challenge";
     const text =
-      ch.note ?? (ch.rematch ? "Rematch? 🔁" : "Care for a game? 🏸");
+      ch.note ?? (ch.rematch ? "Same four again? 🔁" : "Care for a game? 🏸");
     const out = await chatChange(store, club, actorOf(me), {
       type: "announce",
       kind,
@@ -668,7 +696,7 @@ export async function live(
   const keys = [CLUB, ...metas.map((m) => sessionKey(m.id))];
   let docs = await read(store, [...keys, ...chatKeys]);
   const clubDoc = docs.get(CLUB);
-  const club = (clubDoc?.value as Club | undefined) ?? emptyClub();
+  const club = clubDoc ? tidyClub(clubDoc.value as Club) : emptyClub();
   let sessions = metas
     .map((m) => docs.get(sessionKey(m.id))?.value as Session | undefined)
     .filter((s): s is Session => !!s);
@@ -698,7 +726,9 @@ export async function live(
       ? {
           ...person(club, me.id),
           organizer: me.organizer,
-          statsPublic: me.statsPublic,
+          // Their own journey: sent to their phone and no one else's.
+          journey: cleanJourney(me.journey),
+          email: me.email ?? null,
         }
       : null,
     sessions: sessions
@@ -823,37 +853,27 @@ export async function stats(cookie: string | undefined) {
   const sessions = keys
     .map((k) => docs.get(k)?.value as Session | undefined)
     .filter((s): s is Session => !!s);
-  const rows = Object.values(club.players).map((p) => {
-    const st = playerStats(club, sessions, p.id);
-    return {
-      person: person(club, p.id),
-      statsPublic: p.statsPublic,
-      stats: st,
-    };
-  });
-  const mine = rows.find((r) => r.person.id === me.id)!;
-  const visible = rows.filter(
-    (r) => me.organizer || r.statsPublic || r.person.id === me.id,
-  );
+  // Your own numbers, plus the club's record in name order (not a ladder).
   return {
-    me: mine.stats,
-    board: visible
-      .filter((r) => r.stats.attended > 0)
-      .sort((a, b) => b.stats.points - a.stats.points)
-      .map((r) => ({
-        person: r.person,
-        private: !r.statsPublic,
-        points: r.stats.points,
-        attended: r.stats.attended,
-        games: r.stats.games,
-        minutes: r.stats.minutes,
-        wins: r.stats.wins,
-        losses: r.stats.losses,
-        winPct: r.stats.winPct,
-        partners: r.stats.partners,
-        mentoredGames: r.stats.mentoredGames,
-        hint: me.organizer ? promotionHint(r.stats) : null,
-      })),
+    me: playerStats(club, sessions, me.id),
+    table: clubTable(club, sessions),
+    games: sessions
+      .flatMap((s) =>
+        s.games
+          .filter((g) => g.status === "finished" && g.score)
+          .map((g) => ({
+            night: s.date,
+            court: g.court,
+            at: g.finishedAt ?? g.calledAt,
+            score: g.score!,
+            winner: g.winner ?? null,
+            team: g.slots.map((id) =>
+              id ? (club.players[id]?.name ?? "?") : "",
+            ),
+          })),
+      )
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 60),
   };
 }
 
@@ -941,3 +961,5 @@ export async function pushChange(
   }
   return { ok: false as const, error: "Unknown action." };
 }
+
+export { cleanEmail };

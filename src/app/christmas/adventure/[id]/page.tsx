@@ -8,7 +8,6 @@ import {
   Compass,
   MapPin,
 } from "lucide-react";
-import { PassportNav } from "@/components/shell/PassportNav";
 import { ThemeProvider } from "@/components/ghad/theme";
 import { AdventurePeople } from "@/components/adventures/AdventurePeople";
 import { AdventureJourney } from "@/components/adventures/journey/AdventureJourney";
@@ -46,14 +45,16 @@ export const metadata: Metadata = {
 };
 
 const STARTED: Readonly<Record<string, string>> = {
-  ok: "Here's your first sketch, from real places Atlas knows, kept around the Christmas things you chose. Everything Passport added is a suggestion until you keep it — invite your people and let them vote.",
+  ok: "Here's your first sketch, from real places, kept around the Christmas things you chose. Everything Passport added is a suggestion until you keep it — invite your people and let them vote.",
   "nothing-fits":
     "Passport couldn't find enough within reach to sketch these days. Add ideas from Saved, or find more Christmas things.",
   "atlas-unavailable":
-    "Atlas couldn't be reached, so Passport couldn't sketch the days. Your adventure is saved — try again in a moment, or add things by hand.",
+    "The listings couldn't be reached, so we couldn't sketch the days. Your adventure is saved — try again in a moment, or add things by hand.",
   "no-town": "Choose where it starts and Passport can sketch it.",
   "no-dates": "Give it dates and Passport can sketch the days.",
   manual: "Your Christmas adventure is ready. Add things, invite your people.",
+  itinerary:
+    "Your Christmas plan is an adventure now — every stop at its time, from real places. Invite your people: they vote in, maybe or out, and add photos and memories on the day.",
 };
 
 function Panel({
@@ -110,7 +111,6 @@ export default async function ChristmasAdventurePage({
   if (!view) {
     return (
       <>
-        <PassportNav displayName={session?.user.displayName ?? null} />
         <ThemeProvider className="block">
           <main className={`${styles.page} min-h-screen`}>
             <div className="mx-auto max-w-3xl space-y-8 px-4 py-10 sm:px-6">
@@ -218,14 +218,8 @@ export default async function ChristmasAdventurePage({
     const label = atlasNames[i.atlasRef!] ?? e?.title;
     return label ? [{ id: i.atlasRef!, label, kind: e?.kind ?? "Place" }] : [];
   });
-  const againHref = `/christmas/plan?${new URLSearchParams({
-    with: ordered
-      .map((i) => i.atlasRef!)
-      .slice(0, 12)
-      .join(","),
-    ...(view.destinationTownId ? { at: view.destinationTownId } : {}),
-    name: `${view.title} — again`,
-  }).toString()}`;
+  // Read against today's dates by the planner, not copied blindly.
+  const againHref = `/christmas/plan?again=${encodeURIComponent(view.id)}`;
   const tabs = [
     ["#plan", "The plan"],
     ["#people", "Who's coming"],
@@ -235,7 +229,6 @@ export default async function ChristmasAdventurePage({
 
   return (
     <>
-      <PassportNav displayName={session!.user.displayName ?? null} />
       <ThemeProvider className="block">
         <main className={`${styles.page} min-h-screen pb-16`}>
           <header className={styles.night}>
@@ -300,7 +293,7 @@ export default async function ChristmasAdventurePage({
                       : "Printable guide"}
                   </Link>
                   <Link
-                    href={`/christmas/discover${view.destinationTownId ? `?at=${view.destinationTownId}` : ""}`}
+                    href={`/christmas${view.destinationTownId ? `?at=${view.destinationTownId}` : ""}#discover`}
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 text-sm font-semibold hover:bg-white/25"
                   >
                     <Compass className="h-4 w-4" aria-hidden />
@@ -321,7 +314,7 @@ export default async function ChristmasAdventurePage({
 
           <nav
             aria-label="This adventure"
-            className="sticky top-0 z-20 border-b border-black/5 bg-[#fbf6ec]/95 backdrop-blur"
+            className="sticky top-12 z-20 border-b border-black/5 bg-[#fbf6ec]/95 backdrop-blur"
           >
             <div className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 sm:px-5">
               {tabs.map(([href, label]) => (
@@ -353,7 +346,7 @@ export default async function ChristmasAdventurePage({
               >
                 {STARTED[started]}
                 {offDates > 0 &&
-                  ` ${offDates === 1 ? "One thing you chose is" : `${offDates} things you chose are`} dated by Atlas outside these days, so ${offDates === 1 ? "it's" : "they're"} waiting as ideas.`}
+                  ` ${offDates === 1 ? "One thing you chose is" : `${offDates} things you chose are`} dated outside these days, so ${offDates === 1 ? "it's" : "they're"} waiting as ideas.`}
               </p>
             )}
             <section id="plan" className="scroll-mt-16">

@@ -66,6 +66,8 @@ vi.mock("@/lib/october/october-repo", () => ({
   wantToDo: async () => {},
 }));
 
+vi.mock("@/lib/location/useLocation", () => import("@/lib/location/testing"));
+
 vi.mock("sonner", () => {
   const toast = () => {};
   toast.error = vi.fn();
@@ -455,11 +457,15 @@ describe("controls that cannot work are not offered", () => {
     expect(screen.queryByText("AI")).toBeNull();
   });
 
-  it("sends October out of its own front door rather than rendering it as a view", () => {
+  it("sends the season out to its own front doors rather than rendering it as a view", () => {
     renderPage();
-    expect(screen.getByTestId("october-door")).toHaveAttribute(
+    expect(screen.getByTestId("season-door-snow")).toHaveAttribute(
       "href",
-      "/october",
+      "/snow",
+    );
+    expect(screen.getByTestId("season-door-sesh-wars")).toHaveAttribute(
+      "href",
+      "/snow/sesh-wars",
     );
   });
 });

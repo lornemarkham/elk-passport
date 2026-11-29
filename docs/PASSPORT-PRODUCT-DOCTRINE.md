@@ -562,6 +562,9 @@ and changing conditions.
 **These materially change what is possible.** They are not chips in a filter
 bar; they are the difference between a possibility and a fiction.
 
+_Where I am is one remembered place, not a question each experience asks
+again (decided 2026-11-10, [ADR 020](architecture/decisions/020-one-place-for-every-experience.md))._
+
 ---
 
 ## 8. "Search" is probably the wrong mental model
@@ -656,6 +659,115 @@ answering the nav half of roadmap D-1:
   fixtures live, and the real Experiences stay under Experiences.
 - This answers where the Day Builder is _reached_. It does not answer whether
   `/go` is the home page, nor the Want / Plan / Lived vocabulary (§15.14).
+
+### Five Experiences on the menu, the rest in Labs (decided 2026-11-17)
+
+From the owner's _P1: Experience audit + Labs navigation_ brief (mission 863),
+audit in [`release/GHAD-EXPERIENCES-AUDIT-2026-11-17.md`](release/GHAD-EXPERIENCES-AUDIT-2026-11-17.md):
+
+- **The Experiences menu is Christmas · Hockey Night · Snow Day · Sesh Wars ·
+  Date Night, then one Labs entry.** Conference, October and Badminton Game
+  Night moved into Labs; their routes did not change.
+- **Labs lists each with a name, description, preview, an honest status**
+  (Experimental, Coming Soon, In Development, Archived) **and Open Experience.**
+  Statuses come from `LAB_EXPERIENCES` in `src/lib/experiences.ts`.
+- This supersedes the line above that October "belongs to iamoctober.com, not
+  Labs". It does not answer §10 (what an Experience is).
+
+### Seasonal experiences are archived, never deleted (decided 2026-11-17)
+
+From the owner's _Seasonal Archive_ addendum (mission 864):
+
+- **A seasonal experience is never deleted because its season ended.** It moves
+  to the **Seasonal Archive** in Labs, keeps every route and its content, stays
+  public, and is labelled **Out of Season**. Visitors can still explore it.
+- **Bringing one back is deliberate**: dates, content and functionality are
+  confirmed current first. Nothing reactivates by a date check alone
+  (`SEASONAL_ARCHIVE` in `src/lib/experiences.ts`). October is the first entry.
+- Readiness of the five menu experiences:
+  [`release/MVP-READINESS-2026-11-17.md`](release/MVP-READINESS-2026-11-17.md).
+  This answers no question in §15.
+
+### People's Pulse is a Labs experiment, outside the day loop (2026-11-18)
+
+From the owner's _P0 — BUILD PEOPLE'S PULSE_ brief (mission 906), recorded in
+[`product/pulse/PEOPLES-PULSE.md`](product/pulse/PEOPLES-PULSE.md):
+**People's Pulse** (`/labs/pulse`, _What do people really think?_, Powered by
+ELK) lets anyone ask a question, share it, and compare their circle with
+everyone, without an account. It lives in Labs as **Experimental**, with its
+own small store (ADR 021, proposed).
+
+- **Named conflict, not resolved:** §1 says Passport exists to help people
+  have real days; a public-opinion tool is not part of that loop. The brief
+  placed it in Passport → Labs on purpose ("Do not create a new standalone
+  application"). Whether it stays in Passport, becomes its own ELK product, or
+  is a Labs experiment only, is the owner's call.
+- It is a **serious** tool: the §16 register does not apply to its copy, and
+  it says plainly that voluntary responses are not a representative survey.
+- This answers no question in §15.
+
+**Quick Ideas (2026-11-18, mission 908,
+[`product/pulse/QUICK-IDEAS.md`](product/pulse/QUICK-IDEAS.md), ADR 022
+proposed):** `/labs/pulse` now opens on _What do you want to know?_ and the
+same engine offers Should I Do It?, Settle This, Is This Normal? and Rank
+These as kinds of Pulse, plus templates. Two conflicts named, not resolved:
+aggregate usage counts exist for these Labs experiments although §5 does not
+authorise telemetry (this does not extend to Passport); and the brief's
+"Labs homepage" lives at `/labs/pulse`, leaving `/labs` the catalogue
+decided above. The §1 conflict above is unchanged.
+
+**Pulse Check (2026-11-18, mission 928,
+[`product/pulse/PULSE-CHECK.md`](product/pulse/PULSE-CHECK.md), ADR 023
+proposed):** someone brings a public claim they saw (a link, screenshot or
+headline), reads what the sources say through People's Pulse, publishes a
+check at `/check/<slug>` and shares it back into the original conversation.
+The poll is a Pulse of kind `check`. Evidence is only pages the server read,
+quoted word for word; the assessment is the asker's, needs a source of its
+own kind, and is always labelled not independently verified; votes never
+change it. No AI, no automatic search. Conflicts named, not resolved: `/check`
+is a public route outside `/labs` at the brief's request; aggregate visit and
+share counts extend the §5 note above, still not Passport telemetry; the
+brief's "VERIFIED EVIDENCE" heading is said as "Evidence … not independently
+verified". The §1 conflict is unchanged.
+
+### Say It: discovery by voice, words or taps, in Labs (2026-11-28)
+
+From the owner's _PASSPORT LAB — CREATIVE CONVERSATIONAL DISCOVERY_ brief
+(mission 1183), recorded in [`product/say-it/README.md`](product/say-it/README.md),
+with the shared engine **proposed** in
+[ADR 027](architecture/decisions/027-one-conversation-engine-for-every-experience.md):
+`/labs/talk` (Labs → **Say It**, Experimental) lets a person speak, type or tap
+their way to real places, keep talking to refine them ("the second one",
+"save that", "something closer", "dinner first"), save, compare, get
+directions and build a timed evening. It is §3's _human-first, AI-heavy_ in
+one page — not a chatbot: replies are a sentence, and the screen (cards,
+map, plan) is the answer.
+
+- **One action set for every way in.** Words and taps become the same
+  validated actions (SEARCH · FILTER · SAVE · REMOVE · COMPARE · EXPLORE ·
+  BUILD PLAN · MODIFY PLAN · GET DIRECTIONS). Any experience may adopt the
+  engine; none has yet.
+- **AI reads; Atlas decides** (ADR 005) still holds: the words are read
+  deterministically, a configured model may only choose among the actions
+  and the cards on screen, every place is an Atlas record and every plan is
+  the Day Builder's.
+- **Voice is the phone's own** (browser speech recognition and speech
+  output); server transcription is a keyed fallback.
+- **Named, not resolved:** the brief asks for immersive photography and
+  video; immersive, cinematic media is Inspiration (§13, fenced). The Lab
+  uses Atlas's own photographs as Discovery does and shows no video. This
+  answers no question in §15.
+- **Corrected after real use (mission 1202, 2026-11-29;
+  [`product/say-it/CONVERSATION.md`](product/say-it/CONVERSATION.md),
+  [ADR 028](architecture/decisions/028-a-conversation-decides-atlas-answers.md)
+  proposed).** It had behaved like search with a microphone, cut people off,
+  and offered a five-year-old a jazz club. A conversation now _decides_ — wait,
+  ask, answer, search, act — remembers who it is for, never sends a pause, and
+  is held to Atlas: a child's age goes to Atlas and only places a child can
+  plainly go are offered; a model may write the sentence but not name a place
+  or state a price, hour or distance Atlas did not. Still Labs; no other
+  Experience uses it. Realtime speech-to-speech was evaluated and not adopted.
+  Answers no question in §15.
 
 ### The adventure comes alive (2026-11-07)
 
@@ -823,11 +935,262 @@ Christmas"; `docs/product/christmas/README.md`): the Experiences item now
 opens to four — Conference, Hockey Night, October, Christmas — each still
 opening its own route (`/christmas`) under its own access rules.
 
+_Christmas gained a community lights map 2026-11-10_ (owner brief "Pin the
+Magic"; `docs/product/christmas/PIN-THE-MAGIC.md`): families pin displays, a
+reviewer publishes them, and a private home is shown only with its owner's
+okay or a public listing — and comes down at once on its owner's word. A
+pin last confirmed in an earlier season is shown as not yet confirmed and
+kept off tours. One composition; it answers no open question below.
+
+_The lights map became map-first 2026-11-14_ (owner brief "Christmas Lights
+Map 2.0"; `docs/product/christmas/LIGHTS-MAP-2.md`): the map draws light
+displays only (markets, shows and Santa are listed beside it), families rate
+displays 1–5 stars, a lights tour is built from three questions and lived a
+stop at a time with the phone's own map app doing the driving, and adding
+lights is three steps. A neighbour's suggestion of a home stays private
+until the homeowner says yes; a reviewer still looks at every pin.
+
+_Christmas plans from a sentence 2026-11-14_ (owner brief "Christmas
+Experience 2.0"; `docs/product/christmas/PLANNER.md`): `/christmas` opens on
+_What would you love to do?_ and every part somebody names (dinner, the
+lights, a movie…) becomes a stop that is a real place for that part or is
+shown unresolved with the reason — never filled with something else. The
+only question asked is the day, when none was said. One composition; it
+answers no open question below.
+
+_Christmas opens on six ways 2026-11-17_ (owner brief "P0 — the
+experience-first rebuild"; `docs/product/christmas/EXPERIENCE-FIRST.md`):
+`/christmas` asks _what kind of Christmas?_ before anything else, with six
+ways (Lights, Date, Family, Friends, Cozy, Events & Markets). Each opens a
+short page with optional taps and a few things to do, not a directory. This
+supersedes the paragraph above on what `/christmas` opens on; the sentence
+box stays beside the ways. **An experience need not be a listing**: Passport
+may suggest things to do at home or anywhere, provided each says it is an
+idea and names no venue, time, price or availability. Real events and
+places stay Atlas's. One composition; it answers no open question below.
+
+_Christmas was made safe to open to the public 2026-11-21_ (owner brief
+"Christmas public launch QA repair"; `docs/product/christmas/QA-REPAIR.md`):
+where and how far are a rule, not a hint — 15, 30, 60 or 100 km, thirty by
+default, and nothing is "near you" that is not placed inside the radius; a
+date is said to be on now, upcoming, dated for an earlier year or unconfirmed,
+and an earlier year is never shown as this one; Christmas has its own bar
+(Discover · Lights Map · My Christmas List · Plan My Route) and one deliberate
+way back to Go Have a Day; and a person's own list and plans live on one
+private page. It narrows §12's "silence still removes nothing" for Christmas
+only (a find placed outside the radius is set aside and counted; one with no
+place waits, labelled, and is never called near) — still the owner's call.
+One composition; it answers no open question below.
+
+_The lights map opened to the community 2026-11-22_ (owner brief "P0 —
+Christmas Lights Map: community launch", OWNER DECISION — FINAL;
+`docs/product/christmas/COMMUNITY-LAUNCH.md`): anyone may submit a display
+with a photo and a place, with no account; every submission waits for the
+administrator; nothing is public before approval; no homeowner submission,
+door-to-door permission or ownership verification is required. A household
+can request removal on any listing without an account, and the listing is
+hidden at once. **This supersedes the 2026-11-10 paragraph above** (a private
+home shown only with its owner's okay); the owner decided it, so it is
+recorded here rather than left as a conflict. Photos showing identifiable
+people, licence plates or private activity are rejected by the administrator;
+there is no automatic image check. One composition; it answers no open
+question below.
+
+_Christmas discovery became WHERE | WHEN | HOW FAR 2026-11-22_ (owner brief
+"P0 — Christmas discovery UX repair", owner approval granted;
+`docs/product/christmas/DISCOVERY-UX-REPAIR.md`): Discover is three controls
+and results — no questionnaire; who, how many and budget belong to Plan My
+Route. How far is 2, 5, 10, 20, 30 or 50 km, thirty by default, remembered
+on the browser, and always straight-line: driving time is not offered until
+routing from one place to every listing exists. When is Tonight, Tomorrow,
+This weekend, Any date or chosen days, always shown, one tap to clear; a
+dated search offers as its answer only what is confirmed for those days, and
+_tonight_ offers nothing else at all. One category at a time, more only by an
+explicit choice. Results are _Closest to you_, _Popular nearby_ (only where
+people's ratings exist) and _Worth the drive_ (named Christmas outings with
+confirmed dates beyond the radius), each said to be what it is. A listing
+with no confirmed place is no longer shown by default; it is counted and kept
+on its own shelf for whoever asks — this supersedes the paragraph above on
+unplaced finds for Christmas only. A distance measured to a town centre is
+not counted as within a radius under 10 km. One composition; it answers no
+open question below.
+
+_Christmas reads the holidays, and Silver Star is a place 2026-11-23_ (owner
+brief M1046 "P0 — Christmas event discovery integration";
+`docs/product/christmas/EVENTS-M1046.md`): an event whose own start falls
+between November and Epiphany is a Christmas find when its name or Atlas's
+type says _holiday(s)_ or _New Year's Eve_, or its description says _the
+holiday season_, _the holidays_ and the like — "Stars on Ice Holiday Tour",
+"12 Days of Holidays", a holiday rail jam. Silver Star village is a town
+Passport measures from, everywhere the shared place is chosen. A card adds
+the description, the organiser's stated location where Atlas has no venue,
+Directions where there is somewhere to go, and _Details & source_. The
+unplaced rule above is unchanged: an event Atlas has not placed is still not
+called near. Fallback imagery stays the text card (decided 2026-11-13, "never
+an unrelated stock photo"). One composition; it answers no open question
+below.
+
+_Christmas became the holiday season, with an Advent calendar 2026-11-23_
+(owner brief M1053 "P0 — Holiday Season 2026 + Advent Adventure";
+`docs/product/christmas/HOLIDAY-SEASON-ADVENT.md`): Christmas runs to
+January 3. New Year's Eve is a category of its own (New Year's Eve and Day
+events held in the season, never a Lunar new year), said first after All,
+and _New Year's Eve_ and _New Year's Day_ sit beside Tonight, Tomorrow and
+This weekend under When until the day has gone. Fireworks and Boxing Day
+are winter festivals. An event whose own stated end has passed today is
+never offered as on or upcoming, on any search. Big White is its own place
+on the lights map as well as in Discover. **Advent Adventure**
+(`/christmas/advent`) is 25 doors, December 1–25, then a New Year's
+adventure a day to January 3; a door opens only on its day, and behind it
+is a real Atlas event only on a day Christmas Discovery would offer it as
+confirmed and placed within the family's distance — otherwise one of
+Passport's ideas, said to be an idea. Who, ages, distance (15/30/60 km),
+budget, indoors/outdoors and interests are optional taps kept in a cookie;
+what was opened, swapped and done stays on the browser; no account. One
+composition; it answers no open question below.
+
+_Advent Preview Mode 2026-11-23_ (owner brief M1074, temporary and
+owner-authorised): until midnight Pacific on December 1, 2026 every Advent
+door opens so the calendar can be tried; it ends itself, and the rule above
+(a door opens only on its day) applies again from then
+(`HOLIDAY-SEASON-ADVENT.md`). It answers no open question below.
+
+_Christmas names the season's best, and has movies 2026-11-24_ (owner brief
+M1064 "P0 — Make GoHaveADay Christmas exceptional";
+`docs/product/christmas/EXCEPTIONAL-M1064.md`): the front page counts, for
+the chosen town and radius, the big kinds — lights, Santa, markets, live
+shows, festivals and the Holiday Train, winter fun, free — from what
+Discovery already places there, and says _none listed_ rather than hiding a
+kind. A holiday or Christmas train is a winter festival. **Christmas movies**
+(`/christmas/movies`) is a hand-made list of well-known films shelved as
+family, comedies, romance, classics and animated, with a Movie Night that
+asks who is watching and offers three; it names no streaming service, since
+Passport has no Canadian availability feed, and a night out goes to the
+planner's cinema stop. Things added to My Christmas List on a phone are named
+there and can be removed. One composition; it answers no open question below.
+
+_Christmas opens by the fire 2026-11-25_ (owner brief M1127 "GoHaveADay
+Christmas — Stay Awhile"; `docs/product/christmas/STAY-AWHILE.md`): the
+first screen of `/christmas` asks nothing. It is a room at night — snow, the
+Star of Bethlehem, a drawn fire in a hearth beside a lit tree — with _Your
+Christmas Starts Here_, one verse at a time (our own welcome, then a line of
+a public-domain carol, named), and the countdown. Its only controls are the
+fire's sound, off until asked, and a pause. Advent, New Year's Eve, the three
+ways in, the place and the distance are unchanged, in the band directly
+below. Emotion first, discovery second, decisions third. This narrows the
+2026-11-17 paragraph above: the six ways are still the page's first question,
+asked after the hero rather than in it. It is an Experience's presentation,
+not the fenced Inspiration product (§13): it personalises and recommends
+nothing. One composition; it answers no open question below.
+
+_Christmas is one page 2026-11-26_ (owner brief M1128 "GoHaveADay
+Christmas — One Beautiful Experience", stated as a product decision;
+`docs/product/christmas/ONE-EXPERIENCE-M1128.md`, ADR 026 proposed):
+**Christmas Home and Discover are the same experience.** `/christmas` reads
+welcome (the fire, unchanged) → six ways as photographs → discovery → an
+optional plan, and `/christmas/discover` redirects to it with its query, so
+no shared link breaks. Where, when and how far are one control, said once;
+the browsing date is a preference and never the date of a saved plan.
+Categories are **several at a time, OR between them**, each offered only
+with something in it for this place, these days and this distance, said with
+how many; a category with none is said apart with the next day it is
+confirmed, never offered as a choice. When nothing matches, the page
+suggests — the next confirmed days, other things that day, the same thing a
+little further — and moves neither date nor distance itself. The order is a
+host's, not nearest-first: confirmed, then a named Christmas outing of a big
+kind, then soon, then pictured, then nearer. Seasonal places whose days are
+not listed sit on their own shelf, apart from confirmed events. How the list
+was made (the radius and how it is measured, what was set aside) is one tap
+away, not on every card; cards say _On now_ / _Upcoming_ rather than
+"dates confirmed". The bar is **Home · Lights Map · Advent · My Christmas**,
+on screen throughout; planning is reached from My Christmas and from the
+experiences. New Year's Eve is part of the season: in view when the days
+asked touch it, from Boxing Day, or when asked for by name — no banner on
+every screen. **This supersedes**, for Christmas: the 2026-11-22 paragraph's
+"one category at a time" and the 2026-11-21 bar (Discover · Lights Map · My
+Christmas List · Plan My Route); 2026-11-23's New Year's Eve "said first
+after All"; 2026-11-24's season's-best tiles (the chips now count each kind,
+and a kind with none is said); and 2026-11-25's band of pills and three ways
+in below the hero (Advent is on the bar; the place and distance are the one
+control). **Inspirational photographs** (openly licensed, credited, said to
+be inspiration) may illustrate the six _ways_ — never a find, a place or an
+event, which keep their own picture or none, as decided 2026-11-13. The
+owner ordered both; it is recorded here rather than left as a conflict. One
+composition; it answers no open question below.
+
+_Christmas is one discovery experience 2026-11-27_ (owner brief M1154 "P0 —
+Christmas: one unified discovery experience", owner-approved design
+direction; `docs/product/christmas/ONE-DISCOVERY-M1154.md`): `/christmas`
+answers _what is happening around me this Christmas?_ in one order —
+**Christmas around {town}** (a compact header with where, when and how far;
+no full-screen hero) → **Happening today** (the day's headline event large
+with its own photograph, then what else is on today, featured and Atlas's)
+→ **Don't miss this Christmas** (the Bethlehem Star's own showcase, then the
+season's other big local dates) → **Coming up** (tomorrow, this weekend, the
+next fortnight) → **What are you in the mood for?** (the six ways, smaller,
+each setting Explore's categories; a night in, with nothing to filter, opens
+its page, and every way's own page stays one link away) → **Explore
+Christmas** (the listings and filters of 2026-11-26, show more on demand) →
+**Christmas lights** (the map, ready-made drives, locals' displays) → **Make
+Christmas your own** (Surprise me, a plan from a sentence). No card is said
+twice: featured events leave the feed, and what Coming up shows leaves
+Explore's unfiltered list. The bar is **Discover · Advent · Lights Map · My
+Christmas**. **This supersedes**, for Christmas: 2026-11-25's first screen by
+the fire (the hero is retired from the page; its components remain), and
+from 2026-11-26 the order (welcome → ways → discovery → plan) and the bar's
+"Home". One composition; it answers no open question below.
+
+_Coming up has one card shape 2026-11-28_ (owner brief "P0 — Coming up visual
+consistency"): tomorrow, this weekend and each "in the next two weeks" row
+are the same card, four across on a desktop, swipeable on a phone. Every card
+keeps the same 16:9 picture frame whether or not Atlas has a photograph; a
+frame with no photograph is a plain panel, never a stock image (§12, 2026-11-13).
+Save, Directions and View event are unchanged. This narrows nothing else on
+this page and answers no open question below.
+
+_Christmas discovery is one row standard and one filter state 2026-11-28_
+(owner brief M1175 "Christmas Discovery — Layout, Flow and Usability Polish";
+`docs/product/christmas/LAYOUT-FLOW-M1175.md`): every event card on
+`/christmas` is the one standard card — a 16:9 frame, Save, Directions and
+View event on one line — laid out three across the content width on a
+desktop, two on a tablet, and one with the edge of the next on a phone. Today,
+tomorrow, this weekend, the next two weeks, more around you, seasonal
+favourites and further afield are rows that scroll sideways (never the page),
+with arrows when there is more and "View all" opening the complete list as the
+same three-column grid; a last card is never stretched. Where, when, how far,
+the categories and ages, free, time are all at the top, and the categories
+are one state in the page's address that every listing section reads, said in
+a bar while scrolling; featured events are the host's and are not filtered.
+A mood tile sets that state in place. A time nobody stated is said to be
+unknown ("Time not listed"), "On now" waits for a stated start, a run of dates
+Atlas only inferred says to check the date for this venue, and summer-only
+words or a spring photograph stay off a Christmas card. **This supersedes**
+the paragraph above's "four across on a desktop". One composition; it answers
+no open question below.
+
 _Snow Day joined the menu 2026-11-02_ (release "Powder Day — integrate,
 verify, release"; `docs/product/snow/SHARING.md`): five — Conference, Hockey
 Night, October, Christmas, Snow Day. `/snow` is public; a one-phone day needs
 no account; a shared day is an invitation-only adventure of kind `snow-day`.
 This settles reachability for Snow; it does not answer §15.12.
+
+_Sesh Wars joined Snow 2026-11-10_ (owner brief "SESH WARS — BRING THE
+MOUNTAIN TO LIFE"; `docs/product/snow/SESH-WARS.md`, ADR 019 proposed):
+`/snow/sesh-wars` is reached from Snow's front door, a park competition in
+which riders post clips on resort-listed features, answer each other with
+head-to-head challenges, and the mountain votes champions in. Its fictional
+activity lives only in `/snow/sesh-wars/demo`, on the visitor's own phone,
+never beside real riders.
+
+_SilverStar is Snow's flagship mountain 2026-11-28_ (owner brief "SESH WARS — SILVERSTAR SHOWCASE", mission 1188;
+`docs/product/snow/SILVERSTAR.md`): `/snow/silverstar` is the front door for the
+mountain a crew most likely skis. It starts a snow day there, quotes the
+resort's own published season with its date and never shows it as live,
+lists what Atlas holds around the mountain in Atlas's own words (the gaps
+said, not filled), names the local favourite on Main Street, takes a crew to
+Sesh Wars at SilverStar and to Christmas in Silver Star village. One
+composition; it answers no open question below, and Sesh Wars' open questions
+in `docs/product/snow/SESH-WARS.md` §9 are unchanged.
 
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
@@ -843,7 +1206,50 @@ back in line but by themselves_ — after a game a player taps BACK IN THE QUEUE
 Its Clubhouse (2026-11-10, ADR 017 amendment) made a third canonical for it:
 _one chat for the whole club, no private messages_, and a challenge is a
 request that reserves nothing and never goes ahead of the queue.
+_Everyone belongs_ (2026-11-10, owner brief "P0: Everyone belongs") made a
+fourth canonical for it: _CourtQueue never rates, ranks or compares players_.
+No skill levels, no courts for a level, no scores, win records, points or
+boards; a player says only what kind of game sounds fun tonight, and can
+decline to say. _Play. Learn. Grow. Together._ (2026-11-12) refined this:
+an optional level and a playing mood are **private guides** for suggesting
+games and for the player's own learning, never shown to anyone else and never
+a barrier (ADR 017, amendment 2026-11-12).
+_Amended 2026-11-11 (owner brief M737, "Ship Badminton and Sesh Wars now")._
+Lorne's decision, verbatim: **"The latest owner requirements supersede the old
+doctrine prohibiting scores and player comparisons."** This answers M735's open
+question. It is built, as M735 recommended, as a separate, clearly labelled
+**Badminton Game Night demo** (`/badminton/game-night`, reached from
+`/badminton`): 25 fictional players with levels 1–5, doubles on four courts,
+match scores, wins and losses, games played, a waiting queue with estimated
+waits, automatic rotation, kept in the visitor's browser with a Reset Demo
+button, and no sign-in or database. The club app's real players are still not
+scored or compared — `belong.test.ts` and the engine are unchanged — so whether
+the real CourtQueue night should now show scores is a further owner call, not
+something this amendment decides. Badminton Game Night and Sesh Wars are both
+in the Experiences menu (`src/lib/experiences.ts`), at the owner's direction
+in the same brief.
 
+_Amended 2026-11-12 (owner brief M757, "P0 — BADMINTON: 25-PERSON LIVE LAUNCH
+TOMORROW")._ The further owner call above is answered: the **real** CourtQueue
+night now records final scores and shows wins and losses, games and history
+(ADR 017, amendment 2026-11-12), on four doubles courts, with an email address
+at sign-up. It still never ranks, rates or tiers players; the club table is in
+name order. The earlier "never rates, ranks or compares players" rule is
+narrowed accordingly: scores and win/loss records are now allowed, ladders are not.
+
+_Amended 2026-11-12 (owner brief M779, "COURTQUEUE: FINISH CONFIGURABLE DROP-IN
+PLAY")._ Lorne's decision, which supersedes the earlier "courts are for
+everyone, never for a level" rule: **court eligibility is optional and the
+organizer's to configure.** The default is _open play_ — every player eligible
+for every court. In _guided play_ the organizer sets a lowest level per court
+(any number of courts; the venue's configured count); a beginner is never
+assigned to an advanced-only court, and an advanced player may play a beginner
+court. CourtQueue remains drop-in, not a tournament: after every game all four
+leave, nobody stays on, the longest-waiting eligible and willing player goes
+first, immediate repeats are avoided while others wait, and a pass never
+blocks a court. Levels are for choosing courts, shown to the organizer only,
+never on a player's card, and never used to balance teams (ADR 017, amendment
+2026-11-12 "court eligibility").
 ---
 
 ## 11. Current near-term direction
@@ -929,6 +1335,23 @@ From the owner's _One search, one intelligent experience_ brief, recorded in
   it — a stated drive, the sky asked for, what was refused — and a section
   with nothing that fits is not shown rather than filled.
 
+### The homepage names what is in season, in one row (2026-11-29)
+
+From the owner's _GoHaveADay — Seasonal experience discovery_ brief (mission
+1187):
+
+- **One compact strip of plain links** under the questions — no banner, no
+  popup, nothing that pushes the first answers off the first screen. It
+  replaces the lone "I Am October" link. `SeasonalShowcase`, fed by `SEASONS`
+  in `src/lib/seasons.ts`; Christmas, Winter, Valentine's, Spring, Summer and
+  Halloween are named there.
+- **The active season is chosen, never computed** (`ACTIVE_SEASON`), the same
+  rule as the Seasonal Archive above: a person confirms the content is
+  current. Today: Go Have a Christmas · Snow Day · Sesh Wars · Winter
+  adventures (Discovery already answering "winter").
+- Audit of ordinary search: [`product/search-audit-m1187.md`](product/search-audit-m1187.md).
+  This answers no question in §15.
+
 ### Every activity is findable (decided 2026-10-16)
 
 From the owner's _Discovery activity taxonomy and explorer_ brief, recorded in
@@ -970,6 +1393,115 @@ and the product in [`product/insiders/README.md`](product/insiders/README.md):
   is the owner's call (ADR 018, _The conflict_).
 - **Discovery lead time** — how many days before it starts we first heard of
   an event — is the network's measure (a shadow of §1's, kept honest by it).
+
+### Anyone can suggest something, from any experience (2026-11-23)
+
+From the owner's _Universal Community Contributions_ brief (mission 1005),
+recorded in [`product/contributions/README.md`](product/contributions/README.md)
+with storage and identity **proposed** in
+[ADR 025](architecture/decisions/025-one-suggestion-queue-for-every-experience.md):
+
+- **One "+ Suggest something" on every experience** — Go Have a Day,
+  Christmas (_+ Suggest a Stop_), Hockey Night, Snow Day, Date Night, and any
+  future one by mounting the same component. A name, a kind and a place; the
+  rest optional; no account; the experience it came from is captured, never
+  asked. **Build once, improve everywhere**: no experience builds its own.
+- **Nothing a contributor sends is public.** Every suggestion waits in one
+  administrator queue (`/contribute/review`); approved ones are copied to
+  Atlas by hand, or their website is queued for Atlas to read. Automatic
+  ingestion is deliberately not built yet.
+- **No arbitrary caps on contributing.** The Christmas lights map's daily cap
+  (five anonymous, ten signed in) is gone; a burst is asked to pause for a
+  minute, spam is handled by moderation, and twenty-five real things in one
+  session go in. _Make contributing easier than complaining that something
+  is missing._
+- **Contributors are thanked at once and rewarded on approval**, with five
+  milestones shared across every experience (1 · 5 · 10 · 25 · 50). Pending
+  earns thanks; duplicates and spam earn nothing. An anonymous contributor
+  is recognised on one device only, and the product says so.
+
+This is one step on the §2.10 return path (a person tells Passport what the
+world has that Atlas lacks). It answers no question in §15; §15.15 is
+informed, not resolved: a suggestion is facts for a reviewer, not a vote.
+
+### Local favourites are recommendations, not ads (2026-11-22)
+
+From the owner's _Feature two early local supporters_ brief (mission 1007),
+recorded in [`product/local-favourites/README.md`](product/local-favourites/README.md):
+Long John's Pub (SilverStar) and Alexander's Beach Pub (Kal Beach, Vernon) get
+destination pages (`/favourites/<slug>`) and appear where they fit: between
+Discovery's shelves within 30 km, as an optional stop after every Christmas
+shelf inside the search's radius, at après on a SilverStar Snow Day, and after
+a Sesh Wars session at SilverStar.
+
+- **Editorial, and labelled so**: _Local favourite · our pick_. Never
+  partner, official or sponsored without the business's permission. No
+  specials, events, endorsements or unconfirmed hours. Where two sources
+  disagree on hours, the card says so and offers the phone.
+- **The Atlas entity is the record**; Passport keeps only the sourced facts
+  Atlas lacks (location, contact, photos), each quoted with page and date, and
+  asks Atlas for them. The same exception as Snow's published resort facts.
+- **Christmas stays about the lights**: the pubs come after everything
+  Christmas, small, as an optional stop.
+
+Whether the cards should also say the pubs were early supporters is the
+owner's call (record, _Open questions_). This answers no question in §15.
+
+### One place page, for every place (decided 2026-11-23)
+
+From the owner's _P0 — GoHaveADay shared place details overhaul_ brief
+(mission 1041), recorded in
+[`product/place-details/README.md`](product/place-details/README.md):
+_Atlas provides intelligence; GoHaveADay provides the experience._
+
+- **Every place Go Have a Day shows is drawn on one page** — an Atlas Place,
+  a business Atlas holds as an Organization, a local favourite. Christmas,
+  Hockey Night, Date Night, Snow Day and any other experience link to it and
+  may add to it; they do not build their own place page. This settles place
+  pages only: §10's "shared capability is not shared UI" still holds for an
+  experience's own composition, and §15.1 stays open.
+- **It leads with the place's own photographs and four actions** — Add to My
+  Day, Save, Directions, Call. The business's website is a source, listed
+  quietly; a visitor plans without leaving.
+- **Website text is evidence, not the page.** Facts are sorted under the
+  headings a visitor looks for; a long passage shows only its opening
+  sentences, and sources, read dates and full passages are folded into
+  _Sources & accuracy_.
+- This supersedes the hand-made favourite page of the 2026-11-22 entry
+  above: a local favourite is the shared page with an editor's note.
+
+### Real pictures, live possibilities, fast (decided 2026-11-13)
+
+From the owner's _P0 — Go Have a Day: fix Discovery production experience_
+brief (mission 817: _"NO IMAGES. SHITTY. SLOW AS FUCK."_), implemented in
+`src/domain/discovery/hygiene.ts` and `DiscoverySections.tsx`:
+
+- **Never an unrelated stock photo.** Atlas's stand-in pictures of the _kind_
+  of thing (`category`, `representative`, Atlas ADR 106) are not shown on
+  Discovery, even labelled. This reverses the earlier implementation, which
+  showed them with an "illustrative" label; a card with no picture of the
+  thing, its venue or its organizer gets the text treatment instead, and the
+  pictured cards lead each section.
+- **What is over is not sent.** A dated thing whose last day has passed (in
+  Vancouver time) is left out of Discovery's pool altogether, not only out of
+  the sections; so is anything named for Halloween with no date of its own
+  from November to August. The Halloween rule reads a name, not an Atlas fact,
+  and goes when Atlas states seasons (Atlas mission 816).
+- **A bed is asked for, never offered.** Accommodation stays behind
+  "Somewhere to stay" and is kept out of _Near you_ and _More to explore_.
+- **What Atlas places here leads** (owner brief M845, 2026-11-14): every
+  section orders what is in the page's area, then what Atlas has not placed,
+  then what is elsewhere, and a photograph does not lift a card out of that
+  order. A reorder only — silence still removes nothing — so on a page about
+  Vernon an unplaced Ottawa event can still close a short event shelf.
+  Whether unplaced events should be held out of the time-led shelves is the
+  owner's call (`product/go-have-a-day/production-polish-2026-11-14.md`).
+- **The page opens on a spotlight**: the first section leads with one large
+  pictured card. On a desktop the other sections are rows of four rather than
+  sideways carousels; a phone keeps its swipeable shelves. _Near you_ holds
+  its room from the first paint so its arrival does not move the page.
+
+This answers no question in §15.
 
 ---
 
@@ -1034,6 +1566,13 @@ make the experience better.
 
 **These ideas matter. They must not hijack current implementation.**
 
+_Named 2026-11-10:_ Sesh Wars (a rider-versus-rider video competition with
+votes, chirps and patches) was built because the owner's brief asked for it
+by name. Whether it is an "elaborate social game" fenced off by this list, or
+a §6 "shared challenge" made bigger, is the owner's call and is recorded as
+open in `docs/product/snow/SESH-WARS.md` §9. It does not lift this fence for
+anything else.
+
 ---
 
 ## 15. Open questions — honestly unresolved
@@ -1045,7 +1584,13 @@ certainty. Do not invent an answer here to make the document feel finished.
    compositions on shared capabilities? (§10)
 2. **Inspiration interaction model.** Entirely unresolved. (§13)
 3. **Reaction states — exact set and names.** How many, and what distinguishes
-   them? (§2.2)
+   them? (§2.2) _Christmas lights pins carry the owner's five playful
+   reactions (2026-11-10, Pin the Magic): a community tally about a display,
+   one of each per account, not a taste signal about the person. That leaves
+   this question open for Passport._ _The owner's 1–5 star rating
+   (2026-11-14, Lights Map 2.0) is the same kind of thing: a community
+   rating about a display, one per account per season, never a signal about
+   the person rating._
 4. **Planning UI.** What SHAPE actually looks like. (§2.5)
    _Answered narrowly for adventures (ADR 010, 2026-10-21): a day of an
    adventure is shaped in Go Have a Day and saved back; a weekend is shaped
@@ -1061,6 +1606,12 @@ certainty. Do not invent an answer here to make the document feel finished.
    (§4)
    _Answered narrowly, for building a day only (ADR 003, 2026-10-11): a day
    needs a starting town, and Passport asks rather than picks one._
+   _Amended 2026-11-10 (ADR 020, owner brief "Universal Location
+   Experience"): a day with no start of its own begins from one remembered
+   place shared by every experience — chosen, already-granted, or an
+   approximate region said as a guess — shown on a bar with one **Change**
+   control. Passport still never hides the assumption; it no longer asks
+   first._
    _Answered narrowly for Discovery's sentence box (ADR 005, 2026-10-16):
    results first, then at most one question beneath them — how much time, how
    far, how old, in that order and only where unknown — and no more than two
@@ -1135,7 +1686,10 @@ certainty. Do not invent an answer here to make the document feel finished.
     composition; the general question stays open. _Where shared memories
     live is decided (owner, 2026-11-01, [ADR 014](architecture/decisions/014-adventure-notices-and-shared-moments.md)):_
     memories a person explicitly shares with an adventure are visible to its
-    members and nobody else; personal memories stay private.
+    members and nobody else; personal memories stay private. _Private memories
+    follow their owner (2026-11-10, owner brief "After you choose",
+    `docs/product/adventures/MEMORIES.md`): kept against the account, readable by
+    that person alone, so a memory is not lost with a phone._
     _Informed again 2026-10-24 by Sycle Summit_
     (`docs/products/go-have-a-conference/SUMMIT.md`, ADR 013): during a
     conference Home is a companion that counts down to what's next; a
@@ -1149,6 +1703,12 @@ certainty. Do not invent an answer here to make the document feel finished.
     `date-night`), with the no-sign-in answers as its own extension. This is
     one composition. Whether invitations in general may be answered without
     an account is still open.
+    _Decided 2026-11-17 (owner brief "P0 — Date Night privacy")_: a
+    **personal** night (Lorne & Jess) is served to its planner, signed in,
+    and to nobody else. Its invitation, answers and answer endpoint give
+    everyone else the same 404 as an unknown night. The public Date Night
+    (`/datenight`) is unchanged. How the second person will open a personal
+    night later is not decided here, and §15's open question stays open.
     _Informed again 2026-11-01 by Lorne & Jess_
     (`docs/product/date-night/LORNE-AND-JESS.md`): the public Date Night
     (`/datenight`, kind `date-night-plan`) makes one real day from five quick
@@ -1210,6 +1770,14 @@ certainty. Do not invent an answer here to make the document feel finished.
     names. It is a shared capability with an experience-neutral component,
     used by one composition; whether other Experiences show it the same way
     is theirs to decide (§10).
+    _Informed 2026-11-19 by Date Night: Connect & Play_
+    (`docs/product/date-night/CONNECT-AND-PLAY.md`, ADR 024 proposed): two
+    people play questions and games on one phone or two, joined by an
+    unguessable link, with no account and nothing kept past a day. A second
+    answer to "may invitations be answered without an account" for one
+    composition only; the general question stays open. Named, not resolved:
+    whether Most Likely To and Truth or Dare are §6 shared challenges or §14
+    elaborate social games.
     _Informed 2026-11-10 by CourtQueue_ (`docs/product/badminton/README.md`,
     ADR 017): a group that lives one evening at a time on separate phones,
     where the product's job is fairness — fewest games first, the reason for

@@ -1,131 +1,68 @@
 import {
   filled,
-  isBeginnerRated,
   partnerIn,
   playedMinutes,
   teamOf,
   type Club,
   type Session,
-  type SkillChange,
 } from "./model";
 
 /**
  * **A player's history, read back out of the nights.** Nothing here is a
- * stored counter: a corrected start time or score changes the totals the
- * next time they are read.
- *
- * Participation points reward taking part, never winning, and say nothing
- * about skill:
+ * stored counter: games, wins and losses are counted from the finished games
+ * and their scores, which are kept for good. (Owner decision 2026-11-12: the
+ * real night records scores and shows wins and losses; there is still no
+ * ranking — the club table is alphabetical.)
  */
-export const POINTS = {
-  attended: 10,
-  game: 3,
-  newPartner: 2,
-  /** A volunteer mentor (Advanced or Expert) partnering a beginner. */
-  mentoring: 4,
-  kudos: 2,
-  award: 5,
-} as const;
-
 export interface PlayerStats {
   readonly attended: number;
   readonly games: number;
-  readonly minutes: number;
   readonly wins: number;
   readonly losses: number;
-  /** Whole percent of games with a result, or null before any. */
-  readonly winPct: number | null;
+  readonly minutes: number;
+  /** Different people they have partnered. */
   readonly partners: number;
-  readonly mentoredGames: number;
   readonly kudos: number;
-  readonly awards: number;
-  readonly points: number;
-  readonly skillHistory: readonly SkillChange[];
 }
 
 export function playerStats(
-  club: Club,
+  _club: Club,
   sessions: readonly Session[],
   id: string,
 ): PlayerStats {
-  const ordered = [...sessions].sort((a, b) => a.date.localeCompare(b.date));
   const partners = new Set<string>();
   let attended = 0,
-    games = 0,
-    minutes = 0,
     wins = 0,
     losses = 0,
-    mentoredGames = 0,
-    kudos = 0,
-    awards = 0,
-    points = 0;
-  const me = club.players[id];
-  for (const s of ordered) {
+    games = 0,
+    minutes = 0,
+    kudos = 0;
+  for (const s of sessions) {
     const roster = s.roster.find((r) => r.playerId === id);
-    if (s.present[id] && roster?.status !== "no-show") {
-      attended += 1;
-      points += POINTS.attended;
-    }
-    const finished = s.games
-      .filter((g) => g.status === "finished" && g.slots.includes(id))
-      .sort((a, b) => (a.finishedAt ?? 0) - (b.finishedAt ?? 0));
-    for (const g of finished) {
+    if (s.present[id] && roster?.status !== "no-show") attended += 1;
+    for (const g of s.games) {
+      if (g.status !== "finished" || !g.slots.includes(id)) continue;
       games += 1;
-      points += POINTS.game;
-      minutes += playedMinutes(g);
-      const p = partnerIn(g, id);
-      if (p && !partners.has(p)) {
-        partners.add(p);
-        points += POINTS.newPartner;
-      }
-      if (g.winner !== undefined) {
-        if (teamOf(g, id) === g.winner) wins += 1;
+      const team = teamOf(g, id);
+      if (g.winner !== undefined && team !== null) {
+        if (g.winner === team) wins += 1;
         else losses += 1;
       }
-      const partner = p ? club.players[p] : undefined;
-      if (
-        me?.mentor &&
-        me.skill >= 4 &&
-        partner &&
-        isBeginnerRated(partner.skill)
-      ) {
-        mentoredGames += 1;
-        points += POINTS.mentoring;
-      }
-      const k = g.kudos.filter((x) => x.to === id).length;
-      kudos += k;
-      points += k * POINTS.kudos;
+      minutes += playedMinutes(g);
+      const p = partnerIn(g, id);
+      if (p) partners.add(p);
+      kudos += g.kudos.filter((x) => x.to === id).length;
     }
-    const a = s.awards.filter((x) => x.to === id).length;
-    awards += a;
-    points += a * POINTS.award;
   }
-  const decided = wins + losses;
   return {
     attended,
     games,
-    minutes,
     wins,
     losses,
-    winPct: decided ? Math.round((100 * wins) / decided) : null,
+    minutes,
     partners: partners.size,
-    mentoredGames,
     kudos,
-    awards,
-    points,
-    skillHistory: me?.skillHistory ?? [],
   };
-}
-
-/**
- * A nudge for the organizer, never a promotion: someone winning most of a
- * fair number of games against their level may be ready for the next one.
- */
-export function promotionHint(stats: PlayerStats): string | null {
-  const decided = stats.wins + stats.losses;
-  if (decided >= 8 && (stats.winPct ?? 0) >= 70)
-    return `Won ${stats.wins} of ${decided} — maybe ready for the next level`;
-  return null;
 }
 
 /** Everyone who played tonight, for the organizer's fairness check. */
@@ -145,4 +82,40 @@ export function nightBalance(club: Club, s: Session) {
   return [...rows.entries()]
     .map(([id, r]) => ({ id, name: club.players[id]?.name ?? "?", ...r }))
     .sort((a, b) => a.games - b.games || a.minutes - b.minutes);
+}
+
+export interface ClubRow {
+  readonly id: string;
+  readonly name: string;
+  readonly games: number;
+  readonly wins: number;
+  readonly losses: number;
+}
+
+/**
+ * Everyone who has played a finished game, with games, wins and losses. In
+ * name order on purpose: it is a record to look things up in, not a ladder.
+ */
+export function clubTable(club: Club, sessions: readonly Session[]): ClubRow[] {
+  const rows = new Map<
+    string,
+    { games: number; wins: number; losses: number }
+  >();
+  for (const s of sessions)
+    for (const g of s.games) {
+      if (g.status !== "finished") continue;
+      for (const id of filled(g.slots)) {
+        const r = rows.get(id) ?? { games: 0, wins: 0, losses: 0 };
+        r.games += 1;
+        const team = teamOf(g, id);
+        if (g.winner !== undefined && team !== null) {
+          if (g.winner === team) r.wins += 1;
+          else r.losses += 1;
+        }
+        rows.set(id, r);
+      }
+    }
+  return [...rows.entries()]
+    .map(([id, r]) => ({ id, name: club.players[id]?.name ?? "?", ...r }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }

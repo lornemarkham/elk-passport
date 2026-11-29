@@ -1,3 +1,4 @@
+import type { Journey, Level } from "./journey";
 import type { Cancellation } from "./schedule";
 
 /**
@@ -16,69 +17,88 @@ import type { Cancellation } from "./schedule";
  * out of the games (`stats.ts`), so a corrected timestamp corrects the totals.
  */
 
-export type Skill = 1 | 2 | 3 | 4 | 5;
+/**
+ * **Playing mood.** What a player is in the mood for tonight. A choice for one
+ * night, changeable any time, never a rating of the player, never shown next
+ * to their name and never carried to the next night. The ids are the ones
+ * stored since 2026-11-10 (`fun`, `rallies`); the words are what players read.
+ */
+export type Mood = "fun" | "rallies" | "challenge" | "help";
 
-export const SKILL_NAMES: Record<Skill, string> = {
-  1: "Beginner",
-  2: "Beginner+",
-  3: "Intermediate",
-  4: "Advanced",
-  5: "Expert",
-};
+export const MOODS: readonly { id: Mood; label: string; hint: string }[] = [
+  { id: "fun", label: "Just Here to Play", hint: "Any game is a good game." },
+  {
+    id: "rallies",
+    label: "Find My Rhythm",
+    hint: "Friendly, steady rallies.",
+  },
+  {
+    id: "challenge",
+    label: "Challenge Me",
+    hint: "A game that stretches me.",
+  },
+  {
+    id: "help",
+    label: "Happy to Help",
+    hint: "Glad to play with someone newer.",
+  },
+];
 
-/** Beginner and Beginner+. Never on the expert court, whatever the rules say. */
-export const isBeginnerRated = (skill: number) => skill <= 2;
-
-export const isSkill = (n: unknown): n is Skill =>
-  n === 1 || n === 2 || n === 3 || n === 4 || n === 5;
-
-export interface SkillChange {
-  readonly at: number;
-  readonly from: Skill | null;
-  readonly to: Skill;
-  readonly by: string;
-  readonly reason: string;
-}
+export const isMood = (m: unknown): m is Mood =>
+  m === "fun" || m === "rallies" || m === "challenge" || m === "help";
 
 export interface Player {
   readonly id: string;
   name: string;
-  skill: Skill;
   readonly createdAt: number;
   /** scrypt, `salt:hash`. Never leaves the server. */
   pinHash: string;
   /** sha256 of each live sign-in token. Never leaves the server. */
   tokenHashes: string[];
-  statsPublic: boolean;
+  /**
+   * Given at sign-up (2026-11-12). Private: only the organizer can read it,
+   * for reaching a player about the club. Not used to sign in.
+   */
+  email?: string;
+  /** "Happy to welcome newcomers": a volunteer, not a rank. */
   mentor: boolean;
   organizer: boolean;
   photo: boolean;
-  skillHistory: SkillChange[];
+  /**
+   * Guided mode only: the level the organizer has placed this player at for
+   * court eligibility. Beats the player's own private answer; never sent to
+   * a player's phone.
+   */
+  placedAt?: Level;
+  /**
+   * Their own badminton journey (`journey.ts`): optional, private to them,
+   * only ever a gentle input to suggestions.
+   */
+  journey?: Journey;
 }
-
-export type CourtKind = "beginner" | "intermediate" | "expert";
 
 export interface Court {
-  readonly id: 1 | 2 | 3;
-  readonly kind: CourtKind;
+  /** 1…n. The club decides how many courts it has (`courts-count`). */
+  readonly id: number;
   name: string;
   where: string;
-  /** Hard limits: a player outside them is not put on this court. */
-  minSkill: Skill;
-  maxSkill: Skill;
-  /** Soft: the games this court is for. Outside it costs, it is not refused. */
-  idealMin: Skill;
-  idealMax: Skill;
   /**
-   * A player one level under `minSkill` may still play here when their
-   * partner is at least this good — the intermediate-with-an-expert case.
-   * `null` turns that off.
+   * Guided mode only (`eligibility.ts`): the lowest level that may be put on
+   * this court. Absent = anyone. Ignored entirely in open play.
    */
-  stretchPartnerMin: Skill | null;
+  minLevel?: Level;
 }
+
+/** How courts are chosen: `open` = everyone on every court (the default). */
+export type PlayMode = "open" | "guided";
 
 export interface Rules {
   capacity: number;
+  /**
+   * Owner decision 2026-11-12: court eligibility is optional. Absent = open
+   * play, every player eligible for every court.
+   */
+  mode?: PlayMode;
   /** Minutes a game may run before the organizer is asked about it. */
   longGameMinutes: number;
   /**
@@ -99,6 +119,11 @@ export interface Club {
   players: Record<string, Player>;
   courts: Court[];
   rules: Rules;
+  /**
+   * The organizer has set the number of courts, so `tidyClub` stops topping
+   * a short list up to the original four.
+   */
+  courtsSet?: boolean;
   sessions: SessionMeta[];
   /**
    * Nights the organizer has cancelled (the crossed-out dates on the official
@@ -151,7 +176,7 @@ export type GameStatus = "called" | "playing" | "finished" | "cancelled";
 
 export interface Game {
   readonly id: string;
-  court: 1 | 2 | 3;
+  court: number;
   slots: Slots;
   readonly source: "fair" | "challenge" | "organizer";
   readonly challengeId?: string;
@@ -231,6 +256,13 @@ export interface Session {
   games: Game[];
   challenges: Challenge[];
   awards: Award[];
+  /** Tonight's "what sounds fun" choices, by player. Per night, optional. */
+  moods?: Record<string, Mood>;
+  /**
+   * Players the organizer asked to play next — a new face, someone who has
+   * waited, someone with a bus to catch. Cleared as they are called.
+   */
+  nextUp?: string[];
   audit: AuditEntry[];
   seq: number;
   /**
@@ -242,40 +274,56 @@ export interface Session {
 }
 
 export const DEFAULT_COURTS: Court[] = [
-  {
-    id: 1,
-    kind: "beginner",
-    name: "Beginner Court",
-    where: "Furthest from the seats",
-    minSkill: 1,
-    maxSkill: 3,
-    idealMin: 1,
-    idealMax: 2,
-    stretchPartnerMin: null,
-  },
-  {
-    id: 2,
-    kind: "intermediate",
-    name: "Intermediate Court",
-    where: "The middle court",
-    minSkill: 1,
-    maxSkill: 5,
-    idealMin: 2,
-    idealMax: 4,
-    stretchPartnerMin: null,
-  },
-  {
-    id: 3,
-    kind: "expert",
-    name: "Expert Court",
-    where: "Closest to the seats",
-    minSkill: 4,
-    maxSkill: 5,
-    idealMin: 4,
-    idealMax: 5,
-    stretchPartnerMin: 5,
-  },
+  { id: 1, name: "Court 1", where: "Furthest from the seats" },
+  { id: 2, name: "Court 2", where: "The middle court" },
+  { id: 3, name: "Court 3", where: "Closest to the seats" },
+  { id: 4, name: "Court 4", where: "Next to Court 3" },
 ];
+
+const LEGACY_COURT = /^(beginner|intermediate|expert) court$/i;
+const LEGACY_PLAYER_FIELDS = ["skill", "skillHistory", "statsPublic"] as const;
+const LEGACY_COURT_FIELDS = [
+  "kind",
+  "minSkill",
+  "maxSkill",
+  "idealMin",
+  "idealMax",
+  "stretchPartnerMin",
+] as const;
+
+/**
+ * **Everyone belongs (2026-11-10).** Clubs stored before this carry skill
+ * levels, level history, a skill range on each court and "Beginner / Expert"
+ * court names. None of it is read any more; this drops it the next time the
+ * club is read, and renames the courts. A club with none of it is returned
+ * as it is.
+ */
+export function tidyClub(club: Club): Club {
+  const legacy =
+    club.courts.some(
+      (c) =>
+        LEGACY_COURT.test(c.name) || LEGACY_COURT_FIELDS.some((k) => k in c),
+    ) ||
+    Object.values(club.players).some((p) =>
+      LEGACY_PLAYER_FIELDS.some((k) => k in p),
+    );
+  const fourCourts =
+    club.courtsSet || club.courts.length >= DEFAULT_COURTS.length;
+  if (!legacy && fourCourts) return club;
+  const out = structuredClone(club);
+  // The club now has four doubles courts; a club stored with three gets the fourth.
+  for (const c of club.courtsSet ? [] : DEFAULT_COURTS)
+    if (!out.courts.some((x) => x.id === c.id)) out.courts.push({ ...c });
+  for (const c of out.courts) {
+    if (LEGACY_COURT.test(c.name)) c.name = `Court ${c.id}`;
+    for (const k of LEGACY_COURT_FIELDS)
+      delete (c as unknown as Record<string, unknown>)[k];
+  }
+  for (const p of Object.values(out.players))
+    for (const k of LEGACY_PLAYER_FIELDS)
+      delete (p as unknown as Record<string, unknown>)[k];
+  return out;
+}
 
 export const DEFAULT_RULES: Rules = {
   capacity: 25,
@@ -337,4 +385,14 @@ export function partnerIn(
   const i = g.slots.indexOf(id);
   if (i < 0) return null;
   return g.slots[i ^ 1] ?? null;
+}
+
+const EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/;
+
+/** Lower-cased and trimmed, or null when it isn't an email address. */
+export function cleanEmail(raw: unknown): string | null {
+  const e = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  return e.length <= 120 && EMAIL.test(e) ? e : null;
 }

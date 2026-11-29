@@ -1,0 +1,156 @@
+{
+  "version": "mountain/1",
+  "id": "silverstar",
+  "name": "SilverStar Mountain Resort",
+  "attribution": "Run and lift geometry hints © OpenStreetMap contributors (ODbL). Everything else is stated by SilverStar Mountain Resort on its own pages, read on 2026-11-29.",
+  "live": {
+    "state": "fresh",
+    "readAt": "2026-11-29T05:48:44.543Z",
+    "ageMinutes": 8,
+    "ttlMinutes": 90,
+    "note": "Read from the resort's own status pages; the resort writes these numbers, Atlas does not estimate them."
+  },
+  "use": "link-only: the pictures are the resort's; link to the page, do not copy them",
+  "webcams": [
+    {
+      "id": "pow-cam",
+      "name": "Pow Cam",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/pow-cam/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/SnowCam.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "pow-cam",
+        "status": 200,
+        "lastModified": "2026-11-29T05:45:34.000Z"
+      }
+    },
+    {
+      "id": "attridge",
+      "name": "Attridge",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/attridge/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/meadow.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "attridge",
+        "status": 200,
+        "lastModified": "2026-11-29T05:45:34.000Z"
+      }
+    },
+    {
+      "id": "putnam-creek",
+      "name": "Putnam Creek",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/putnam-creek/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/gulch.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "putnam-creek",
+        "status": 200,
+        "lastModified": "2026-11-29T05:45:34.000Z"
+      }
+    },
+    {
+      "id": "top-of-silver-woods",
+      "name": "Top of Silver Woods",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/top-of-silver-woods/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/silverwoods.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "top-of-silver-woods",
+        "status": 200,
+        "lastModified": "2026-11-29T05:45:34.000Z"
+      }
+    },
+    {
+      "id": "tube-town",
+      "name": "Tube Town",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/tube-town/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/tubetown.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "tube-town",
+        "status": 200,
+        "lastModified": "2026-11-29T05:45:34.000Z"
+      }
+    },
+    {
+      "id": "brewers-pond",
+      "name": "Brewer's Pond",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/brewers-pond/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/brewers.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "brewers-pond",
+        "status": 200,
+        "lastModified": "2026-11-29T05:45:34.000Z"
+      }
+    },
+    {
+      "id": "comet-runs",
+      "name": "Comet Runs",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/comet-runs/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/comet2.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "comet-runs",
+        "status": 200,
+        "lastModified": "2026-11-29T05:45:34.000Z"
+      }
+    },
+    {
+      "id": "top-of-comet",
+      "name": "Top of Comet",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/top-of-comet/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/comet1.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "top-of-comet",
+        "status": 200,
+        "lastModified": "2026-11-29T05:45:34.000Z"
+      }
+    },
+    {
+      "id": "village-cam",
+      "name": "Village Cam",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/village-cam/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/webcam.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "village-cam",
+        "status": 200,
+        "lastModified": "2026-11-29T05:45:34.000Z"
+      }
+    },
+    {
+      "id": "panorama-360",
+      "name": "SilverStar 360 panorama",
+      "page": "https://silverstar.panocloud.webcam/",
+      "image": "https://silverstar.panocloud.webcam/panorama1.jpg",
+      "imagePairing": "named on the resort webcam page",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run",
+      "check": {
+        "id": "panorama-360",
+        "status": 200,
+        "lastModified": "2026-11-29T05:46:07.000Z"
+      }
+    }
+  ]
+}

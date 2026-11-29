@@ -1,5 +1,9 @@
 import type { Experience } from "@/domain/experience/types";
-import { formatEventWhen, statedDay } from "@/domain/experience/eventTime";
+import {
+  formatEventWhen,
+  statedDay,
+  ZONE,
+} from "@/domain/experience/eventTime";
 
 /**
  * **When a Christmas find happens, and how sure Passport may sound.**
@@ -23,10 +27,26 @@ import { formatEventWhen, statedDay } from "@/domain/experience/eventTime";
  * people want things that cannot happen today).
  */
 
+/** Longest run still read as dated days; a Christmas market's six weeks is well inside it. */
+export const MAX_CONFIRMED_SPAN = 75;
+
+const daysBetween = (a: string, b: string) =>
+  Math.round(
+    (Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000,
+  );
+
 export type Confidence = "dated" | "check" | "unconfirmed" | "past";
+
+/**
+ * Where a dated find sits against today: `now` (the run has begun and not
+ * ended), `upcoming` (starts later), `finished` (over). Undated finds have
+ * none — Passport does not say when it does not know.
+ */
+export type Phase = "now" | "later" | "upcoming" | "finished";
 
 export interface WhenReading {
   readonly confidence: Confidence;
+  readonly phase?: Phase;
   /** The calendar days Atlas states, `YYYY-MM-DD`, first and last. */
   readonly from?: string;
   readonly to?: string;
@@ -34,15 +54,115 @@ export interface WhenReading {
   readonly line?: string;
   /** Why the confidence is what it is, in a sentence. */
   readonly because: string;
+  /**
+   * Atlas holds one span of several days and no fact that it runs every one
+   * of them — a touring show listed "Dec 13 – Dec 22" across three towns.
+   * The card says so (M1175) rather than implying every day, here.
+   */
+  readonly span?: true;
 }
 
 /** Labels for the confidence chip. Short; the `because` says the rest. */
 export const CONFIDENCE_LABEL: Readonly<Record<Confidence, string>> = {
-  dated: "Dates from Atlas",
+  dated: "Dates confirmed",
   check: "Check the days",
   unconfirmed: "Dates not confirmed",
-  past: "Not listed this year",
+  past: "Earlier dates",
 };
+
+/** What the badge says for a dated find: running now, or coming up. */
+export const PHASE_LABEL: Readonly<Record<Phase, string>> = {
+  now: "On now",
+  later: "Later today",
+  upcoming: "Upcoming",
+  finished: "Finished",
+};
+
+const phaseOf = (from: string, to: string, today: string): Phase =>
+  to < today ? "finished" : from > today ? "upcoming" : "now";
+
+const clockOf = new Intl.DateTimeFormat("en-CA", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: ZONE,
+});
+const localClock = (at: string) => clockOf.format(new Date(at));
+const dayLabel = new Intl.DateTimeFormat("en-CA", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const yearLabel = new Intl.DateTimeFormat("en-CA", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+/** "Sat, Nov 28" this season; with its year when it is another one. */
+const labelOf = (day: string, today: string) => {
+  const year = Number(day.slice(0, 4)) - Number(today.slice(0, 4));
+  return (year === 0 || year === 1 ? dayLabel : yearLabel).format(
+    new Date(`${day}T12:00:00Z`),
+  );
+};
+
+/**
+ * **A whole day stamped on as times** (M1175: concerts read "12:00 a.m. –
+ * 11:59 p.m."). A listing that starts at local midnight and ends at 11:59
+ * p.m., or the next midnight, or not at all, stated no time: the clock is a
+ * placeholder, not a schedule. Its days stand; its hours are unknown.
+ */
+export function clockIsPlaceholder(experience: Experience): boolean {
+  const { startTime, endTime, timePrecision } = experience;
+  if (!startTime || timePrecision === "day") return false;
+  if (localClock(startTime) !== "00:00") return false;
+  if (!endTime || endTime === startTime) return true;
+  const end = localClock(endTime);
+  const hours = (Date.parse(endTime) - Date.parse(startTime)) / 3_600_000;
+  return (end === "23:59" || end === "00:00") && hours <= 24;
+}
+
+/**
+ * The card's line for a listing whose time is not known: its own day, or
+ * days, and "time not listed" — never a time nobody stated.
+ */
+function clocklessLine(from: string, to: string, today: string): string {
+  return from === to
+    ? `${labelOf(from, today)} · Time not listed`
+    : `${labelOf(from, today)} – ${labelOf(to, today)} · Times not listed`;
+}
+
+/**
+ * **"On now" only once it has started** (M1175: an evening concert said "On
+ * now" at four in the afternoon). A listing with a stated start later today
+ * is _later today_; a whole-day or dated-only listing is on all day.
+ */
+function phaseAt(
+  experience: Experience,
+  from: string,
+  to: string,
+  today: string,
+  now: Date | undefined,
+  clockKnown: boolean,
+): Phase {
+  const phase = phaseOf(from, to, today);
+  if (
+    phase === "now" &&
+    from === today &&
+    now &&
+    clockKnown &&
+    experience.startTime &&
+    Date.parse(experience.startTime) > now.getTime()
+  )
+    return "later";
+  return phase;
+}
+
+/** "13 days, no fact says otherwise": Atlas inferred the span, nobody stated it. */
+const INFERRED_SPAN = /^(\d+) days, no fact says otherwise/;
 
 /** Organiser facts that read as when it is on — quoted, never parsed. */
 const WHEN_LABEL =
@@ -59,32 +179,56 @@ function publishedWhen(experience: Experience): string | undefined {
 }
 
 /**
+ * The organiser's words name an earlier year and never this one ("Nov 20 –
+ * Dec 24, 2024"): that is last year's schedule, not this year's.
+ */
+function namesOnlyEarlierYears(text: string, today: string): boolean {
+  const year = Number(today.slice(0, 4));
+  const years = (text.match(/\b(20\d{2})\b/g) ?? []).map(Number);
+  return years.length > 0 && years.every((y) => y < year);
+}
+
+/**
  * Read one find against today (`YYYY-MM-DD`, Pacific — the caller's
  * `todayIn()`).
  */
-export function readWhen(experience: Experience, today: string): WhenReading {
+export function readWhen(
+  experience: Experience,
+  today: string,
+  now?: Date,
+): WhenReading {
   const published = publishedWhen(experience);
   if (experience.kind === "Event" && experience.startTime) {
+    const placeholder = clockIsPlaceholder(experience);
     const from = statedDay(experience.startTime, experience.timePrecision);
-    const to =
-      statedDay(
-        experience.endTime ?? experience.startTime,
-        experience.timePrecision,
-      ) || from;
-    const line = formatEventWhen(
-      experience.startTime,
-      experience.endTime,
-      experience.timePrecision,
-    );
+    // A placeholder "11:59 p.m." belongs to the day it started on.
+    const to = placeholder
+      ? from
+      : statedDay(
+          experience.endTime ?? experience.startTime,
+          experience.timePrecision,
+        ) || from;
+    const dateOnly = experience.timePrecision === "day";
+    const line =
+      placeholder || (dateOnly && from && to)
+        ? clocklessLine(from, to, today)
+        : formatEventWhen(
+            experience.startTime,
+            experience.endTime,
+            experience.timePrecision,
+          );
+    const clockKnown = !placeholder && !dateOnly;
+    const inferred = INFERRED_SPAN.exec(experience.occurrence?.because ?? "");
     if (to && to < today) {
       return {
         confidence: "past",
+        phase: "finished",
         from,
         to,
         ...(line ? { line } : {}),
         because:
           from.slice(0, 4) < today.slice(0, 4)
-            ? `The latest dates Atlas holds are from ${from.slice(0, 4)}. Nobody has listed it for this year yet.`
+            ? `The latest dates we have are from ${from.slice(0, 4)}. Nobody has listed it for this year yet.`
             : "These dates have already gone this season.",
       };
     }
@@ -93,23 +237,60 @@ export function readWhen(experience: Experience, today: string): WhenReading {
     if (experience.occurrence && !experience.occurrence.actionable) {
       return {
         confidence: "check",
+        ...(from && to ? { phase: phaseOf(from, to, today) } : {}),
         from,
         to,
         ...(line ? { line } : {}),
         // Atlas's own `because` is written for engineers ("nothing Atlas
         // holds states this as a run…"); the card says what it means.
         because:
-          "Atlas has the dates it runs between, not which days or hours — check before you go.",
+          "We have the dates it runs between, not which days or hours — check before you go.",
       };
     }
+    // A "date range" of months is a listing that was never broken into
+    // nights (a weekly DJ night "Dec 25, 2025 – Dec 25, 2026"). It is a
+    // window, not a date Passport can stand behind: it does not go on the
+    // calendar as a confirmed event.
+    if (from && to && daysBetween(from, to) > MAX_CONFIRMED_SPAN) {
+      return {
+        confidence: "check",
+        phase: phaseOf(from, to, today),
+        from,
+        to,
+        ...(line ? { line } : {}),
+        because:
+          "This is listed across a very long window, not particular days — check the organiser's page for when it's actually on.",
+      };
+    }
+    if (inferred && Number(inferred[1]) >= 3 && from !== to)
+      return {
+        confidence: "dated",
+        phase: phaseAt(experience, from, to, today, now, clockKnown),
+        from,
+        to,
+        ...(line ? { line } : {}),
+        span: true,
+        because:
+          "Listed as one run of dates. It may not be on every day, or here on every day — check the organiser's dates for this venue.",
+      };
     return {
       confidence: "dated",
+      ...(from && to
+        ? { phase: phaseAt(experience, from, to, today, now, clockKnown) }
+        : {}),
       from,
       to,
       ...(line ? { line } : {}),
-      because: "Atlas holds these dates from the event's own listing.",
+      because: "Dates from the event's own listing.",
     };
   }
+  if (published && namesOnlyEarlierYears(published, today))
+    return {
+      confidence: "past",
+      line: published,
+      because:
+        "The organiser's words name an earlier year only. Nobody has said it's on this year.",
+    };
   if (published)
     return {
       confidence: "check",
@@ -119,7 +300,7 @@ export function readWhen(experience: Experience, today: string): WhenReading {
     };
   return {
     confidence: "unconfirmed",
-    because: "Atlas doesn't hold dates for this season yet.",
+    because: "No dates for this season yet.",
   };
 }
 
@@ -180,4 +361,129 @@ export function season(today: string): {
           ? "advent"
           : "coming";
   return { stage, christmas, daysToGo };
+}
+
+// ------------------------------------------------------------- when, asked
+
+/**
+ * **When, as a person says it** (owner brief "Christmas discovery UX
+ * repair", 2026-11-22). A preset is kept as the word, not as the dates it
+ * meant on the day it was tapped, so a "tonight" link opened tomorrow is
+ * about tomorrow night — and the page can say _Tonight_ rather than a bare
+ * date nobody remembers choosing.
+ */
+export type WhenChoice = "tonight" | "tomorrow" | "weekend" | "nye" | "nyd";
+
+export const WHEN_CHOICES: readonly {
+  readonly value: WhenChoice;
+  readonly label: string;
+}[] = [
+  { value: "tonight", label: "Tonight" },
+  { value: "tomorrow", label: "Tomorrow" },
+  { value: "weekend", label: "This weekend" },
+  // Owner brief M1053 "Holiday Season 2026": New Year's Eve is said beside
+  // tonight and the weekend, and New Year's Day with it.
+  { value: "nye", label: "New Year's Eve" },
+  { value: "nyd", label: "New Year's Day" },
+];
+
+export const isWhenChoice = (v: unknown): v is WhenChoice =>
+  WHEN_CHOICES.some((c) => c.value === v);
+
+/**
+ * **The New Year's Eve and Day this season is heading for**: December 31 of
+ * this year, until New Year's Day has been — so in the first days of
+ * January it is the one just gone (`newYearGone`), never next year's.
+ */
+export function newYear(today: string): {
+  readonly eve: string;
+  readonly day: string;
+} {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  const eveYear = month === 1 ? year - 1 : year;
+  return { eve: `${eveYear}-12-31`, day: `${eveYear + 1}-01-01` };
+}
+
+/** New Year's Day is over: the presets for it are no longer offered. */
+export const newYearGone = (today: string) => today > newYear(today).day;
+
+/**
+ * The presets worth offering today: New Year's Eve and Day only while they
+ * are still to come (or are today), so nobody picks a night that has gone.
+ */
+export function whenChoicesFor(today: string): typeof WHEN_CHOICES {
+  const { eve, day } = newYear(today);
+  return WHEN_CHOICES.filter(
+    (c) =>
+      (c.value !== "nye" || today <= eve) &&
+      (c.value !== "nyd" || today <= day),
+  );
+}
+
+const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
+/** The days a preset means, from today (Vancouver's date). */
+export function presetDates(
+  when: WhenChoice,
+  today: string,
+): { readonly from: string; readonly to: string } {
+  switch (when) {
+    case "tonight":
+      return { from: today, to: today };
+    case "tomorrow":
+      return { from: addDays(today, 1), to: addDays(today, 1) };
+    case "weekend": {
+      // Saturday or Sunday: the rest of this weekend; otherwise the next one.
+      const d = weekday(today);
+      if (d === 6) return { from: today, to: addDays(today, 1) };
+      if (d === 0) return { from: today, to: today };
+      const sat = addDays(today, 6 - d);
+      return { from: sat, to: addDays(sat, 1) };
+    }
+    case "nye": {
+      const { eve } = newYear(today);
+      return { from: eve, to: eve };
+    }
+    case "nyd": {
+      const { day } = newYear(today);
+      return { from: day, to: day };
+    }
+  }
+}
+
+const SHORT = new Intl.DateTimeFormat("en-CA", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+/** "Sat, Nov 28" — a calendar day, no zone (it is one already). */
+export const shortDay = (day: string) =>
+  SHORT.format(new Date(`${day}T12:00:00Z`));
+
+/**
+ * What the WHEN control says: the preset's word, or the days themselves —
+ * a single day that is today is "Tonight" however it was chosen.
+ */
+export function whenLabel(
+  ask: {
+    readonly when?: WhenChoice;
+    readonly from?: string;
+    readonly to?: string;
+  },
+  today: string,
+): string {
+  if (ask.when) return WHEN_CHOICES.find((c) => c.value === ask.when)!.label;
+  if (!ask.from && !ask.to) return "Any date";
+  const from = ask.from ?? ask.to!;
+  const to = ask.to ?? from;
+  if (from === to) {
+    if (from === today) return "Tonight";
+    if (from === addDays(today, 1)) return "Tomorrow";
+    if (from === newYear(today).eve) return "New Year's Eve";
+    if (from === newYear(today).day) return "New Year's Day";
+    return shortDay(from);
+  }
+  return `${shortDay(from)} – ${shortDay(to)}`;
 }

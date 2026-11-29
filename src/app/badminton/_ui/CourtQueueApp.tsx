@@ -1,12 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SKILL_NAMES, type Skill } from "@/lib/courtqueue/model";
 import type { LiveView } from "@/lib/courtqueue/view";
 import { post, useLive } from "./api";
-import { Btn, Card, Toggle, cx } from "./bits";
+import { Btn, Card, cx } from "./bits";
 import { Clubhouse, unreadCount } from "./Clubhouse";
+import {
+  DemoNightCard,
+  GameNight,
+  TEST_NIGHT_KEY,
+  TestNightLauncher,
+} from "./GameNight";
 import { ChallengeTab, Courts } from "./Courts";
+import { Grow, JourneyIntro } from "./Grow";
 import { Me } from "./Me";
 import { useAlerts } from "./notify";
 import { Organizer } from "./Organizer";
@@ -19,6 +25,7 @@ type Tab =
   | "courts"
   | "schedule"
   | "challenge"
+  | "grow"
   | "me"
   | "organizer";
 
@@ -36,6 +43,12 @@ export function CourtQueueApp() {
   );
   const alerts = useAlerts(view?.me?.id ?? null);
   const [finishing, setFinishing] = useState(false);
+  // Test Game Night: a rehearsal that lives only in this tab.
+  const [demo, setDemo] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a rehearsal in progress in this tab survives a reload
+    if (sessionStorage.getItem(TEST_NIGHT_KEY)) setDemo(true);
+  }, []);
   const [hidden, setHidden] = useState<string | null>(null);
   const say = useCallback((text: string, bad?: boolean) => {
     setToast({ text, bad });
@@ -111,6 +124,9 @@ export function CourtQueueApp() {
           </p>
           <p className="mt-4 text-xs text-white/40">{notReady.because}</p>
         </Card>
+        <div className="mt-4">
+          <GameNightDemoLink />
+        </div>
       </Shell>
     );
   if (!view)
@@ -119,11 +135,27 @@ export function CourtQueueApp() {
         <p className="mt-24 text-center text-white/60">Loading the courts…</p>
       </Shell>
     );
+  // A visitor who hasn't joined can run the rehearsal on the default courts.
+  if (demo && !view.me)
+    return <GameNight today={view.now} onExit={() => setDemo(false)} />;
   if (!view.me)
     return (
       <Shell>
-        <Welcome onDone={() => refresh(true)} />
+        <Welcome onDone={() => refresh(true)} onDemo={() => setDemo(true)} />
       </Shell>
+    );
+
+  if (demo)
+    return (
+      <GameNight
+        courts={view.organizer?.courts}
+        capacity={view.organizer?.rules.capacity}
+        today={view.now}
+        onExit={() => {
+          setDemo(false);
+          if (view.me?.organizer) setTab("organizer");
+        }}
+      />
     );
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
@@ -131,6 +163,7 @@ export function CourtQueueApp() {
     { id: "clubhouse", label: "Clubhouse", icon: "💬" },
     { id: "courts", label: "Courts", icon: "▦" },
     { id: "schedule", label: "Schedule", icon: "▤" },
+    { id: "grow", label: "Grow", icon: "🌱" },
     { id: "me", label: "Me", icon: "☺︎" },
     ...(view.me.organizer
       ? [{ id: "organizer" as Tab, label: "Organize", icon: "⚙︎" }]
@@ -176,6 +209,7 @@ export function CourtQueueApp() {
         </button>
       )}
       <main className="pb-28">
+        {tab === "tonight" && <JourneyIntro view={view} clubAct={clubAct} />}
         {tab === "tonight" && (
           <Tonight
             view={view}
@@ -183,13 +217,27 @@ export function CourtQueueApp() {
             offset={offset}
             onFinish={() => setFinishing(true)}
             onRequest={() => setTab("challenge")}
+            onCourts={() => setTab("courts")}
             alerts={alerts}
           />
+        )}
+        {tab === "tonight" && (
+          <div className="mt-4">
+            <DemoNightCard />
+            {view.me.organizer && (
+              <div className="mt-4">
+                <TestNightLauncher onOpen={() => setDemo(true)} />
+              </div>
+            )}
+          </div>
         )}
         {tab === "clubhouse" && view.clubhouse && (
           <Clubhouse view={view} send={chatSend} act={act} seen={seen} />
         )}
-        {tab === "schedule" && <Schedule view={view} clubAct={clubAct} />}
+        {tab === "grow" && <Grow view={view} clubAct={clubAct} />}
+        {tab === "schedule" && (
+          <Schedule view={view} offset={offset} clubAct={clubAct} />
+        )}
         {tab === "courts" && <Courts view={view} offset={offset} />}
         {tab === "challenge" && <ChallengeTab view={view} act={act} />}
         {tab === "me" && (
@@ -199,6 +247,11 @@ export function CourtQueueApp() {
             refresh={() => refresh(true)}
             alerts={alerts}
           />
+        )}
+        {tab === "organizer" && view.organizer && (
+          <div className="mb-4">
+            <TestNightLauncher onOpen={() => setDemo(true)} />
+          </div>
         )}
         {tab === "organizer" && view.organizer && (
           <Organizer
@@ -257,6 +310,26 @@ export function CourtQueueApp() {
   );
 }
 
+/**
+ * The separate, fictional Badminton Game Night demo (owner decision
+ * 2026-11-11, ADR 017): its made-up players have levels, scores and records.
+ * Nothing of it reaches the club app or its real players.
+ */
+function GameNightDemoLink() {
+  return (
+    <a
+      href="/badminton/game-night"
+      data-testid="game-night-demo-link"
+      className="block rounded-2xl bg-white/[0.06] p-4 ring-1 ring-lime-300/40"
+    >
+      <span className="block font-black">🏆 Badminton Game Night demo</span>
+      <span className="block text-sm text-white/60">
+        25 fictional players, 4 courts, scores, wins and losses. No sign-in.
+      </span>
+    </a>
+  );
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto min-h-dvh max-w-lg px-4 pt-[max(1rem,env(safe-area-inset-top))]">
@@ -267,20 +340,17 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 const SEEN_KEY = "cq_clubhouse_seen";
 
-const SKILL_HELP: Record<Skill, string> = {
-  1: "New to badminton, or just getting rallies going",
-  2: "Can rally; learning positions and serves",
-  3: "Comfortable in doubles, consistent clears and drops",
-  4: "Strong, quick, tactical; plays competitively",
-  5: "Club-competitive; smashes, deception, the works",
-};
-
-function Welcome({ onDone }: { onDone: () => void }) {
+function Welcome({
+  onDone,
+  onDemo,
+}: {
+  onDone: () => void;
+  onDemo: () => void;
+}) {
   const [mode, setMode] = useState<"register" | "sign-in">("register");
   const [name, setName] = useState("");
   const [pin, setPin] = useState("");
-  const [skill, setSkill] = useState<Skill | null>(null);
-  const [statsPublic, setStatsPublic] = useState(true);
+  const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
@@ -289,7 +359,7 @@ function Welcome({ onDone }: { onDone: () => void }) {
     const out = await post(
       "/api/badminton/me",
       mode === "register"
-        ? { action: "register", name, pin, skill, statsPublic }
+        ? { action: "register", name, pin, email }
         : { action: "sign-in", name, pin },
     );
     setBusy(false);
@@ -303,10 +373,12 @@ function Welcome({ onDone }: { onDone: () => void }) {
           🏸
         </p>
         <h1 className="mt-2 text-4xl font-black tracking-tight">CourtQueue</h1>
-        <p className="text-lg font-semibold text-lime-300">Everybody Plays.</p>
+        <p className="text-lg font-semibold text-lime-300">
+          Play. Learn. Grow. Together.
+        </p>
         <p className="mx-auto mt-2 max-w-xs text-sm text-white/70">
-          Drop-in doubles, three courts, fair turns. Tap PLAY, put your phone
-          down, we&apos;ll call you.
+          Everyone is welcome. Come play, meet people, and have fun! Tap PLAY,
+          put your phone down, and we&apos;ll call you.
         </p>
       </header>
       <div className="flex rounded-xl bg-white/10 p-1">
@@ -336,6 +408,21 @@ function Welcome({ onDone }: { onDone: () => void }) {
             className="mt-1 w-full rounded-xl bg-white/10 p-3 text-lg"
           />
         </label>
+        {mode === "register" && (
+          <label className="block">
+            <span className="text-sm text-white/70">Your email</span>
+            <input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              required
+              className="mt-1 w-full rounded-xl bg-white/10 p-3 text-lg"
+            />
+          </label>
+        )}
         <label className="block">
           <span className="text-sm text-white/70">
             {mode === "register" ? "Choose a PIN (4–8 digits)" : "PIN"}
@@ -354,51 +441,6 @@ function Welcome({ onDone }: { onDone: () => void }) {
             className="mt-1 w-full rounded-xl bg-white/10 p-3 text-lg tracking-widest"
           />
         </label>
-        {mode === "register" && (
-          <>
-            <fieldset>
-              <legend className="mb-2 text-sm text-white/70">
-                How would you rate yourself?
-              </legend>
-              <div className="space-y-2">
-                {([1, 2, 3, 4, 5] as Skill[]).map((k) => (
-                  <label
-                    key={k}
-                    className={cx(
-                      "flex cursor-pointer items-start gap-3 rounded-xl p-3 ring-1",
-                      skill === k
-                        ? "bg-lime-400/15 ring-lime-300"
-                        : "bg-white/5 ring-white/10",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="skill"
-                      checked={skill === k}
-                      onChange={() => setSkill(k)}
-                      className="mt-1 accent-lime-400"
-                    />
-                    <span>
-                      <span className="font-bold">{SKILL_NAMES[k]}</span>
-                      <span className="block text-sm text-white/60">
-                        {SKILL_HELP[k]}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-white/50">
-                The organizer may adjust it after seeing you play. It&apos;s for
-                good matches, not ranking.
-              </p>
-            </fieldset>
-            <Toggle
-              label="Show my stats on the club board"
-              on={statsPublic}
-              onChange={setStatsPublic}
-            />
-          </>
-        )}
         {error && (
           <p
             role="alert"
@@ -414,7 +456,7 @@ function Welcome({ onDone }: { onDone: () => void }) {
             busy ||
             !name.trim() ||
             pin.length < 4 ||
-            (mode === "register" && !skill)
+            (mode === "register" && !email.includes("@"))
           }
         >
           {mode === "register" ? "Join CourtQueue" : "Sign in"}
@@ -425,6 +467,13 @@ function Welcome({ onDone }: { onDone: () => void }) {
           </p>
         )}
       </form>
+      <TestNightLauncher onOpen={onDemo} />
+      <GameNightDemoLink />
+      <p className="text-center text-sm">
+        <a href="/badminton/demo" className="text-lime-300 underline">
+          See how a night works
+        </a>
+      </p>
     </div>
   );
 }
@@ -465,8 +514,8 @@ function useCalledAlert(
       }
       for (const id of invites)
         if (!was.invites.has(id)) {
-          say("You've been challenged!");
-          notify?.("Challenge!", "Someone wants a game with you.");
+          say("You've got a game invite!");
+          notify?.("A game invite 🏸", "Someone would love a game with you.");
         }
       for (const s of view.sessions)
         if (was.roster[s.id] === "waitlist" && s.mine === "confirmed")

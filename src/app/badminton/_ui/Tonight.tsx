@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { MOODS, type Mood } from "@/lib/courtqueue/model";
 import type {
   GameView,
   LiveView,
   NightView,
   Phase,
-  SessionListing,
 } from "@/lib/courtqueue/view";
 import { Btn, Card, Elapsed, Person, Sheet, clock, cx, plural } from "./bits";
+import { NextSession, RegistrationNote, useNow } from "./Countdown";
 import { NotificationsCard } from "./Me";
 import type { Alerts } from "./notify";
 
@@ -25,6 +26,7 @@ export function Tonight({
   offset,
   onFinish,
   onRequest,
+  onCourts,
   alerts,
 }: {
   view: LiveView;
@@ -32,6 +34,7 @@ export function Tonight({
   offset: number;
   onFinish: () => void;
   onRequest: () => void;
+  onCourts?: () => void;
   alerts?: Alerts;
 }) {
   const night = view.night;
@@ -44,7 +47,7 @@ export function Tonight({
   if (!night)
     return (
       <>
-        <NoNightToday view={view} />
+        <NoNightToday view={view} offset={offset} onCourts={onCourts} />
         <div className="mt-4">{nudge}</div>
       </>
     );
@@ -69,6 +72,9 @@ export function Tonight({
           {night.hours} · {view.season.venue}
         </p>
       </header>
+      {night.status === "upcoming" && !night.cancelled && (
+        <TodaySignUp night={night} offset={offset} />
+      )}
       <StatusCard
         night={night}
         meId={meId}
@@ -76,11 +82,14 @@ export function Tonight({
         offset={offset}
         onFinish={onFinish}
       />
+      {["registered", "ready", "waiting", "finished"].includes(me.phase) &&
+        night.status !== "ended" && <MoodPicker mood={me.mood} act={act} />}
       {nudge}
       <Invites night={night} meId={meId} act={act} />
       <MyResults night={night} meId={meId} act={act} />
-      <CourtMap night={night} meId={meId} offset={offset} />
+      <CourtMap night={night} meId={meId} offset={offset} onCourts={onCourts} />
       <Line night={night} meId={meId} />
+      <HereTonight night={night} meId={meId} />
       {checkedIn && night.status === "live" && (
         <div className="flex flex-wrap justify-between gap-3 px-1 text-sm">
           <button className="text-lime-300 underline" onClick={onRequest}>
@@ -96,7 +105,12 @@ export function Tonight({
           )}
         </div>
       )}
-      <NextNights view={view} skip={night.id} />
+      <NextSession
+        view={view}
+        offset={offset}
+        skip={night.date}
+        title="Next session after tonight"
+      />
     </div>
   );
 }
@@ -184,6 +198,9 @@ function StatusCard({
       const full = night.confirmed >= night.capacity;
       return frame(
         <>
+          <p className="mb-1 font-semibold text-lime-300">
+            Everyone is welcome. Come play, meet people, and have fun!
+          </p>
           <p className="mb-3 text-white/80">
             {night.registration === "open"
               ? full
@@ -261,12 +278,10 @@ function StatusCard({
         <>
           {last && (
             <p className="text-white/80">
-              Court {last.court} · {last.minutes} min
-              {last.score
-                ? ` · ${last.score[0]}–${last.score[1]}${last.confirmedBy ? "" : " (provisional)"}`
-                : " · no score yet"}
+              Court {last.court} · {last.minutes} min — thanks for playing!
             </p>
           )}
+          {last && <ResultLine g={last} meId={meId} act={act} />}
           <p className="mt-1 mb-3 text-sm text-white/60">
             Grab some water. When you&apos;re ready for another game, tap below
             — nobody puts you back in line but you.
@@ -581,6 +596,55 @@ export function Teams({
   );
 }
 
+/**
+ * The final score of a doubles game, as the four players see it: the team of
+ * the first two names, then the team of the last two. Two whole numbers, no
+ * tie. Used when finishing and, later, to add or fix a score.
+ */
+export function ScoreFields({
+  g,
+  a,
+  b,
+  setA,
+  setB,
+}: {
+  g: GameView;
+  a: string;
+  b: string;
+  setA: (v: string) => void;
+  setB: (v: string) => void;
+}) {
+  const team = (i: number) =>
+    [g.slots[i]?.name, g.slots[i + 1]?.name].filter(Boolean).join(" & ");
+  const box = (
+    label: string,
+    v: string,
+    set: (v: string) => void,
+    id: string,
+  ) => (
+    <label className="block min-w-0 flex-1 text-center">
+      <span className="block truncate text-xs text-white/70">{label}</span>
+      <input
+        aria-label={id}
+        value={v}
+        onChange={(e) => set(e.target.value.replace(/\D/g, "").slice(0, 2))}
+        inputMode="numeric"
+        className="mt-1 w-full rounded-xl bg-white/10 p-3 text-center text-3xl font-black tabular-nums"
+      />
+    </label>
+  );
+  return (
+    <div className="flex items-end gap-3">
+      {box(team(0), a, setA, "Score, first team")}
+      <span className="pb-4 text-xl text-white/50">–</span>
+      {box(team(2), b, setB, "Score, second team")}
+    </div>
+  );
+}
+
+const scoreOf = (a: string, b: string): [number, number] | null =>
+  a !== "" && b !== "" && a !== b ? [Number(a), Number(b)] : null;
+
 export function FinishSheet({
   open,
   onClose,
@@ -592,22 +656,18 @@ export function FinishSheet({
   g: GameView;
   act: Act;
 }) {
-  const [a, setA] = useState("");
-  const [b, setB] = useState("");
   const [late, setLate] = useState(0);
   const [startAgo, setStartAgo] = useState(15);
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const [noScore, setNoScore] = useState(false);
+  const score = scoreOf(a, b);
   const neverStarted = g.status === "called";
-  const team = (i: number) =>
-    g.slots
-      .slice(i * 2, i * 2 + 2)
-      .map((p) => p?.name.split(" ")[0])
-      .join(" & ");
-  const send = async (withScore: boolean) => {
-    const score = withScore ? [Number(a), Number(b)] : undefined;
+  const send = async () => {
     const ok = await act({
       type: "finish",
       gameId: g.id,
-      score,
+      score: noScore ? undefined : (score ?? undefined),
       finishedMinutesAgo: late || undefined,
       startedMinutesAgo: neverStarted ? startAgo : undefined,
     });
@@ -616,28 +676,6 @@ export function FinishSheet({
   return (
     <Sheet open={open} onClose={onClose} title="Finish game">
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          {[0, 1].map((i) => (
-            <label key={i} className="block">
-              <span className="mb-1 block truncate text-sm text-white/70">
-                {team(i)}
-              </span>
-              <input
-                inputMode="numeric"
-                pattern="[0-9]*"
-                aria-label={`Score for ${team(i)}`}
-                value={i === 0 ? a : b}
-                onChange={(e) =>
-                  (i === 0 ? setA : setB)(
-                    e.target.value.replace(/\D/g, "").slice(0, 2),
-                  )
-                }
-                className="w-full rounded-xl bg-white/10 p-4 text-center text-4xl font-black"
-                placeholder="–"
-              />
-            </label>
-          ))}
-        </div>
         {neverStarted && (
           <label className="block">
             <span className="text-sm text-white/70">
@@ -671,18 +709,128 @@ export function FinishSheet({
             ))}
           </select>
         </label>
+        {!noScore && (
+          <div>
+            <p className="mb-1 text-sm text-white/70">Final score</p>
+            <ScoreFields g={g} a={a} b={b} setA={setA} setB={setB} />
+            {a !== "" && a === b && (
+              <p className="mt-1 text-xs text-amber-300">
+                Badminton doesn&apos;t end in a tie — check the score.
+              </p>
+            )}
+          </div>
+        )}
         <Btn
           className="w-full"
-          disabled={!a || !b || a === b}
-          onClick={() => send(true)}
+          disabled={!noScore && !score}
+          onClick={() => send()}
         >
-          Save {a && b ? `${a}–${b}` : "score"} & finish
+          Finish game
         </Btn>
-        <Btn kind="ghost" className="w-full" onClick={() => send(false)}>
-          Finish without a score
-        </Btn>
+        <button
+          type="button"
+          className="w-full text-center text-sm text-white/60 underline"
+          onClick={() => setNoScore((v) => !v)}
+        >
+          {noScore ? "Enter the score after all" : "We didn't keep score"}
+        </button>
       </div>
     </Sheet>
+  );
+}
+
+/** The result of the player's last game, or the way to add the score. */
+function ResultLine({ g, meId, act }: { g: GameView; meId: string; act: Act }) {
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const [open, setOpen] = useState(false);
+  const score = scoreOf(a, b);
+  const idx = g.slots.findIndex((p) => p?.id === meId);
+  if (g.score && g.winner !== null) {
+    const won = idx >= 0 && (idx < 2 ? 0 : 1) === g.winner;
+    return (
+      <p className="mt-1 font-bold">
+        {won ? "🎉 You won" : "Good game — they took this one"}{" "}
+        <span className="tabular-nums">
+          {g.score[0]}–{g.score[1]}
+        </span>{" "}
+        <button
+          type="button"
+          className="text-sm font-normal text-white/60 underline"
+          onClick={() => setOpen((v) => !v)}
+        >
+          fix
+        </button>
+        {open && (
+          <ScoreEdit
+            g={g}
+            a={a}
+            b={b}
+            setA={setA}
+            setB={setB}
+            score={score}
+            act={act}
+            done={() => setOpen(false)}
+          />
+        )}
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2">
+      {!open ? (
+        <Btn kind="ghost" onClick={() => setOpen(true)}>
+          Add the score
+        </Btn>
+      ) : (
+        <ScoreEdit
+          g={g}
+          a={a}
+          b={b}
+          setA={setA}
+          setB={setB}
+          score={score}
+          act={act}
+          done={() => setOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ScoreEdit({
+  g,
+  a,
+  b,
+  setA,
+  setB,
+  score,
+  act,
+  done,
+}: {
+  g: GameView;
+  a: string;
+  b: string;
+  setA: (v: string) => void;
+  setB: (v: string) => void;
+  score: [number, number] | null;
+  act: Act;
+  done: () => void;
+}) {
+  return (
+    <span className="mt-2 block space-y-2 font-normal">
+      <ScoreFields g={g} a={a} b={b} setA={setA} setB={setB} />
+      <Btn
+        className="w-full"
+        disabled={!score}
+        onClick={async () => {
+          if (score && (await act({ type: "score", gameId: g.id, score })))
+            done();
+        }}
+      >
+        Save score
+      </Btn>
+    </span>
   );
 }
 
@@ -771,13 +919,7 @@ function MyResults({
   meId: string;
   act: Act;
 }) {
-  const [scoring, setScoring] = useState<GameView | null>(null);
-  const todo = night.me!.played.filter(
-    (g) =>
-      !g.score ||
-      (g.score && !g.confirmedBy && g.scoreBy !== meId && !g.disputedBy) ||
-      !g.kudosFrom.includes(meId),
-  );
+  const todo = night.me!.played.filter((g) => !g.kudosFrom.includes(meId));
   if (!todo.length) return null;
   const g = todo[0]!;
   return (
@@ -786,116 +928,78 @@ function MyResults({
         Your last game · Court {g.court} · {g.minutes} min
       </p>
       <Teams g={g} meId={meId} />
-      {g.score ? (
-        <p className="mt-2 text-2xl font-black">
-          {g.score[0]}–{g.score[1]}
-          {g.confirmedBy ? (
-            <span className="ml-2 text-sm font-normal text-lime-300">
-              confirmed
-            </span>
-          ) : null}
-          {g.disputedBy ? (
-            <span className="ml-2 text-sm font-normal text-amber-300">
-              with the organizer
-            </span>
-          ) : null}
+      <div className="mt-3">
+        <p className="text-sm text-white/70">
+          Say thanks to someone who made it fun
         </p>
-      ) : (
-        <Btn kind="ghost" className="mt-3 w-full" onClick={() => setScoring(g)}>
-          Add the score
-        </Btn>
-      )}
-      {g.score && !g.confirmedBy && !g.disputedBy && g.scoreBy !== meId && (
-        <div className="mt-3 flex gap-2">
-          <Btn
-            className="flex-1"
-            onClick={() => act({ type: "confirm", gameId: g.id })}
-          >
-            That&apos;s right
-          </Btn>
-          <Btn
-            kind="ghost"
-            className="flex-1"
-            onClick={() => act({ type: "dispute", gameId: g.id })}
-          >
-            Not quite
-          </Btn>
+        <div className="mt-1 flex flex-wrap gap-2">
+          {g.slots
+            .filter((p) => p && p.id !== meId)
+            .map((p) => (
+              <button
+                key={p!.id}
+                className="rounded-full bg-white/10 px-3 py-1 text-sm"
+                onClick={() => act({ type: "kudos", gameId: g.id, to: p!.id })}
+              >
+                👏 {p!.name}
+              </button>
+            ))}
         </div>
-      )}
-      {!g.kudosFrom.includes(meId) && (
-        <div className="mt-3">
-          <p className="text-sm text-white/70">Shout out a good sport</p>
-          <div className="mt-1 flex flex-wrap gap-2">
-            {g.slots
-              .filter((p) => p && p.id !== meId)
-              .map((p) => (
-                <button
-                  key={p!.id}
-                  className="rounded-full bg-white/10 px-3 py-1 text-sm"
-                  onClick={() =>
-                    act({ type: "kudos", gameId: g.id, to: p!.id })
-                  }
-                >
-                  👏 {p!.name}
-                </button>
-              ))}
-          </div>
-        </div>
-      )}
-      {scoring && (
-        <ScoreSheet g={scoring} act={act} onClose={() => setScoring(null)} />
-      )}
+      </div>
     </Card>
   );
 }
 
-function ScoreSheet({
-  g,
-  act,
-  onClose,
-}: {
-  g: GameView;
-  act: Act;
-  onClose: () => void;
-}) {
-  const [a, setA] = useState("");
-  const [b, setB] = useState("");
+/**
+ * **Playing mood.** Optional, friendly and changeable any time tonight. It is
+ * never shown on a card or next to a name; it only nudges who is mixed
+ * together. Leave it blank and nothing changes.
+ */
+export function MoodPicker({ mood, act }: { mood: Mood | null; act: Act }) {
   return (
-    <Sheet open onClose={onClose} title="Final score">
-      <div className="grid grid-cols-2 gap-3">
-        {[0, 1].map((i) => (
-          <input
-            key={i}
-            inputMode="numeric"
-            aria-label={`Score ${i + 1}`}
-            value={i === 0 ? a : b}
-            onChange={(e) =>
-              (i === 0 ? setA : setB)(
-                e.target.value.replace(/\D/g, "").slice(0, 2),
-              )
-            }
-            className="rounded-xl bg-white/10 p-4 text-center text-4xl font-black"
-            placeholder={g.slots
-              .slice(i * 2, i * 2 + 2)
-              .map((p) => p?.name.split(" ")[0])
-              .join("+")}
-          />
-        ))}
-      </div>
-      <Btn
-        className="mt-4 w-full"
-        disabled={!a || !b || a === b}
-        onClick={() =>
-          act({
-            type: "score",
-            gameId: g.id,
-            score: [Number(a), Number(b)],
-          }).then((ok) => ok && onClose())
-        }
-      >
-        Save
-      </Btn>
-    </Sheet>
+    <Card>
+      <fieldset>
+        <legend className="font-bold">
+          What&apos;s your playing mood tonight?
+        </legend>
+        <p className="mt-1 text-sm text-white/60">
+          Totally optional, and you can change it any time.
+        </p>
+        <div className="mt-3 space-y-2">
+          {MOODS.map((m) => (
+            <label
+              key={m.id}
+              className={cx(
+                "flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-1",
+                mood === m.id
+                  ? "bg-lime-400/15 ring-lime-300"
+                  : "bg-white/5 ring-white/10",
+              )}
+            >
+              <input
+                type="radio"
+                name="mood"
+                checked={mood === m.id}
+                onChange={() => act({ type: "mood", mood: m.id })}
+                className="accent-lime-400"
+              />
+              <span>
+                <span className="block font-semibold">{m.label}</span>
+                <span className="block text-sm text-white/60">{m.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {mood && (
+          <button
+            className="mt-2 text-sm text-white/60 underline"
+            onClick={() => act({ type: "mood", mood: null })}
+          >
+            Skip this — any game is fun
+          </button>
+        )}
+      </fieldset>
+    </Card>
   );
 }
 
@@ -907,16 +1011,28 @@ export function CourtMap({
   night,
   meId,
   offset,
+  onCourts,
 }: {
   night: NightView;
   meId: string;
   offset: number;
+  onCourts?: () => void;
 }) {
   return (
     <section aria-label="Courts" className="space-y-2">
-      <h2 className="px-1 text-sm font-bold tracking-wider text-white/60 uppercase">
-        Courts
-      </h2>
+      <div className="flex items-baseline justify-between px-1">
+        <h2 className="text-sm font-bold tracking-wider text-white/60 uppercase">
+          Courts
+        </h2>
+        {onCourts && (
+          <button
+            onClick={onCourts}
+            className="text-sm font-bold text-lime-300 underline"
+          >
+            All courts →
+          </button>
+        )}
+      </div>
       <div className="grid grid-cols-3 gap-2">
         {night.courts.map((c) => {
           const g = c.game;
@@ -948,9 +1064,6 @@ export function CourtMap({
               )}
             >
               <p className="text-lg leading-tight font-black">{c.id}</p>
-              <p className="text-[10px] tracking-wide uppercase opacity-70">
-                {c.kind}
-              </p>
               <p
                 className={cx(
                   "mt-0.5 text-xs font-black uppercase",
@@ -1032,11 +1145,15 @@ function Line({ night, meId }: { night: NightView; meId: string }) {
   );
 }
 
-function NoNightToday({ view }: { view: LiveView }) {
-  const next = view.sessions.find((s) => s.status !== "ended");
-  const upcoming = view.season.nights.find(
-    (n) => n.status === "upcoming" || n.status === "today",
-  );
+function NoNightToday({
+  view,
+  offset,
+  onCourts,
+}: {
+  view: LiveView;
+  offset: number;
+  onCourts?: () => void;
+}) {
   return (
     <div className="space-y-4">
       <header>
@@ -1046,56 +1163,47 @@ function NoNightToday({ view }: { view: LiveView }) {
         <h1 className="text-2xl font-black">No badminton today</h1>
         <p className="text-sm text-white/60">{view.season.venue}</p>
       </header>
-      <Card>
-        <p className="text-xs tracking-wider text-white/60 uppercase">
-          Next night
-        </p>
-        {next ? (
-          <NextNightBody s={next} />
-        ) : upcoming ? (
-          <>
-            <p className="text-2xl font-black">{upcoming.label}</p>
-            <p className="text-white/70">{upcoming.hours}</p>
-            <p className="mt-2 text-sm text-white/60">
-              Sign-up opens at 8:00 am that day.
-            </p>
-          </>
-        ) : (
-          <p className="text-lg font-bold">The season is over.</p>
-        )}
-      </Card>
+      <NextSession view={view} offset={offset} onCourts={onCourts} />
     </div>
   );
 }
 
-function NextNightBody({ s }: { s: SessionListing }) {
+/** Today's night before it starts: the countdown to 8:00, then the spaces. */
+function TodaySignUp({ night, offset }: { night: NightView; offset: number }) {
+  const now = useNow(offset);
+  if (night.registration !== "not-yet" && night.registration !== "open")
+    return null;
   return (
-    <>
-      <p className="text-2xl font-black">{s.label}</p>
-      <p className="text-white/70">{s.hours}</p>
-      <p className="mt-2 text-sm text-white/60">
-        {s.registration === "not-yet"
-          ? `Sign-up opens at 8:00 am on ${s.label}. ${s.capacity} spots, first come, first served.`
-          : s.registrationNote}
-      </p>
-      {s.mine === "confirmed" && (
-        <p className="mt-1 text-sm font-semibold text-lime-300">
-          You&apos;re in
-        </p>
-      )}
-    </>
+    <Card className="ring-2 ring-lime-400/50">
+      <RegistrationNote
+        date={night.date}
+        now={now}
+        confirmed={night.confirmed}
+        capacity={night.capacity}
+        big
+      />
+    </Card>
   );
 }
 
-function NextNights({ view, skip }: { view: LiveView; skip: string }) {
-  const s = view.sessions.find((x) => x.id !== skip && x.status !== "ended");
-  if (!s) return null;
+/**
+ * Who's here tonight — the names everyone in the club can already see on
+ * the courts and in "Play with friends". Nothing about anyone's level, mood
+ * or record.
+ */
+function HereTonight({ night, meId }: { night: NightView; meId: string }) {
+  if (night.status !== "live" || !night.present.length) return null;
   return (
     <Card>
-      <p className="text-xs tracking-wider text-white/60 uppercase">
-        Next night
+      <h2 className="mb-2 font-bold">Here tonight ({night.present.length})</h2>
+      <p className="text-sm leading-relaxed text-white/80">
+        {night.present.map((p, i) => (
+          <span key={p.id} className={cx(p.id === meId && "font-black")}>
+            {i ? ", " : ""}
+            {p.name}
+          </span>
+        ))}
       </p>
-      <NextNightBody s={s} />
     </Card>
   );
 }

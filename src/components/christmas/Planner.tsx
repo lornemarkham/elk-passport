@@ -1,5 +1,6 @@
 "use client";
 
+import { clearStash } from "./lights/stash";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,6 +25,8 @@ export interface PlanPick {
   readonly when?: WhenReading;
   /** From Saved rather than picked here. */
   readonly fromSaved?: boolean;
+  /** A light display from the community lights map, not an Atlas subject. */
+  readonly light?: boolean;
 }
 
 const field =
@@ -87,6 +90,13 @@ export function Planner({
   const shape = shapeById(shapeId);
   const [chosen, setChosen] = useState<string[]>(picks.map((p) => p.id));
   const [townId, setTownId] = useState(initialTown ?? "");
+  // The place bar above changes the address; the town here follows it (the
+  // React-documented adjust-during-render pattern, not an effect).
+  const [seenTown, setSeenTown] = useState(initialTown);
+  if (initialTown !== seenTown) {
+    setSeenTown(initialTown);
+    setTownId(initialTown ?? "");
+  }
   const [first, setFirst] = useState(
     initialFrom && initialFrom >= today ? initialFrom : nextSaturday(today),
   );
@@ -148,7 +158,8 @@ export function Planner({
           startsOn: first,
           days: count,
           townId: town?.id ?? null,
-          atlasRefs: chosen,
+          atlasRefs: chosen.filter((id) => !everything.get(id)?.light),
+          lights: chosen.filter((id) => everything.get(id)?.light),
           ...(party ? { party } : {}),
           ...(youngest !== undefined ? { youngest } : {}),
           extra: [people ? `${people} of us` : "", extra]
@@ -168,6 +179,7 @@ export function Planner({
       }
       // The picks are in the plan now; the tray starts empty next time.
       window.sessionStorage.removeItem("passport.christmas.picks");
+      clearStash();
       const note = new URLSearchParams({
         started: body.sketch ?? "manual",
         ...(body.offDates ? { off: String(body.offDates) } : {}),
@@ -196,7 +208,7 @@ export function Planner({
       aria-label="Plan a Christmas adventure"
     >
       <section className="space-y-4">
-        {step(1, "What kind of Christmas?")}
+        {step(1, "What are you in the mood for?")}
         <div
           className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3"
           role="radiogroup"
@@ -242,7 +254,7 @@ export function Planner({
             Nothing picked yet — that&apos;s fine. Passport will sketch from
             real places, or{" "}
             <Link
-              href="/christmas/discover"
+              href="/christmas#discover"
               className="font-semibold underline underline-offset-4"
             >
               pick some Christmas things first
@@ -282,18 +294,20 @@ export function Planner({
                       <span className="block font-bold">{p.title}</span>
                       <span className="block text-sm text-[var(--gh-ink-soft)]">
                         {p.fromSaved ? "From your Saved · " : ""}
-                        {p.when?.line ?? "No dates from Atlas"}
+                        {p.light
+                          ? "Light display · from the community map"
+                          : (p.when?.line ?? "No dates yet")}
                       </span>
                       {off && (
                         <span className="mt-1 flex items-center gap-1 text-sm font-semibold text-[#8e1d26]">
                           <AlertTriangle className="h-4 w-4" aria-hidden />
-                          Atlas dates this outside your days — it&apos;ll wait
-                          as an idea.
+                          It&apos;s dated outside your days — it&apos;ll wait as
+                          an idea.
                         </span>
                       )}
                       {pinned && (
                         <span className="mt-1 block text-sm font-semibold text-[#0f3b2b]">
-                          Goes on {dayLabel(pinned)} — the day Atlas has it.
+                          Goes on {dayLabel(pinned)} — the day it&apos;s on.
                         </span>
                       )}
                     </span>
@@ -368,8 +382,7 @@ export function Planner({
           {days.length > 1
             ? `${days.length} days: ${days.map((d) => dayLabel(d, true)).join(" · ")}`
             : ""}
-          {!town &&
-            " Passport needs a town to sketch the days — it asks rather than guesses."}
+          {!town && " Pick a town to sketch the days around."}
         </p>
       </section>
 

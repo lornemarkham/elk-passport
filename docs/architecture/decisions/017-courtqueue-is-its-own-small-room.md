@@ -109,3 +109,143 @@ room, with a chat in it:
 **Still open (not resolved here):** ADR 009's question — whether CourtQueue's
 players and chat should one day be Passport accounts and adventures — is
 unchanged, and a Clubhouse makes a second membership system more visible.
+
+## Amendment 2026-11-10 — Everyone belongs
+
+The Vernon Badminton Club's organizer said skill labels could make people feel
+judged (owner brief _P0: Everyone belongs_). CourtQueue therefore **does not
+model ability at all**:
+
+- `Player.skill`, `skillHistory`, `statsPublic`, `Court.kind` and the court
+  skill ranges are gone from the types. Stored clubs that still carry them are
+  scrubbed when read (`tidyClub`) and rewritten clean on the next club write —
+  **no migration**, the documents are plain JSON.
+- Courts are interchangeable (`Court 1/2/3`). The fairness engine
+  (`fair.ts`) mixes people by turns, minutes, waiting, new partners, a welcome
+  for newcomers and, as a gentle tie-break, a per-night `Session.moods` choice
+  ("what kind of game sounds fun today?"). It never reads or infers ability.
+- Organizers get `play-next` (a queue nudge cleared when called) instead of a
+  level picker.
+- Scores, winners, win %, points and the club board are no longer produced or
+  shown. The `score`/`confirm`/`dispute` engine commands and stored game
+  fields remain only so earlier nights still load; nothing sends them.
+
+This is a product decision recorded in `docs/PASSPORT-PRODUCT-DOCTRINE.md` §10
+and `docs/product/badminton/README.md`.
+
+## Amendment 2026-11-12 — Play. Learn. Grow. Together.
+
+The owner's next brief (_P0: Play. Learn. Grow. Together._, M687) refines the
+2026-11-10 amendment. **This is a deliberate partial reversal, named here so it
+is not mistaken for drift:** an optional Beginner / Intermediate / Advanced
+answer returns — as a private guide, not a label.
+
+- `Player.journey` (`journey.ts`): optional level, "friendly partner" wish,
+  goals, techniques being practised, challenges tried. It is sent to that
+  player's phone only (`MeView.journey`); no card, roster, organizer view,
+  notification or "why" line ever carries it (`journey.test.ts` checks).
+- Still removed and guarded by `belong.test.ts`: courts for a level, scores,
+  win records, points, boards. Level words may appear only in the journey,
+  learn, demo and Grow files.
+- The fairness engine uses level and mood only as small tie-breaks, always
+  behind turns, minutes and waiting (`fair.ts`): helper beside someone who
+  asked for one, "Challenge Me" with someone at least as experienced, "Find My
+  Rhythm" avoiding the widest spread. Mixed games are never required and no
+  one is made to coach. Organizers keep assign / play-next.
+- Moods are now four: Just Here to Play, Find My Rhythm, Challenge Me, Happy
+  to Help (stored ids `fun`, `rallies`, `challenge`, `help`).
+- `/badminton/demo` runs three made-up nights through the real engine.
+- No migration: `journey` is a new optional field in the club JSON document.
+
+## Amendment 2026-11-11 — scores and comparisons, in a demo of their own
+
+Owner brief M737 ("Ship Badminton and Sesh Wars now"), Lorne, verbatim:
+**"The latest owner requirements supersede the old doctrine prohibiting scores
+and player comparisons."** and "No authentication or database is required for
+this demonstration."
+
+- Built as M735 recommended: a separate simulator, `src/lib/badminton-demo/`
+  (pure, seeded) with its page at `/badminton/game-night` and its UI in
+  `src/components/badminton-demo/`. It has 25 fictional players with levels
+  1–5, four doubles courts, scores (validated as finished games: to 21, win by
+  two, 30 cap), wins, losses, games and minutes, a FIFO queue with estimated
+  waits, automatic rotation (the front of the line always plays, partners
+  closest in level from the next five, pairs balanced by level total), and
+  `localStorage` persistence with Reset Demo.
+- The real engine, its stored documents and `belong.test.ts` are **unchanged**.
+  The demo shares no code or storage with them, so nothing it shows can reach
+  a real player's phone.
+- Open: whether the real club night now takes scores and records too. The
+  owner's words allow it; this amendment does not do it.
+
+## Amendment 2026-11-12 — the real club night keeps scores, wins and losses
+
+Owner brief M757 ("P0 — BADMINTON: 25-PERSON LIVE LAUNCH TOMORROW"), Lorne:
+"THIS IS NOT A DEMO", with "Record final scores. Track wins and losses. Show
+player statistics. Preserve game history." This is the further owner call the
+2026-11-11 amendment left open, and it is answered **yes** for the real night.
+
+- **Four doubles courts** (was three). A club stored with three gets Court 4
+  the next time it is read (`tidyClub`); no migration.
+- **Email at sign-up** (required, private to the organizer, never used to sign
+  in; sign-in stays name + PIN). It is not verified: nothing is sent to it.
+  Existing players can add theirs under Me.
+- **Final score** is entered by whoever taps FINISH (two numbers, no ties, 0–99)
+  and can be added or fixed afterwards by any of the four or an organizer.
+  Old `confirm` / `dispute` stay unused. Game documents already carried
+  `score` / `winner`; no new fields, no migration.
+- **Stats**: a player's own page shows nights, games, wins, losses, minutes;
+  Me also shows everyone's games, wins and losses **in name order** (a record,
+  not a ladder) and the game history with scores.
+- **Still true**: no skill levels, tiers, ranking, points, percentage or
+  leaderboard. `belong.test.ts` still bans `leaderboard`, `winPct`, `won–lost`
+  and `club board`; it now allows `score`/`winner`/`wins`/`losses`.
+- The club organizer's earlier worry (the labels made people feel judged) is
+  not answered by this; it is a decision to be watched on the first night.
+- **Join**: the Organize tab shows a QR code and the link `/badminton`.
+
+## Amendment 2026-11-12 — court eligibility is optional, and the organizer's
+
+Owner brief _P0: CourtQueue — finish configurable drop-in play_ (M779), Lorne,
+via the brief: **"Court eligibility is OPTIONAL and configurable by the
+organizer."** and "Open play. Every player is eligible for every court" as the
+default. **This explicitly supersedes** the 2026-11-10 amendment ("courts are
+interchangeable… no court is for a level") **and narrows** the 2026-11-12
+"Play. Learn. Grow." rule that a level is only ever a private guide: in
+guided play a level now decides which courts a player may be put on. It is a
+named owner decision, not drift.
+
+- **Two modes** (`Rules.mode`, absent = open). _Open_: every player, every
+  court — what the club has run so far. _Guided_: each court may carry a
+  `minLevel` (beginner / intermediate / advanced); a player below it is never
+  put on that court — by the fairness engine, an organizer's `assign`, or a
+  challenge. A player above it may play any lower court. Switching mode is one
+  tap and takes effect at once: a called-but-not-started game that is no longer
+  allowed is returned to the line, with places kept.
+- **Whose level counts** (`eligibility.ts`): the organizer's placement
+  (`Player.placedAt`), else the player's own private answer, else
+  **beginner** — a player nobody has placed is never sent to a court asking for
+  more. Levels are shown to the organizer in one card (_How courts are
+  chosen_), in guided play only, and are never in any player's view; a player
+  sees only "Open to Advanced and up" on the court itself.
+- **Selection** (`fair.ts`): the line is filtered to the players a court may
+  take **before** anyone is anchored, so the longest-waiting _eligible_ player
+  goes first, and an ineligible player at the front neither blocks the court
+  nor loses their place for another. The most restricted free court is filled
+  first, so a scarce advanced court is not starved by a beginner court taking
+  its players. If too few eligible players are waiting the court stays empty
+  rather than break the rule.
+- **Any number of courts**: `Court.id` is a number, `courts-count` sets 1–12
+  (removing a court with a game on it is refused), and `Club.courtsSet` stops
+  `tidyClub` topping a shortened list back up to four. A club that never
+  changes it keeps its four courts; a legacy three-court club is still
+  upgraded to four.
+- **Unchanged**: the rotation (all four leave after every game, nobody stays
+  on, longest wait first, a passing player never blocks the court), the
+  fairness ledger from b9cf9b7 (not duplicated; the dashboard now adds each
+  waiting player's place in line, eligible courts and an _eligible_ court to
+  take next), and statistics derived from the games, so a corrected time
+  corrects every figure.
+- **Still true**: no ranking, ladder, or level on a player's card; ability is
+  never used to balance teams. No migration — every new field is optional on
+  the existing JSON documents.

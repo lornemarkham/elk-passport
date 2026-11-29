@@ -5,6 +5,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { ThemePicker, ThemeProvider } from "@/components/ghad/theme";
 import { Wordmark } from "@/components/ghad/Wordmark";
+import {
+  EXPERIENCES,
+  LABS_HREF,
+  currentExperience,
+  currentLabsExperience,
+} from "@/lib/experiences";
 
 /**
  * **The bar, in the product's own identity.**
@@ -79,7 +85,9 @@ import { Wordmark } from "@/components/ghad/Wordmark";
  *   is where saved ideas go. Go Offline (`/detox`) is the same journey's last
  *   step, so it lights this too.
  * - **Labs is off the bar** too: the brief names four things, and Labs is
- *   where unfinished experiments live. `/labs` still answers.
+ *   where unfinished experiments live. `/labs` still answers. Since
+ *   2026-11-17 it is the last entry of the Experiences row, after the five
+ *   strongest products; Conference, October and Badminton moved into it.
  */
 const DESTINATIONS = [
   { href: "/discovery", label: "Discover", testId: "discover" },
@@ -95,22 +103,6 @@ const DESTINATIONS = [
     testId: "build",
     also: ["/detox"],
   },
-] as const;
-
-/**
- * **The experiences, by their existing routes.** Each one keeps its own
- * access rules: `/hockey` sends a visitor to sign in and comes back, and
- * `/conferences` says whether it is open and asks for a code or an account
- * itself. Nothing here bypasses that — these are links, not doors cut into
- * the wall.
- */
-const EXPERIENCES = [
-  { href: "/conferences", label: "Conference", testId: "conference" },
-  { href: "/hockey", label: "Hockey Night", testId: "hockey" },
-  { href: "/october", label: "October", testId: "october" },
-  { href: "/christmas", label: "Christmas", testId: "christmas" },
-  { href: "/snow", label: "Snow Day", testId: "snow" },
-  { href: "/datenight", label: "Date Night", testId: "date-night" },
 ] as const;
 
 export function PassportNav({
@@ -133,6 +125,10 @@ export function PassportNav({
   const here = (destination: { href: string; also?: readonly string[] }) =>
     inside(destination.href) || (destination.also ?? []).some(inside);
   const from = encodeURIComponent(pathname || "/discovery");
+  // Christmas has its own bar (`ChristmasNav`, with one way back to Go Have a
+  // Day), so the generic destinations and the Experiences menu step aside
+  // there. The wordmark, the theme picker and the account slot stay.
+  const inChristmas = inside("/christmas");
 
   // **The Experiences row.** Closed until asked; closes again when the page
   // changes, on Escape, or on a press anywhere outside the header — the three
@@ -144,7 +140,13 @@ export function PassportNav({
   const setOpen = (next: boolean) => setOpenedOn(next ? pathname : null);
   const header = useRef<HTMLElement>(null);
   const rowId = useId();
-  const inExperience = EXPERIENCES.some((e) => inside(e.href));
+  const active = currentExperience(pathname);
+  // Conference, October and Badminton live in Labs now; being inside any of
+  // them (or Labs itself) lights Labs, and Experiences too, since Labs is a
+  // row of that menu.
+  const inLabs =
+    inside(LABS_HREF) || currentLabsExperience(pathname) !== undefined;
+  const inExperience = active !== undefined || inLabs;
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -161,9 +163,16 @@ export function PassportNav({
     };
   }, [open]);
 
+  // The Atlas workbench is staff tooling, not an experience.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+
   return (
     <ThemeProvider>
-      <header ref={header} className="border-b border-black/10 bg-white">
+      <header
+        ref={header}
+        data-testid="global-header"
+        className="border-b border-black/10 bg-white"
+      >
         {/* **The bar scrolls rather than pushing the page.** "GO HAVE A DAY"
             is four times the width of the word it replaced, and at 375px the
             bar came to 519px — so the whole document scrolled sideways by
@@ -180,56 +189,59 @@ export function PassportNav({
             <Wordmark href="/" lines={1} />
           </span>
 
-          {DESTINATIONS.map((d) => {
-            const current = here(d);
-            return (
-              <Link
-                key={d.href}
-                href={d.href}
-                aria-current={current ? "page" : undefined}
-                data-testid={`passport-nav-${d.testId}`}
-                style={
-                  current ? { borderColor: "var(--ghad-accent)" } : undefined
-                }
-                className={`order-5 -mb-px inline-flex min-h-12 shrink-0 items-center border-b-2 px-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors sm:order-none sm:px-3 sm:text-[14px] ${
-                  current
-                    ? "text-[#111]"
-                    : "border-transparent text-black/60 hover:text-black/85"
-                }`}
-              >
-                {d.label}
-              </Link>
-            );
-          })}
+          {!inChristmas &&
+            DESTINATIONS.map((d) => {
+              const current = here(d);
+              return (
+                <Link
+                  key={d.href}
+                  href={d.href}
+                  aria-current={current ? "page" : undefined}
+                  data-testid={`passport-nav-${d.testId}`}
+                  style={
+                    current ? { borderColor: "var(--ghad-accent)" } : undefined
+                  }
+                  className={`order-5 -mb-px inline-flex min-h-12 shrink-0 items-center border-b-2 px-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors sm:order-none sm:px-3 sm:text-[14px] ${
+                    current
+                      ? "text-[#111]"
+                      : "border-transparent text-black/60 hover:text-black/85"
+                  }`}
+                >
+                  {d.label}
+                </Link>
+              );
+            })}
 
           {/* Same type and the same underline as the sections, because from
               here it behaves like one: it lights up when you are inside any
               experience. It is a button, not a link — it opens the row below
               rather than going anywhere itself. */}
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={rowId}
-            aria-current={inExperience ? "page" : undefined}
-            data-testid="passport-nav-experiences"
-            onClick={() => setOpen(!open)}
-            style={
-              inExperience ? { borderColor: "var(--ghad-accent)" } : undefined
-            }
-            className={`order-2 -mb-px inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-0.5 border-b-2 px-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors sm:order-none sm:gap-1 sm:px-3 sm:text-[14px] ${
-              inExperience || open
-                ? "text-[#111]"
-                : "border-transparent text-black/60 hover:text-black/85"
-            }`}
-          >
-            Experiences
-            <span
-              aria-hidden
-              className={`text-[10px] transition-transform ${open ? "rotate-180" : ""}`}
+          {!inChristmas && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={rowId}
+              aria-current={inExperience ? "page" : undefined}
+              data-testid="passport-nav-experiences"
+              onClick={() => setOpen(!open)}
+              style={
+                inExperience ? { borderColor: "var(--ghad-accent)" } : undefined
+              }
+              className={`order-2 -mb-px inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-0.5 border-b-2 px-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors sm:order-none sm:gap-1 sm:px-3 sm:text-[14px] ${
+                inExperience || open
+                  ? "text-[#111]"
+                  : "border-transparent text-black/60 hover:text-black/85"
+              }`}
             >
-              ▾
-            </span>
-          </button>
+              Experiences
+              <span
+                aria-hidden
+                className={`text-[10px] transition-transform ${open ? "rotate-180" : ""}`}
+              >
+                ▾
+              </span>
+            </button>
+          )}
 
           <span className="order-2 flex-1 sm:order-none" />
 
@@ -275,16 +287,16 @@ export function PassportNav({
             on the page rather than something hidden on it — and nothing for a
             screen reader to walk past. The links are plain links to the
             existing routes. */}
-        {open && (
+        {open && !inChristmas && (
           <nav
             id={rowId}
             aria-label="Experiences"
             data-testid="passport-experiences"
             className="border-t border-black/10 bg-[#fafafa]"
           >
-            <ul className="mx-auto flex max-w-[1760px] items-center gap-0.5 overflow-x-auto px-3 sm:gap-1 sm:px-6 lg:px-10">
+            <ul className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-0.5 px-3 sm:gap-x-1 sm:px-6 lg:px-10">
               {EXPERIENCES.map((e) => {
-                const current = inside(e.href);
+                const current = active?.href === e.href;
                 return (
                   <li key={e.href} className="shrink-0">
                     <Link
@@ -307,6 +319,26 @@ export function PassportNav({
                   </li>
                 );
               })}
+              {/* **One Labs entry**, set apart from the five: they are the
+                  products, this is where the experiments are kept. */}
+              <li className="ml-1 shrink-0 border-l border-black/10 pl-1 sm:ml-2 sm:pl-2">
+                <Link
+                  href={LABS_HREF}
+                  aria-current={inLabs ? "page" : undefined}
+                  data-testid="passport-experience-labs"
+                  style={
+                    inLabs ? { borderColor: "var(--ghad-accent)" } : undefined
+                  }
+                  className={`-mb-px inline-flex min-h-11 items-center gap-1 border-b-2 px-1.5 text-[14px] font-semibold whitespace-nowrap transition-colors sm:px-3 ${
+                    inLabs
+                      ? "text-[#111]"
+                      : "border-transparent text-black/60 hover:text-black/85"
+                  }`}
+                >
+                  <span aria-hidden>🧪</span>
+                  Labs
+                </Link>
+              </li>
             </ul>
           </nav>
         )}

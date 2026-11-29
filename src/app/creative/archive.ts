@@ -389,6 +389,40 @@ export const CREATIVE_ARCHIVE: readonly CreativeWork[] = [
       "Exists only in git history: 6ae9ab2, on branch sycle-prototype and in the release's history through an ours-merge (ae45111), so every clone can recover it. Not built or served; restoring it means merging that branch's tree on purpose, not copying files in.",
   },
 
+  {
+    id: "say-it",
+    name: "Say It — conversational discovery",
+    description:
+      "Talk to Go Have a Day: speak, type or tap what kind of night you want, see real places, keep talking to refine them, save, compare and build the evening.",
+    category: "Experiences",
+    status: "experimental",
+    originalRoute: "/labs/talk",
+    sources: [
+      "src/app/labs/talk/page.tsx",
+      "src/lib/converse/respond.ts",
+      "docs/product/say-it/README.md",
+    ],
+    needs: ["atlas"],
+    notes:
+      "Built 2026-11-28 for the owner's brief PASSPORT LAB — CREATIVE CONVERSATIONAL DISCOVERY (M1183). One action engine for words, voice and taps (ADR 027, proposed).",
+  },
+
+  {
+    id: "peoples-pulse",
+    name: "People's Pulse",
+    description:
+      "What do people really think? Ask a question, share the link, and compare your circle with everyone — voluntary responses, honestly labelled.",
+    category: "Experiences",
+    status: "experimental",
+    originalRoute: "/labs/pulse",
+    sources: [
+      "src/app/labs/pulse/page.tsx",
+      "src/lib/pulse/model.ts",
+      "docs/product/pulse/PEOPLES-PULSE.md",
+    ],
+    notes:
+      "Built 2026-11-18 for the owner's brief P0 — BUILD PEOPLE'S PULSE (M906). Its own small store, like CourtQueue (ADR 021, proposed).",
+  },
   // ─────────────────────────────────────────────────────────── October
   {
     id: "experiment-03-october-passport",

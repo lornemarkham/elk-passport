@@ -47,7 +47,7 @@ for (const [name, device] of [
       ).toHaveCount(6);
     });
 
-    test("Experiences opens to Conference, Hockey Night, October, Christmas and Snow Day", async ({
+    test("Experiences opens to the five strongest products and Labs", async ({
       page,
     }) => {
       await page.goto("/");
@@ -58,18 +58,23 @@ for (const [name, device] of [
       const row = page.getByTestId("passport-experiences");
       await expect(row).toBeVisible();
       for (const [id, label, href] of [
-        ["conference", "Conference", "/conferences"],
-        ["hockey", "Hockey Night", "/hockey"],
-        ["october", "October", "/october"],
         ["christmas", "Christmas", "/christmas"],
+        ["hockey", "Hockey Night", "/hockey"],
         ["snow", "Snow Day", "/snow"],
+        ["sesh-wars", "Sesh Wars", "/snow/sesh-wars"],
         ["date-night", "Date Night", "/datenight"],
+        ["labs", "Labs", "/labs"],
       ] as const) {
         const link = page.getByTestId(`passport-experience-${id}`);
         await link.scrollIntoViewIfNeeded();
         await expect(link).toBeVisible();
-        await expect(link).toHaveText(label);
+        await expect(link).toContainText(label);
         await expect(link).toHaveAttribute("href", href);
+      }
+      for (const id of ["conference", "october", "badminton"]) {
+        await expect(page.getByTestId(`passport-experience-${id}`)).toHaveCount(
+          0,
+        );
       }
       await page.keyboard.press("Escape");
       await expect(row).toHaveCount(0);
@@ -84,7 +89,9 @@ for (const [name, device] of [
     test("Conference opens the existing experience", async ({ page }) => {
       await page.goto("/");
       await page.getByTestId("passport-nav-experiences").click();
-      await page.getByTestId("passport-experience-conference").click();
+      await page.getByTestId("passport-experience-labs").click();
+      await expect(page).toHaveURL(/\/labs$/);
+      await page.getByTestId("labs-experience-open-conference").click();
       await expect(page).toHaveURL(/\/conferences$/);
       // Conference decides for itself whether it is open; either answer is
       // the real page, and the bar is still there with Experiences lit.
@@ -114,13 +121,47 @@ for (const [name, device] of [
 
     test("October opens October", async ({ page }) => {
       await page.goto("/");
-      await page.getByTestId("passport-nav-experiences").click();
-      await page.getByTestId("passport-experience-october").click();
+      await page.goto("/labs");
+      await page.getByTestId("labs-experience-open-october").click();
       await expect(page).toHaveURL(/\/october$/);
       // October's own bar, not Passport's: the experience keeps its shell.
       await expect(
         page.getByRole("navigation", { name: "October" }),
       ).toBeVisible();
+    });
+
+    test("Sesh Wars opens Sesh Wars, lit on its own and not as Snow Day", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.getByTestId("passport-nav-experiences").click();
+      await page.getByTestId("passport-experience-sesh-wars").click();
+      // It asks Supabase whether its tables exist first (slow on a placeholder).
+      await expect(page).toHaveURL(/\/snow\/sesh-wars$/, { timeout: 20_000 });
+      // With no tables yet the real page says it is warming up and offers
+      // the demo; with them it is the competition. Either is the real page.
+      await expect(page.getByRole("heading").first()).toBeVisible();
+      await expect(page.getByTestId("global-header")).toHaveCount(1);
+      await page.getByTestId("passport-nav-experiences").click();
+      await expect(
+        page.getByTestId("passport-experience-sesh-wars"),
+      ).toHaveAttribute("aria-current", "page");
+      await expect(
+        page.getByTestId("passport-experience-snow"),
+      ).not.toHaveAttribute("aria-current", "page");
+    });
+
+    test("Badminton Game Night opens /badminton, with the scoreboard demo one tap away", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.goto("/labs");
+      await page.getByTestId("labs-experience-open-badminton").click();
+      await expect(page).toHaveURL(/\/badminton$/);
+      await expect(page.getByTestId("global-header")).toHaveCount(1);
+      await page.getByTestId("game-night-demo-link").click();
+      await expect(page).toHaveURL(/\/badminton\/game-night$/);
+      await expect(page.getByTestId("gn-demo")).toBeVisible();
     });
 
     // `/places` is not in this list only because the Atlas stand-in serves

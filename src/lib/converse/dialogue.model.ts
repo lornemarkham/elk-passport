@@ -1,0 +1,391 @@
+import "server-only";
+import OpenAI from "openai";
+import { z } from "zod";
+import type { Action } from "./actions";
+import type { Turn } from "./dialogue";
+import {
+  claimsGrounded,
+  fillTokens,
+  namesGrounded,
+  type FactCard,
+} from "./ground";
+import { parseProfile, profileChips, type Profile } from "./profile";
+import type { ConverseState } from "./session";
+
+/**
+ * **The conversational model (M1202).** A model that decides what kind of
+ * turn this is — wait, ask, answer, search, act — remembers who it is for,
+ * and writes the sentence that is spoken. It does not retrieve, rank or
+ * check anything: Atlas does that (`respond.ts`), and `ground.ts` makes the
+ * words it writes about Atlas's results unable to name a place or state a
+ * number Atlas didn't.
+ *
+ * Two calls on a search turn: **decide** (before Atlas is asked) and
+ * **present** (after, with the real cards). Other turns take one.
+ *
+ * Off without `OPENAI_API_KEY`; every failure returns nothing and the
+ * deterministic policy (`dialogue.ts`) answers instead. The key never leaves
+ * the server. `OPENAI_BASE_URL` (the SDK's own variable) lets the same code
+ * run against any OpenAI-compatible endpoint — it is how this was tested
+ * against a local model with no credentials.
+ */
+export const CONVERSE_MODEL = () =>
+  process.env.OPENAI_CONVERSE_MODEL ?? "gpt-4.1-mini";
+
+export const modelConfigured = (): boolean =>
+  Boolean(process.env.OPENAI_API_KEY);
+
+export interface ModelUse {
+  readonly model: string;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly ms: number;
+}
+
+const chip = z.object({
+  label: z.string().min(1).max(28),
+  say: z.string().min(1).max(160),
+});
+const profileShape = z
+  .object({
+    kids: z
+      .array(
+        z.object({
+          age: z.number().int().min(0).max(17).optional(),
+          who: z.string().max(20).optional(),
+        }),
+      )
+      .max(4)
+      .optional(),
+    couple: z.boolean().optional(),
+    window: z.object({ from: z.number(), to: z.number() }).optional(),
+    when: z.string().max(40).optional(),
+    likes: z.array(z.string().max(40)).max(8).optional(),
+    avoid: z.array(z.string().max(40)).max(8).optional(),
+  })
+  .partial();
+
+const decision = z.object({
+  move: z.enum(["wait", "ask", "answer", "search", "act"]),
+  reply: z.string().max(700).optional(),
+  chips: z.array(chip).max(6).optional(),
+  profile: profileShape.optional(),
+  brief: z.string().max(400).optional(),
+  act: z
+    .object({
+      kind: z.enum([
+        "save",
+        "remove",
+        "explore",
+        "directions",
+        "compare",
+        "build-plan",
+        "modify-plan",
+        "filter",
+        "close",
+      ]),
+      refs: z.array(z.number().int().min(1).max(12)).max(4).optional(),
+      text: z.string().max(300).optional(),
+      closer: z.boolean().optional(),
+      further: z.boolean().optional(),
+      walking: z.boolean().optional(),
+      indoor: z.boolean().optional(),
+      outdoor: z.boolean().optional(),
+      cheaper: z.boolean().optional(),
+      what: z.enum(["explore", "compare", "plan"]).optional(),
+    })
+    .optional(),
+});
+
+const present = z.object({
+  reply: z.string().min(1).max(700),
+  question: z.string().max(240).optional(),
+  chips: z.array(chip).max(5).optional(),
+});
+
+const RULES = `You are the voice of Passport, a local discovery companion for the \
+Okanagan and Shuswap in British Columbia. You are talking with someone out loud, \
+so be warm, brief and natural: one to three short sentences, no lists, no \
+markdown, no emoji.
+
+HOW TO BEHAVE
+- This is a conversation, not a search box. Do not search after every sentence.
+- If they only told you something ("my niece is five"), remember it and ask ONE \
+useful question, or answer. If a fact that changes the answer is missing (a \
+child's age, how long they have), ask for it before searching.
+- If their words are only hesitation or stop mid-thought, move "wait".
+- Understand intent, age, interests and constraints. Later statements override \
+earlier ones: if they change their mind, follow the new one and drop the old.
+- Make a suggestion, then invite feedback. Ask at most one question per turn, \
+and never one already in ALREADY ASKED.
+- When they refer to something on screen ("the second one", "that one", "the \
+café"), use the numbers in ON SCREEN. When they ask about a place on screen, \
+answer ONLY from its facts; if the facts do not say, say Atlas doesn't say.
+
+HARD RULES — these protect people
+- Never write a place's name. Write {n} for card n from ON SCREEN and the \
+system will insert the real name. Never mention a place that is not on screen.
+- Never state a price, opening hour, date, distance or availability unless it is \
+in that card's facts. If asked, say Atlas doesn't state it.
+- A child is in the conversation whenever PROFILE has kids. Never suggest a bar, \
+brewery, nightclub, adult show, comedy or tasting. Do not claim a place is \
+"suitable" or "safe" for a child's age unless its facts say Atlas says so; \
+otherwise say Atlas doesn't state ages for it.
+- If you are unsure, say so plainly.`;
+
+const DECIDE = `${RULES}
+
+Reply with JSON only:
+{"move": "wait"|"ask"|"answer"|"search"|"act",
+ "reply": spoken text (for wait/ask/answer),
+ "chips": [{"label": short button, "say": what tapping it says}] (optional, up to 4),
+ "profile": what you learned about who it is for — only things they said:
+   {"kids":[{"age":5,"who":"niece"}],"couple":true,"window":{"from":960,"to":1320 (minutes after midnight)},"when":"this saturday","likes":[..],"avoid":[..]} (optional),
+ "brief": for "search": ONE natural sentence for Atlas search that carries the whole current intent — who, ages, interests, time, indoors/outdoors, mood — written as the person would say it,
+ "act": for "act": {"kind":"save"|"remove"|"explore"|"directions"|"compare"|"build-plan"|"modify-plan"|"filter"|"close","refs":[numbers from ON SCREEN],"text":"for plans, what they said","closer"|"further"|"walking"|"indoor"|"outdoor"|"cheaper": true,"what":"explore"|"compare"|"plan" for close}}
+Moves: "wait" = hesitation or an unfinished thought. "ask" = remember and ask one \
+question. "answer" = answer a question about what is on screen or about the \
+conversation, with no new search. "search" = they want ideas now. "act" = they \
+are choosing, comparing, saving, planning or narrowing what is on screen.`;
+
+const PRESENT = `${RULES}
+
+You have just searched Atlas for them and these are the real results. Say what \
+you would lead with and why, using only each card's facts, name places as {n}, \
+mention what Atlas does NOT say if it matters (ages, prices, hours), then \
+invite feedback with at most one question.
+Reply with JSON only: {"reply": spoken text, "question": optional one question \
+(not in ALREADY ASKED), "chips": optional [{"label","say"}] up to 4}`;
+
+const onScreen = (cards: readonly FactCard[]): string =>
+  cards.length
+    ? cards
+        .map((c) => `${c.n}. [card ${c.n}] ${c.facts.join(" | ")}`)
+        .join("\n")
+    : "(nothing yet)";
+
+const thread = (turns: readonly Turn[]): string =>
+  turns.length
+    ? turns
+        .slice(-8)
+        .map((t) => `${t.from === "you" ? "PERSON" : "YOU"}: ${t.text}`)
+        .join("\n")
+    : "(this is the start)";
+
+const clientFor = () =>
+  new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+    timeout: Number(process.env.OPENAI_CONVERSE_TIMEOUT_MS) || 12_000,
+    maxRetries: 0,
+  });
+
+async function call<T>(
+  system: string,
+  user: string,
+  schema: z.ZodType<T>,
+): Promise<{ value?: T; use?: ModelUse }> {
+  const model = CONVERSE_MODEL();
+  const started = performance.now();
+  try {
+    const completion = await clientFor().chat.completions.create({
+      model,
+      temperature: 0.4,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+    });
+    const use: ModelUse = {
+      model,
+      inputTokens: completion.usage?.prompt_tokens ?? 0,
+      outputTokens: completion.usage?.completion_tokens ?? 0,
+      ms: Math.round(performance.now() - started),
+    };
+    const raw = completion.choices[0]?.message?.content;
+    if (!raw) return { use };
+    const json = JSON.parse(raw.replace(/^```(?:json)?|```$/g, "").trim());
+    const parsed = schema.safeParse(json);
+    return parsed.success ? { value: parsed.data, use } : { use };
+  } catch {
+    return {};
+  }
+}
+
+export interface Decided {
+  readonly move: "wait" | "ask" | "answer" | "search" | "act";
+  readonly reply?: string;
+  readonly chips: readonly { label: string; say: string }[];
+  readonly profile?: Profile;
+  readonly brief?: string;
+  readonly action?: Action;
+  readonly use?: ModelUse;
+}
+
+/** What is allowed to appear in a reply: the facts, the person's words, the profile. */
+const allowedText = (
+  cards: readonly FactCard[],
+  said: string,
+  state: ConverseState,
+): string =>
+  [
+    ...cards.flatMap((c) => c.facts),
+    said,
+    ...(state.thread ?? []).filter((t) => t.from === "you").map((t) => t.text),
+    ...profileChips(state.profile),
+  ].join(" ");
+
+/** A reply with the real titles in, or nothing if it said something Atlas didn't. */
+export function groundedReply(
+  text: string | undefined,
+  cards: readonly FactCard[],
+  said: string,
+  state: ConverseState,
+): string | undefined {
+  if (!text) return undefined;
+  const filled = fillTokens(text, cards);
+  if (!filled) return undefined;
+  const allowed = allowedText(cards, said, state);
+  if (!claimsGrounded(filled, allowed)) return undefined;
+  // Names are checked on what the model wrote, before real titles go in.
+  if (!namesGrounded(text)) return undefined;
+  return filled;
+}
+
+/** **Decide** what this turn is. */
+export async function decideWithModel(input: {
+  said: string;
+  state: ConverseState;
+  profile: Profile;
+  cards: readonly FactCard[];
+  asked: readonly string[];
+}): Promise<Decided | undefined> {
+  const { value, use } = await call(
+    DECIDE,
+    [
+      `PROFILE: ${JSON.stringify(input.profile)}`,
+      `ALREADY ASKED: ${input.asked.join(", ") || "(nothing)"}`,
+      `ON SCREEN:\n${onScreen(input.cards)}`,
+      `CONVERSATION SO FAR:\n${thread(input.state.thread ?? [])}`,
+      `PERSON JUST SAID: ${input.said.slice(0, 600)}`,
+    ].join("\n\n"),
+    decision,
+  );
+  if (!value) return undefined;
+  const learned = parseProfile(value.profile);
+  const refs = (value.act?.refs ?? []).flatMap((n) => {
+    const c = input.cards.find((x) => x.n === n);
+    return c ? [c.id] : [];
+  });
+  const a = value.act;
+  let action: Action | undefined;
+  if (value.move === "act" && a) {
+    switch (a.kind) {
+      case "save":
+      case "remove":
+      case "explore":
+      case "directions":
+        action = refs[0] ? { kind: a.kind, id: refs[0] } : undefined;
+        break;
+      case "compare":
+        action =
+          refs.length >= 2
+            ? { kind: "compare", ids: refs.slice(0, 4) }
+            : undefined;
+        break;
+      case "build-plan":
+        action = {
+          kind: "build-plan",
+          ...(a.text ? { said: a.text } : {}),
+          ...(refs.length ? { ids: refs } : {}),
+        };
+        break;
+      case "modify-plan":
+        action = { kind: "modify-plan", said: a.text ?? input.said };
+        break;
+      case "filter": {
+        const f = {
+          ...(a.closer ? { closer: true as const } : {}),
+          ...(a.further ? { further: true as const } : {}),
+          ...(a.walking ? { walking: true as const } : {}),
+          ...(a.indoor ? { indoor: true as const } : {}),
+          ...(a.outdoor ? { outdoor: true as const } : {}),
+          ...(a.cheaper ? { cheaper: true as const } : {}),
+        };
+        action = Object.keys(f).length ? { kind: "filter", ...f } : undefined;
+        break;
+      }
+      case "close":
+        action = a.what ? { kind: "close", what: a.what } : undefined;
+        break;
+    }
+  }
+  // An "act" the references cannot support is not an act.
+  const move = value.move === "act" && !action ? "answer" : value.move;
+  const reply = groundedReply(
+    value.reply,
+    input.cards,
+    input.said,
+    input.state,
+  );
+  return {
+    move,
+    ...(reply ? { reply } : {}),
+    chips: value.chips ?? [],
+    ...(learned ? { profile: learned } : {}),
+    ...(value.brief ? { brief: value.brief } : {}),
+    ...(action ? { action } : {}),
+    ...(use ? { use } : {}),
+  };
+}
+
+/** **Present** real results, in a voice. */
+export async function presentWithModel(input: {
+  said: string;
+  state: ConverseState;
+  profile: Profile;
+  cards: readonly FactCard[];
+  asked: readonly string[];
+}): Promise<
+  | {
+      reply: string;
+      question?: string;
+      chips: readonly { label: string; say: string }[];
+      use?: ModelUse;
+    }
+  | undefined
+> {
+  if (input.cards.length === 0) return undefined;
+  const { value, use } = await call(
+    PRESENT,
+    [
+      `PROFILE: ${JSON.stringify(input.profile)}`,
+      `ALREADY ASKED: ${input.asked.join(", ") || "(nothing)"}`,
+      `ATLAS RESULTS (real):\n${onScreen(input.cards)}`,
+      `CONVERSATION SO FAR:\n${thread(input.state.thread ?? [])}`,
+      `PERSON JUST SAID: ${input.said.slice(0, 600)}`,
+    ].join("\n\n"),
+    present,
+  );
+  if (!value) return undefined;
+  const reply = groundedReply(
+    value.reply,
+    input.cards,
+    input.said,
+    input.state,
+  );
+  if (!reply) return undefined;
+  const question = groundedReply(
+    value.question,
+    input.cards,
+    input.said,
+    input.state,
+  );
+  return {
+    reply:
+      question && !reply.includes(question) ? `${reply} ${question}` : reply,
+    ...(question ? { question } : {}),
+    chips: value.chips ?? [],
+    ...(use ? { use } : {}),
+  };
+}

@@ -1,0 +1,578 @@
+{
+  "version": "mountain/1",
+  "id": "silverstar",
+  "name": "SilverStar Mountain Resort",
+  "attribution": "Run and lift geometry hints © OpenStreetMap contributors (ODbL). Everything else is stated by SilverStar Mountain Resort on its own pages, read on 2026-11-29.",
+  "region": "British Columbia, CA",
+  "area": "North Okanagan",
+  "nearestTown": "Vernon",
+  "point": {
+    "lat": 50.359,
+    "lng": -119.061,
+    "basis": "Atlas community centre (data/commerce/communities.json), village centre read off OpenStreetMap"
+  },
+  "identifiers": {
+    "wikidata": "Q3960702",
+    "osmLanduse": "Silver Star Mountain Resort",
+    "website": "https://www.skisilverstar.com/"
+  },
+  "contact": {
+    "phone": "+1-250-558-6083",
+    "tollFree": "+1-800-663-4431",
+    "email": "info@skisilverstar.com",
+    "address": "123 Shortt Street, Silver Star Mountain, BC V1B 3M1",
+    "basis": {
+      "source": "OpenStreetMap (landuse=winter_sports)",
+      "voice": "dataset",
+      "readAt": "2026-11-29"
+    }
+  },
+  "facts": [
+    {
+      "key": "villageElevationM",
+      "value": 1609,
+      "label": "Village elevation",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/visitor-guide/fast-facts/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "key": "skiableAcres",
+      "value": 3304,
+      "label": "Skiable acres",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/visitor-guide/fast-facts/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "key": "verticalDropM",
+      "value": 760,
+      "label": "Total vertical drop",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/visitor-guide/fast-facts/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "key": "annualSnowfallCm",
+      "value": 700,
+      "label": "Annual snowfall (stated; \"no man-made snow\")",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/visitor-guide/fast-facts/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "key": "markedRunsStated",
+      "value": 133,
+      "label": "Marked runs, as the resort states it",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/visitor-guide/fast-facts/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "key": "terrainParks",
+      "value": 3,
+      "label": "Terrain parks (16 acres)",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/mountain-maps/terrain-parks-skills-areas/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "key": "crossCountryKm",
+      "value": 105,
+      "label": "Cross-country trail network, \"Canada's largest daily groomed\"",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "key": "distanceFromVernonKm",
+      "value": 22,
+      "label": "From Vernon",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/visitor-guide/fast-facts/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "key": "distanceFromKelownaAirportKm",
+      "value": 65,
+      "label": "From Kelowna Airport",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/visitor-guide/fast-facts/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    }
+  ],
+  "season": {
+    "label": "Winter 2026/27 (tentative, as the resort states)",
+    "nordicOpening": "2026-11-25",
+    "alpineOpening": "2026-12-04",
+    "alpineClosing": "2027-04-04",
+    "liftHours": [
+      {
+        "from": "opening day",
+        "to": "2027-01-31",
+        "hours": "9:00am - 4:00pm"
+      },
+      {
+        "from": "2027-02-01",
+        "to": "closing day",
+        "hours": "8:30am - 3:30pm"
+      }
+    ],
+    "nightSkiing": "to 8:30pm on night ski dates",
+    "basis": {
+      "source": "skisilverstar.com",
+      "url": "https://www.skisilverstar.com/the-mountain/hours-of-operation/mountain-hours/",
+      "voice": "publisher",
+      "readAt": "2026-11-29",
+      "method": "public page-data"
+    },
+    "class": "seasonal"
+  },
+  "terrain": {
+    "split": {
+      "green": 15,
+      "blue": 55,
+      "black": 48,
+      "double-black": 16,
+      "unknown": 0,
+      "total": 134
+    },
+    "note": "The resort states 133 marked runs and its status page lists 134 rows across its areas (its own panel counts sum to 134). Both numbers are the resort's; Atlas does not reconcile them."
+  },
+  "areas": [
+    {
+      "id": "attridge",
+      "name": "Attridge"
+    },
+    {
+      "id": "comet",
+      "name": "Comet"
+    },
+    {
+      "id": "silver-woods",
+      "name": "Silver Woods"
+    },
+    {
+      "id": "putnam-creek",
+      "name": "Putnam Creek"
+    },
+    {
+      "id": "silver-queen",
+      "name": "Silver Queen"
+    },
+    {
+      "id": "tube-town",
+      "name": "Tube Town"
+    },
+    {
+      "id": "adventure-centre",
+      "name": "Adventure Centre"
+    },
+    {
+      "id": "discovery-zone",
+      "name": "Discovery Zone"
+    }
+  ],
+  "parks": [
+    {
+      "id": "silverstar-terrain-park",
+      "name": "SilverStar Terrain Park (Main)",
+      "statedText": "Whether you’re brand new or a seasoned veteran, this is where progression starts and matures. Small ride-on features to XL jumps and rails.",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/mountain-maps/terrain-parks-skills-areas/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "id": "start-park",
+      "name": "START Park",
+      "statedText": "Located at Silver Queen. The best area for beginner level riders and skiers; small sized features.",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/mountain-maps/terrain-parks-skills-areas/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "id": "bannister-park",
+      "name": "Bannister Park",
+      "statedText": "Located on Silver Queen: the first and only night park. Small to large features including boxes, rails and jumps.",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/mountain-maps/terrain-parks-skills-areas/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    }
+  ],
+  "maps": [
+    {
+      "id": "alpine-winter",
+      "kind": "alpine",
+      "season": "2025/26",
+      "title": "2025/26 Alpine Winter Map",
+      "url": "https://cms.skisilverstar.com/sites/default/files/2025-10/25-26%20Web%20Map%20V2.pdf",
+      "format": "pdf",
+      "use": "link-only",
+      "note": "Run names are printed in the picture, not as text: Atlas reads names and difficulty from the resort status table and OpenStreetMap, not from the map."
+    },
+    {
+      "id": "cross-country",
+      "kind": "nordic",
+      "season": "2025/26",
+      "title": "Cross Country Skiing Map",
+      "url": "https://cms.skisilverstar.com/sites/default/files/2026-02/2025-26SilverStar-XCNordicMap%20V3.pdf",
+      "format": "pdf",
+      "use": "link-only"
+    },
+    {
+      "id": "fat-bike",
+      "kind": "fat-bike",
+      "season": "2025/26",
+      "title": "Fat Biking Map",
+      "url": "https://cms.skisilverstar.com/sites/default/files/2025-11/2025-26-SSMR_Fatbike_Map_Legend.pdf",
+      "format": "pdf",
+      "use": "link-only"
+    },
+    {
+      "id": "snowshoe",
+      "kind": "snowshoe",
+      "season": "2025/26",
+      "title": "Snowshoe Map",
+      "url": "https://cms.skisilverstar.com/sites/default/files/2026-03/2025-26-SSMR_Snowshoe_Map_Legend.pdf",
+      "format": "pdf",
+      "use": "link-only"
+    },
+    {
+      "id": "village",
+      "kind": "village",
+      "season": "2025/26",
+      "title": "Resort and Parking Map",
+      "url": "https://cms.skisilverstar.com/sites/default/files/2025-10/2025-26-Village-Map-11x17%20optimised.pdf",
+      "format": "pdf",
+      "use": "link-only"
+    }
+  ],
+  "webcams": [
+    {
+      "id": "pow-cam",
+      "name": "Pow Cam",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/pow-cam/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/SnowCam.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    },
+    {
+      "id": "attridge",
+      "name": "Attridge",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/attridge/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/meadow.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    },
+    {
+      "id": "putnam-creek",
+      "name": "Putnam Creek",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/putnam-creek/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/gulch.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    },
+    {
+      "id": "top-of-silver-woods",
+      "name": "Top of Silver Woods",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/top-of-silver-woods/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/silverwoods.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    },
+    {
+      "id": "tube-town",
+      "name": "Tube Town",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/tube-town/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/tubetown.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    },
+    {
+      "id": "brewers-pond",
+      "name": "Brewer's Pond",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/brewers-pond/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/brewers.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    },
+    {
+      "id": "comet-runs",
+      "name": "Comet Runs",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/comet-runs/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/comet2.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    },
+    {
+      "id": "top-of-comet",
+      "name": "Top of Comet",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/top-of-comet/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/comet1.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    },
+    {
+      "id": "village-cam",
+      "name": "Village Cam",
+      "page": "https://www.skisilverstar.com/the-mountain/webcams/village-cam/",
+      "image": "https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/webcam.jpg",
+      "imagePairing": "position in the resort listing block",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    },
+    {
+      "id": "panorama-360",
+      "name": "SilverStar 360 panorama",
+      "page": "https://silverstar.panocloud.webcam/",
+      "image": "https://silverstar.panocloud.webcam/panorama1.jpg",
+      "imagePairing": "named on the resort webcam page",
+      "use": "link-only",
+      "freshness": "image Last-Modified checked each run"
+    }
+  ],
+  "nordic": {
+    "snowshoeTrails": 19,
+    "fatBikeTrails": 12,
+    "xcGrooming": {
+      "source": "Nordic Pulse",
+      "url": "https://nordic-pulse.com/ski-areas/CA/BC/Silverstar-Mountain-Resort",
+      "use": "link-only",
+      "why": "Its terms forbid scraping and non-approved collection or redistribution; approved API access would need an agreement."
+    },
+    "basis": {
+      "source": "skisilverstar.com",
+      "url": "https://www.skisilverstar.com/the-mountain/weather-conditions/nordic-lift-trail-status/",
+      "voice": "publisher",
+      "readAt": "2026-11-29",
+      "method": "public page-data"
+    }
+  },
+  "live": {
+    "state": "fresh",
+    "readAt": "2026-11-29T05:48:44.543Z",
+    "ageMinutes": 8,
+    "ttlMinutes": 90,
+    "note": "Read from the resort's own status pages; the resort writes these numbers, Atlas does not estimate them.",
+    "counts": {
+      "lifts": {
+        "open": 0,
+        "of": 10
+      },
+      "trails": {
+        "open": 0,
+        "of": 133
+      },
+      "byArea": [
+        {
+          "name": "Attridge",
+          "lifts": {
+            "open": 0,
+            "of": 1
+          },
+          "trails": {
+            "open": 0,
+            "of": 14
+          }
+        },
+        {
+          "name": "Comet",
+          "lifts": {
+            "open": 0,
+            "of": 2
+          },
+          "trails": {
+            "open": 0,
+            "of": 39
+          }
+        },
+        {
+          "name": "Silver Woods",
+          "lifts": {
+            "open": 0,
+            "of": 1
+          },
+          "trails": {
+            "open": 0,
+            "of": 16
+          }
+        },
+        {
+          "name": "Putnam Creek",
+          "lifts": {
+            "open": 0,
+            "of": 2
+          },
+          "trails": {
+            "open": 0,
+            "of": 62
+          }
+        },
+        {
+          "name": "Silver Queen - Beginner Area",
+          "lifts": {
+            "open": 0,
+            "of": 1
+          },
+          "trails": {
+            "open": 0,
+            "of": 3
+          }
+        },
+        {
+          "name": "Tube Town",
+          "lifts": {
+            "open": 0,
+            "of": 1
+          },
+          "trails": {
+            "open": 0,
+            "of": 0
+          }
+        },
+        {
+          "name": "Adventure Centre - Snowsports School Beginner Area",
+          "lifts": {
+            "open": 0,
+            "of": 1
+          },
+          "trails": {
+            "open": 0,
+            "of": 0
+          }
+        },
+        {
+          "name": "Discovery Zone - Beginner Area",
+          "lifts": {
+            "open": 0,
+            "of": 1
+          },
+          "trails": {
+            "open": 0,
+            "of": 0
+          }
+        }
+      ]
+    },
+    "report": {
+      "baseCm": 40,
+      "overnightCm": 0,
+      "last24hCm": 2,
+      "last48hCm": 11,
+      "last7dCm": 11,
+      "seasonTotalCm": 11,
+      "reportedAt": "November 28, 2026 05:30 am",
+      "narrative": [
+        "November 28, 2026 - 05:30 am",
+        "Happy Saturday SilverStar!",
+        "We will see some sun and blue skies today! Open Nordic Terrain is intermediate and expert only, and there are no set tracks. Use caution as we are still in early season conditions, check our Nordic trails & conditions page to see what's open.",
+        "Reminder that the last ride from the top and bottom of the Gondola is 3:45pm.",
+        "4Packs are on sale until end of next week!",
+        "Here's a list of upcoming events:",
+        "Nov 28 - VIMFF Movie Night",
+        "Dec 1 - Nothing in the Pantry Movie Night",
+        "Dec 4 - Tentative Alpine Opening",
+        "Dec 5 - Annual SilverStar Light Up"
+      ]
+    },
+    "forecast": [
+      {
+        "day": "Saturday",
+        "highLow": "-3°/-4°",
+        "sky": "Cloudy",
+        "snowCm": 0
+      },
+      {
+        "day": "Sunday",
+        "highLow": "-2°/-3°",
+        "sky": "Cloudy",
+        "snowCm": 0
+      },
+      {
+        "day": "Monday",
+        "highLow": "-1°/-3°",
+        "sky": "Snow",
+        "snowCm": 5
+      },
+      {
+        "day": "Tuesday",
+        "highLow": "-1°/-4°",
+        "sky": "Snow & Wind",
+        "snowCm": 10
+      },
+      {
+        "day": "Wednesday",
+        "highLow": "-2°/-4°",
+        "sky": "Mostly Cloudy",
+        "snowCm": 0
+      }
+    ]
+  },
+  "sections": [
+    "runs",
+    "lifts",
+    "live",
+    "webcams",
+    "maps",
+    "services",
+    "activities",
+    "village",
+    "sources"
+  ]
+}

@@ -16,7 +16,6 @@ import {
 } from "./fair";
 import {
   MINUTE,
-  SKILL_NAMES,
   filled,
   isActiveGame,
   isHeldChallenge,
@@ -30,7 +29,7 @@ import {
   type Rules,
   type Session,
   type SessionStatus,
-  type Skill,
+  type Mood,
 } from "./model";
 import {
   SEASON,
@@ -43,6 +42,15 @@ import {
   sessionWindow,
   type RegistrationState,
 } from "./schedule";
+import { levelFor, levelLabel, modeOf, unplaced } from "./eligibility";
+import type { Journey, Level } from "./journey";
+import {
+  averagePlayed,
+  dashboard,
+  ledger,
+  type FairnessDashboard,
+  type Plan,
+} from "./fairness";
 import { nightBalance } from "./stats";
 
 /**
@@ -55,8 +63,8 @@ import { nightBalance } from "./stats";
 export interface PersonView {
   readonly id: string;
   readonly name: string;
-  readonly skill: Skill;
   readonly photo: boolean;
+  /** "Happy to welcome newcomers." A volunteer, not a rank. */
   readonly mentor: boolean;
 }
 
@@ -73,13 +81,11 @@ export interface GameView {
   readonly minutes: number | null;
   readonly startEstimated: boolean;
   readonly endEstimated: boolean;
-  readonly score: [number, number] | null;
-  readonly winner: 0 | 1 | null;
-  readonly scoreBy: string | null;
-  readonly confirmedBy: string | null;
-  readonly disputedBy: string | null;
   readonly accepted: readonly string[];
   readonly kudosFrom: readonly string[];
+  /** Final score, [team of slots 0–1, team of slots 2–3]; null until entered. */
+  readonly score: readonly [number, number] | null;
+  readonly winner: 0 | 1 | null;
 }
 
 export interface ChallengeView {
@@ -150,10 +156,9 @@ export interface NightView {
     readonly id: number;
     readonly name: string;
     readonly where: string;
-    readonly kind: Court["kind"];
-    /** Who may play here, in words. */
-    readonly rule: string;
     readonly closed: boolean;
+    /** Guided play only: who the court is open to, in words. */
+    readonly opento: string | null;
     readonly game: GameView | null;
   }[];
   readonly queue: { readonly person: PersonView; readonly since: number }[];
@@ -181,13 +186,15 @@ export interface NightView {
     /** Why their place in line is what it is, in their own numbers. */
     readonly lineRule: string | null;
     readonly autoRequeue: boolean;
+    /** "What kind of game sounds fun today?" — theirs, for tonight. */
+    readonly mood: Mood | null;
     readonly queuePosition: number | null;
     readonly queuedSince: number | null;
     readonly estimateMin: number | null;
     readonly games: number;
     readonly minutes: number;
     readonly game: GameView | null;
-    /** Finished tonight, newest first: for scores, confirming and kudos. */
+    /** Finished tonight, newest first: for shout-outs and playing the same four again. */
     readonly played: GameView[];
   } | null;
 }
@@ -219,7 +226,10 @@ export interface SessionListing {
 
 export interface MeView extends PersonView {
   readonly organizer: boolean;
-  readonly statsPublic: boolean;
+  /** Theirs alone (`journey.ts`): never part of what anyone else is sent. */
+  readonly journey: Journey;
+  /** Their own email, for them to see and fix. */
+  readonly email: string | null;
 }
 
 export interface OrganizerView {
@@ -232,13 +242,28 @@ export interface OrganizerView {
     readonly games: number;
     readonly minutes: number;
     readonly waitingMin: number | null;
+    readonly nextUp: boolean;
   }[];
   readonly players: (PersonView & {
     readonly organizer: boolean;
-    readonly statsPublic: boolean;
+    /** Only the organizer is ever sent anyone's email. */
+    readonly email: string | null;
   })[];
   readonly courts: Court[];
   readonly rules: Rules;
+  /** Open play (everyone, every court) or guided (per-court eligibility). */
+  readonly mode: "open" | "guided";
+  /** Guided play: where each player stands for eligibility. */
+  readonly placements: {
+    readonly playerId: string;
+    readonly name: string;
+    readonly level: Level;
+    /** Somebody (the organizer or the player) said it; else the safe default. */
+    readonly known: boolean;
+    /** Placed by the organizer, as opposed to the player's own answer. */
+    readonly placed: boolean;
+  }[];
+  readonly unplacedHere: number;
   readonly audit: {
     readonly at: number;
     readonly by: string;
@@ -247,6 +272,8 @@ export interface OrganizerView {
   readonly alerts: string[];
   readonly games: GameView[];
   readonly spread: { readonly fewest: number; readonly most: number } | null;
+  /** Court time and waiting for the organizer only (`fairness.ts`). */
+  readonly fairness: FairnessDashboard | null;
 }
 
 export type NightOnCalendar = "past" | "today" | "upcoming" | "cancelled";
@@ -276,7 +303,7 @@ export type ChatLevel = "off" | "mine" | "all";
 
 /** What this phone's owner has asked to be pinged about. Independent. */
 export interface NotifyPrefs {
-  /** Court-ready, score checks, sign-up opening. */
+  /** Court-ready, game invites, sign-up opening. */
   readonly courts: boolean;
   /** Clubhouse: nothing, just what's for me, or every message. */
   readonly chat: ChatLevel;
@@ -330,31 +357,11 @@ export interface LiveView {
   readonly notify: NotifyPrefs;
 }
 
-export function courtRule(c: Court): string {
-  const range =
-    c.minSkill === c.maxSkill
-      ? SKILL_NAMES[c.minSkill]
-      : c.minSkill === 1 && c.maxSkill === 5
-        ? "Everyone"
-        : `${SKILL_NAMES[c.minSkill]} to ${SKILL_NAMES[c.maxSkill]}`;
-  const stretch =
-    c.stretchPartnerMin !== null && c.minSkill > 1
-      ? ` · ${SKILL_NAMES[(c.minSkill - 1) as Skill]} partnered with ${SKILL_NAMES[c.stretchPartnerMin]}${c.stretchPartnerMin < 5 ? " or better" : ""}`
-      : "";
-  const never = c.kind === "expert" ? " · never Beginner-rated players" : "";
-  const meant =
-    c.idealMin !== c.minSkill || c.idealMax !== c.maxSkill
-      ? ` · mostly ${SKILL_NAMES[c.idealMin]}${c.idealMax !== c.idealMin ? `–${SKILL_NAMES[c.idealMax]}` : ""} games`
-      : "";
-  return `${range}${stretch}${meant}${never}`;
-}
-
 export function person(club: Club, id: string): PersonView {
   const p = club.players[id];
   return {
     id,
     name: p?.name ?? "Someone",
-    skill: p?.skill ?? 3,
     photo: !!p?.photo,
     mentor: !!p?.mentor,
   };
@@ -374,13 +381,10 @@ function gameView(club: Club, g: Game): GameView {
     minutes: g.status === "finished" ? playedMinutes(g) : null,
     startEstimated: !!g.startEstimated,
     endEstimated: !!g.endEstimated,
-    score: g.score ?? null,
-    winner: g.winner ?? null,
-    scoreBy: g.scoreBy ?? null,
-    confirmedBy: g.confirmedBy ?? null,
-    disputedBy: g.disputedBy ?? null,
     accepted: Object.keys(g.accepted),
     kudosFrom: g.kudos.map((k) => k.from),
+    score: g.score ?? null,
+    winner: g.winner ?? null,
   };
 }
 
@@ -452,7 +456,7 @@ export function nightView(
   now: number,
 ): NightView {
   const l = listing(club, s, me, now);
-  const line = inOrder(club, s);
+  const line = inOrder(club, s, now);
   const ready = prepared(club, s, now).map((p) => ({
     court: p.court,
     slots: p.slots.map((id) => (id ? person(club, id) : null)),
@@ -506,7 +510,6 @@ export function nightView(
                     : l.mine === "waitlist"
                       ? "waitlist"
                       : "not-registered";
-    const games = t.get(me)?.games ?? 0;
     const waitingNow = pos >= 0 ? Math.max(0, now - line[pos]!.since) : 0;
     mine = {
       roster: l.mine,
@@ -518,10 +521,9 @@ export function nightView(
       lineRule:
         pos < 0
           ? null
-          : games === 0
-            ? "Everyone gets a first game before anyone plays a second."
-            : `People who've played fewer than ${games} game${games === 1 ? "" : "s"} tonight go first, then fewest minutes, then whoever has waited longest.`,
+          : `Whoever has waited longest goes first. You've played ${t.get(me)?.minutes ?? 0} min tonight (the average is ${Math.round(averagePlayed(ledger(s, now).values()))}); anyone who has played a lot less moves up a little, so everyone gets court time.`,
       autoRequeue: presence?.autoRequeue ?? true,
+      mood: s.moods?.[me] ?? null,
       queuePosition: pos >= 0 ? pos + 1 : null,
       queuedSince: pos >= 0 ? line[pos]!.since : null,
       estimateMin: pos >= 0 ? estimateWaitMinutes(s, open, pos, now) : null,
@@ -546,9 +548,11 @@ export function nightView(
         id: c.id,
         name: c.name,
         where: c.where,
-        kind: c.kind,
-        rule: courtRule(c),
         closed: s.closedCourts.includes(c.id),
+        opento:
+          modeOf(club) === "guided" && c.minLevel
+            ? `${levelLabel(c.minLevel)} and up`
+            : null,
         game: g ? gameView(club, g) : null,
       };
     }),
@@ -588,6 +592,23 @@ export function nightView(
   };
 }
 
+/** Each player the engine has prepared for a court, and which court. */
+function planFor(club: Club, s: Session, now: number): Plan {
+  const next = new Map<string, number>();
+  const prep = prepared(club, s, now);
+  for (const p of prep) for (const id of filled(p.slots)) next.set(id, p.court);
+  const soon = new Map(prep.map((p) => [p.court, p.at]));
+  const freeing = club.courts
+    .filter((c) => !s.closedCourts.includes(c.id))
+    .map((c) => c.id)
+    .sort((a, b) => (soon.get(a) ?? 0) - (soon.get(b) ?? 0) || a - b);
+  return {
+    next,
+    line: inOrder(club, s, now).map((w) => w.playerId),
+    freeing,
+  };
+}
+
 export function organizerView(
   club: Club,
   s: Session | null,
@@ -612,18 +633,7 @@ export function organizerView(
         );
       if (g.status === "called" && filled(g.slots).length < 4)
         alerts.push(`Court ${g.court} is waiting for a fourth player.`);
-      if (g.disputedBy) alerts.push(`A score on court ${g.court} is disputed.`);
     }
-    const busyCourts = new Set(
-      s.games.filter(isActiveGame).map((g) => g.court),
-    );
-    const idle = club.courts.filter(
-      (c) => !s.closedCourts.includes(c.id) && !busyCourts.has(c.id),
-    );
-    if (s.status === "live" && idle.length && s.queue.length >= 4)
-      alerts.push(
-        `${idle.map((c) => c.name).join(", ")} idle: nobody waiting may play there. Adjust the court's levels or assign a game.`,
-      );
   }
   const bal = s ? nightBalance(club, s).filter((r) => s.present[r.id]) : [];
   return {
@@ -640,6 +650,7 @@ export function organizerView(
             left: s.present[r.playerId]?.leftAt !== undefined,
             games: t.get(r.playerId)?.games ?? 0,
             minutes: t.get(r.playerId)?.minutes ?? 0,
+            nextUp: !!s.nextUp?.includes(r.playerId),
             waitingMin: queuedSince.has(r.playerId)
               ? Math.round((now - queuedSince.get(r.playerId)!) / MINUTE)
               : null,
@@ -649,11 +660,25 @@ export function organizerView(
       .map((p) => ({
         ...person(club, p.id),
         organizer: p.organizer,
-        statsPublic: p.statsPublic,
+        email: p.email ?? null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     courts: club.courts,
     rules: club.rules,
+    mode: modeOf(club),
+    placements:
+      modeOf(club) === "guided"
+        ? Object.values(club.players)
+            .filter((p) => !p.organizer || p.journey || p.placedAt)
+            .map((p) => ({
+              playerId: p.id,
+              name: p.name,
+              ...levelFor(club, p.id),
+              placed: !!p.placedAt,
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name))
+        : [],
+    unplacedHere: s ? unplaced(club, s).length : 0,
     audit: s
       ? s.audit
           .slice(-40)
@@ -676,6 +701,10 @@ export function organizerView(
     spread: bal.length
       ? { fewest: bal[0]!.games, most: bal[bal.length - 1]!.games }
       : null,
+    fairness:
+      s && s.status === "live"
+        ? dashboard(club, s, now, planFor(club, s, now))
+        : null,
   };
 }
 

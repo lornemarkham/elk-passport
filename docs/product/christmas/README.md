@@ -13,6 +13,48 @@ Christmas is, what it reuses, and what it does not decide.
                               challenges, memories, recap, go have another
 ```
 
+**One discovery experience (2026-11-27, M1154):** `/christmas` reads
+Christmas around {town} → Happening today → Don't miss (the Bethlehem Star) →
+Coming up → moods that set Explore's filters → Explore → Christmas lights →
+Make it your own, nothing said twice; the bar is Discover · Advent · Lights
+Map · My Christmas: [ONE-DISCOVERY-M1154.md](ONE-DISCOVERY-M1154.md).
+
+**One row standard and one filter state (2026-11-28, M1175):** every event
+card is the standard card in three-across rows that scroll sideways, the
+controls (where, when, how far, categories, ages and free) are at the top and
+narrow every section, the bar counts My Christmas, and unknown times, inferred
+date runs and off-season words or pictures are said honestly:
+[LAYOUT-FLOW-M1175.md](LAYOUT-FLOW-M1175.md).
+
+**One Beautiful Experience (2026-11-26, M1128):** `/christmas` is one page —
+the fire, six ways as photographs, then discovery with one where/when/how-far
+control and several categories at once, filtered in the hand; dead ends
+become suggestions; `/christmas/discover` redirects there; the bar is Home ·
+Lights Map · Advent · My Christmas: [ONE-EXPERIENCE-M1128.md](ONE-EXPERIENCE-M1128.md),
+data audit [ATLAS-QUALITY-M1128.md](ATLAS-QUALITY-M1128.md).
+
+**Christmas Around You (2026-11-10):** the front page is now sections of
+real things around a town — [AROUND-YOU.md](AROUND-YOU.md).
+
+**Christmas Experience 2.0 (2026-11-14):** the front page opens on one
+question — _What would you love to do?_ — and the plan is an itinerary that
+satisfies every part asked for or says which it couldn't: [PLANNER.md](PLANNER.md)
+(`/christmas/itinerary`).
+
+**Experience-first (2026-11-17, M865):** the front page is _Your Christmas
+Starts Here_ — six ways to have a Christmas (Lights, Date, Family, Friends,
+Cozy, Events & Markets), each a short page at `/christmas/for/<way>`, then a
+few things happening near you, Surprise me, and the way into everything:
+[EXPERIENCE-FIRST.md](EXPERIENCE-FIRST.md).
+
+**Discovery UX repair (2026-11-22):** `/christmas/discover` is WHERE |
+WHEN | HOW FAR and the results — no questionnaire, one category at a time,
+"tonight" only what is confirmed: [DISCOVERY-UX-REPAIR.md](DISCOVERY-UX-REPAIR.md).
+
+**Pin the Magic (2026-11-10):** the community Christmas lights map, its
+reviewed submissions, reactions and lights tour are in
+[PIN-THE-MAGIC.md](PIN-THE-MAGIC.md) (`/christmas/lights`).
+
 ## The journey, against the doctrine
 
 The brief's journey and the doctrine's are the same loop said three ways.

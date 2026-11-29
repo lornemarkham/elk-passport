@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { listDiscoveryCandidates } from "@/lib/data/atlas-repo";
 import { forDiscoveryWire } from "@/domain/discovery/wire";
+import { forDiscoveryPool } from "@/domain/discovery/hygiene";
 import { DiscoverySkeleton } from "@/components/discovery-list/DiscoverySkeleton";
 import { candidateToExperience } from "@/domain/experience/atlasMapper";
 import { DiscoveryListView } from "@/components/discovery-list/DiscoveryListView";
@@ -67,9 +68,6 @@ export default async function DiscoveryPage({
   // screen that looked like a different site, then the page.
   return (
     <>
-      <Suspense fallback={<PassportNav pending />}>
-        <DiscoveryNav user={user} />
-      </Suspense>
       <Suspense fallback={<DiscoverySkeleton today={today} />}>
         <DiscoveryBody
           user={user}
@@ -81,15 +79,6 @@ export default async function DiscoveryPage({
       </Suspense>
     </>
   );
-}
-
-/** The bar, with the reader's name once Supabase has said who they are. */
-async function DiscoveryNav({ user }: { user: Promise<Reader> }) {
-  // Resolved here, not in the view: Discovery is fully usable signed out, so
-  // `null` is an ordinary answer that changes what saving does and nothing
-  // else. Passport gives before it asks.
-  const reader = await user;
-  return <PassportNav displayName={reader?.displayName ?? null} />;
 }
 
 type Reader = Awaited<ReturnType<typeof currentUser>>;
@@ -130,9 +119,13 @@ async function DiscoveryBody({
   // **What is sent, and what is not** — see `forDiscoveryWire`. The whole
   // pool is serialised to the browser so search can be instant, and most of
   // what the mapper produced is working the page never reads.
-  const experiences = candidates
-    .map(candidateToExperience)
-    .map(forDiscoveryWire);
+  // **And what is not a possibility at all** — over, out of season, or a
+  // stand-in photograph — is left out before any of it is sent
+  // (`forDiscoveryPool`, owner brief M817).
+  const experiences = forDiscoveryPool(
+    candidates.map(candidateToExperience),
+    new Date(now),
+  ).map(forDiscoveryWire);
 
   return (
     <DiscoveryListView

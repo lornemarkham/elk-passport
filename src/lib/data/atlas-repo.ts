@@ -1,4 +1,5 @@
 import "server-only";
+import { cache as reactCache } from "react";
 import {
   ATLAS_BASE_URL,
   atlasAuthHeaders,
@@ -192,14 +193,22 @@ import type {
   SubjectComposition,
 } from "./types";
 
+/**
+ * Every Place, behind the same short memory as the candidates read
+ * (mission 845): a place page on production took 13–14 seconds to its first
+ * byte on every visit, because it re-read the whole of `/places` each time
+ * to give its "Keep exploring" cards their pictures.
+ */
 export async function listPlaces(): Promise<Place[]> {
-  const response = await atlasFetch("/places");
+  return cached("places", async () => {
+    const response = await atlasFetch("/places");
 
-  if (!response.ok) {
-    throw new Error("Failed to load places.");
-  }
+    if (!response.ok) {
+      throw new Error("Failed to load places.");
+    }
 
-  return response.json();
+    return (await response.json()) as Place[];
+  });
 }
 
 export async function getPlace(id: string): Promise<Place> {
@@ -222,7 +231,22 @@ export async function getPlace(id: string): Promise<Place> {
  * page can call Next.js's `notFound()` rather than rendering half a page;
  * any other failure still throws, same as every other function here.
  */
-export async function getPlaceDetail(id: string): Promise<PlaceDetail | null> {
+/**
+ * Read once per request: the page's metadata and its body both ask, and the
+ * second ask was a second full Atlas read.
+ *
+ * **And behind the same short memory as every other detail read** (P1
+ * loading brief, 2026-11-17): measured on production, a place page was
+ * 9–11 s to its first byte on *every* visit, the same place three times in a
+ * row, because `/places/:id/detail` was asked again each time. A 404 is kept
+ * too, as `getSubjectDetail` keeps one; a failure never is.
+ */
+export const getPlaceDetail = reactCache(
+  (id: string): Promise<PlaceDetail | null> =>
+    cached(`detail/places/${id}`, () => readPlaceDetail(id)),
+);
+
+async function readPlaceDetail(id: string): Promise<PlaceDetail | null> {
   const response = await atlasFetch(`/places/${id}/detail`);
 
   if (response.status === 404) {

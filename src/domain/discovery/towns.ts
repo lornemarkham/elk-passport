@@ -48,10 +48,45 @@ export interface DiscoveryTown extends OctoberPlace {
   readonly aliases?: readonly string[];
 }
 
-const OKANAGAN: readonly DiscoveryTown[] = OCTOBER_PLACES.map((place) => ({
-  ...place,
+/**
+ * **Silver Star**, the mountain village above Vernon: not one of October's
+ * sky places, but a place Christmas events are held (the Light Up, Santa Ski
+ * Day, New Year's Eve; Atlas mission 1042), so somebody staying up there can
+ * say so. The point is the village one the Christmas lights map already
+ * measures from (`christmas/lights/model.ts`, checked against the SilverStar
+ * Light Up), and the id is the map's, so one chosen place means the same
+ * thing on both.
+ */
+const SILVER_STAR: DiscoveryTown = {
+  id: "silverstar",
+  name: "Silver Star, BC",
+  latitude: 50.35839,
+  longitude: -119.06441,
   area: "Okanagan",
-}));
+  aliases: ["silver star mountain", "silverstar mountain resort", "silverstar"],
+};
+
+/**
+ * **Sicamous**, at the head of Shuswap Lake past Salmon Arm: not one of
+ * October's sky places either, but a town the Christmas season is asked for
+ * by name (owner brief M1070), and one Atlas already files under `Okanagan`
+ * (its Sicamous subjects carry that area in the production pool). Town
+ * centre, to the same few-hundred-metre standard as the rest.
+ */
+const SICAMOUS: DiscoveryTown = {
+  id: "sicamous",
+  name: "Sicamous, BC",
+  latitude: 50.8378,
+  longitude: -118.98,
+  area: "Okanagan",
+};
+
+const OKANAGAN: readonly DiscoveryTown[] = OCTOBER_PLACES.flatMap((place) => {
+  const town = { ...place, area: "Okanagan" };
+  if (place.id === "lumby") return [town, SILVER_STAR];
+  if (place.id === "salmon-arm") return [SICAMOUS, town];
+  return [town];
+});
 
 /**
  * Metro Vancouver's municipalities, as a person would name them.
@@ -111,6 +146,14 @@ const METRO_VANCOUVER: readonly DiscoveryTown[] = [
     name: "Coquitlam, BC",
     latitude: 49.2838,
     longitude: -122.7932,
+    area: "Metro Vancouver",
+  },
+  // Wikidata Q776261 (P625), checked 2026-11-22.
+  {
+    id: "port-moody",
+    name: "Port Moody, BC",
+    latitude: 49.2831,
+    longitude: -122.832,
     area: "Metro Vancouver",
   },
   {

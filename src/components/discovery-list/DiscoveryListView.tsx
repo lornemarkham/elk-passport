@@ -3,8 +3,15 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ZONE } from "@/domain/experience/eventTime";
-import { Leaf } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { fromDiscoveryWire } from "@/domain/discovery/wire";
 import { toast } from "sonner";
 import {
   scopeExperiences,
@@ -21,9 +28,16 @@ import { distanceKm } from "@/lib/environment/geo";
 import { listOctoberThings, wantToDo } from "@/lib/october/october-repo";
 import { isOctoberKind } from "@/lib/october/types";
 import { FeelLikeDoing } from "@/components/ghad/FeelLikeDoing";
+import { SeasonalShowcase } from "@/components/seasonal/SeasonalShowcase";
 import { ThemeProvider } from "@/components/ghad/theme";
 import { excludesAge, ageEvidence } from "@/domain/discovery/suitability";
-import { countElsewhere, elsewhere, otherAreas } from "@/domain/discovery/area";
+import {
+  countElsewhere,
+  elsewhere,
+  homeFirst,
+  namedAreas,
+  otherAreas,
+} from "@/domain/discovery/area";
 import {
   byPreference,
   statedNotOn,
@@ -42,6 +56,8 @@ import { TOWN_GROUPS, homeArea, townById } from "@/domain/discovery/towns";
  * readers had already refused and left them nowhere to go.
  */
 const NEEDS_ORIGIN = "Share your location or pick a town first";
+/** How near a local favourite must be to be offered between the shelves. */
+const FAVOURITES_KM = 30;
 import { ruledOutOn } from "@/domain/discovery/recurrence";
 import { TodayPanel } from "./TodayPanel";
 import type { DayWeather, Situation } from "@/domain/discovery/situation";
@@ -67,8 +83,13 @@ import { areaOf } from "@/domain/discovery/area";
 import { ActivityExplorer, ActivityExplorerButton } from "./ActivityExplorer";
 import { OriginPicker } from "./OriginPicker";
 import { useHere } from "@/lib/location/useHere";
+import { useLocation } from "@/lib/location/useLocation";
+import { LocationBar } from "@/components/location/LocationBar";
+import { useHoldWhile } from "@/components/loading/Pending";
 import { DiscoverySections } from "./DiscoverySections";
 import { FeaturedHosts } from "./FeaturedHosts";
+import { LocalFavourites } from "@/components/featured/LocalFavouriteCard";
+import { favouritesNear } from "@/domain/featured/locals";
 import { LocalInsiders } from "@/components/insiders/LocalInsiders";
 import type { PublicListing } from "@/domain/insiders/model";
 import { withoutRepeatedIllustrations } from "@/domain/discovery/illustrations";
@@ -223,7 +244,7 @@ interface DiscoveryListViewProps {
  * this mirrors.
  */
 export function DiscoveryListView({
-  experiences,
+  experiences: wire,
   scope,
   displayName = null,
   now,
@@ -232,6 +253,9 @@ export function DiscoveryListView({
   insiders = [],
 }: DiscoveryListViewProps) {
   const signedIn = displayName !== null;
+  // The pool as the server sent it, with the defaults it left out put back
+  // (`forDiscoveryWire`), once, before anything reads it.
+  const experiences = useMemo(() => wire.map(fromDiscoveryWire), [wire]);
 
   /**
    * **A person's ideas** — the same Atlas boards the Adventure Pocket and My
@@ -281,7 +305,12 @@ export function DiscoveryListView({
   const kind = session.kind ?? null;
   const doing = session.doing;
   /** The town they picked, where they picked one. Verified, or absent. */
-  const town = townById(session.at);
+  // **Where they are looking: the URL when it says, otherwise the shared
+  // place** (saved, already-granted, or an approximate region) — so nobody
+  // has to pick a town before Discovery can measure anything.
+  const location = useLocation();
+  const townId = session.at ?? location.townId;
+  const town = townById(townId);
   const childAge = session.age;
   const on = session.on;
   const within = session.within;
@@ -318,6 +347,8 @@ export function DiscoveryListView({
    * held interval cover that day. So these are real navigations, and the
    * exploration survives them because the exploration is already in the URL.
    */
+  const [refreshing, startRefresh] = useTransition();
+  useHoldWhile(refreshing);
   const navigate = (next: DiscoverySession) => {
     setSession(next);
     const query = sessionQuery(next);
@@ -331,7 +362,12 @@ export function DiscoveryListView({
       "",
       query ? `?${query}` : window.location.pathname,
     );
-    router.replace(query ? `?${query}` : "/discovery", { scroll: false });
+    // **And say it is coming.** Held in a transition, so the cards already on
+    // screen stay (dimmed, `aria-busy`) instead of going blank, and the top
+    // line runs until Atlas's answer for the new day or age has landed.
+    startRefresh(() =>
+      router.replace(query ? `?${query}` : "/discovery", { scroll: false }),
+    );
   };
   const setOn = (next: string | undefined) =>
     navigate({ ...session, on: next });
@@ -339,8 +375,10 @@ export function DiscoveryListView({
     change({ ...session, everywhere: next || undefined });
   const setWithin = (next: number | undefined) =>
     change({ ...session, within: next });
-  const setTown = (next: string | undefined) =>
+  const setTown = (next: string | undefined) => {
+    if (next) location.choose(next);
     change({ ...session, at: next });
+  };
 
   const setChildAge = (next: number | undefined) =>
     navigate({ ...session, age: next });
@@ -507,7 +545,11 @@ export function DiscoveryListView({
    * 60 km so "near you" means the same thing it always did.
    */
   const radius = at && within !== undefined ? within : undefined;
-  const { reading, status: measuring } = useDistances(at, radius ?? 60);
+  const {
+    reading,
+    status: measuring,
+    retry: measureAgain,
+  } = useDistances(at, radius ?? 60);
   /**
    * **Atlas's drive times from the same origin** (ADR 097), beside the
    * distances. They label a card and nothing else: the radius filter stays
@@ -592,11 +634,11 @@ export function DiscoveryListView({
   const home = useMemo(
     () =>
       homeArea(
-        session.at ??
+        townId ??
           (shared ? nearestTown(shared, distanceKm)?.town.id : undefined),
         dominantArea(experiences),
       ),
-    [session.at, shared, experiences],
+    [townId, shared, experiences],
   );
   // The calendar day, derived from the server's instant so a card can say
   // "Last day" instead of printing a stated interval nobody reads.
@@ -1021,16 +1063,48 @@ export function DiscoveryListView({
       // names a day other than the one the cards under it are about.
       ...(on ? { on } : {}),
     });
+    // Things Atlas places in this area lead things it has not placed (owner
+    // brief M845: Ottawa and Saskatoon events filled a Vernon page's
+    // *Happening today*). A reorder: nothing is removed.
     const order = (items: readonly Experience[]) =>
-      byPreference(nearestFirst(items, at), preferences);
+      homeFirst(byPreference(nearestFirst(items, at), preferences), home);
     const placed = sections.map((section) => ({
       ...section,
       items: order(section.items),
     }));
     // Inside a radius every card is already near; a "Near you" shelf would
     // repeat the page.
-    const near = radiusActive ? undefined : nearSection(listening, at);
-    const withNear = near ? [near, ...placed] : placed;
+    // **And not before Atlas has measured** (owner brief M817): built from
+    // raw coordinates first and Atlas's reading a moment later, the shelf
+    // appeared, changed and sometimes vanished again, moving the whole page
+    // under the reader's thumb twice. It now arrives once, measured.
+    const near =
+      radiusActive || measuring === "measuring"
+        ? undefined
+        : nearSection(listening, at);
+    // Until the place is known and Atlas has measured from it, the shelf's
+    // room is held: a place always resolves (a guess, or the launch region),
+    // so "Near you" is nearly always coming, and arriving above everything
+    // else it moved the whole first screen.
+    const nearComing =
+      !near && !radiusActive && (!at || measuring === "measuring");
+    const withNear = near
+      ? [near, ...placed]
+      : nearComing
+        ? [
+            {
+              id: "near-you",
+              title: "Near you",
+              note: "Finding what's close…",
+              items: [],
+              size: 0,
+              total: 0,
+              shape: "intent" as const,
+              pending: true as const,
+            },
+            ...placed,
+          ]
+        : placed;
     const withBeyond =
       further && radius !== undefined && beyond.length > 0
         ? [
@@ -1063,10 +1137,12 @@ export function DiscoveryListView({
     preferences,
     radiusActive,
     radiusReady,
+    measuring,
     radius,
     further,
     beyond,
     originLabel,
+    home,
   ]);
 
   const kinds = useMemo(
@@ -1394,6 +1470,19 @@ export function DiscoveryListView({
           its two radial washes are gone; the accent appears only on what is
           live or chosen. */}
       <main className="min-h-screen bg-white">
+        {/* **The assumed place, said, with one control.** No city screen:
+            Discovery has already measured from it. */}
+        <div className="mx-auto max-w-[1760px] px-4 pt-3 sm:px-6 lg:px-10">
+          <LocationBar
+            onChange={(id) => change({ ...session, at: id })}
+            {...(refreshing
+              ? { busy: "Updating" }
+              : at && measuring === "measuring"
+                ? { busy: "Finding what's close" }
+                : {})}
+            className="text-[#111]"
+          />
+        </div>
         {/* Tighter on a phone. Every pixel here sits between somebody and the
           first thing they could actually do — which was at y=909 at 375px. */}
         {/* **Near full width, not a column.** `max-w-6xl` put a 1,152px
@@ -1457,7 +1546,7 @@ export function DiscoveryListView({
                 onSave={handleSave}
                 originPicker={
                   <OriginPicker
-                    townId={session.at}
+                    townId={townId}
                     onTown={setTown}
                     {...(ask && !shared
                       ? {
@@ -1635,7 +1724,7 @@ export function DiscoveryListView({
                     <select
                       data-testid="ghad-town"
                       aria-label="Measure distances from"
-                      value={session.at ?? ""}
+                      value={townId ?? ""}
                       onChange={(event) =>
                         setTown(event.target.value || undefined)
                       }
@@ -1724,19 +1813,14 @@ export function DiscoveryListView({
                     {contextLabel && <span>{contextLabel}</span>}
                   </>
                 )}
-                {/* October keeps its door: a link out to an Experience with
-                    its own route tree, now on this line rather than a row of
-                    its own between the questions and the photographs. */}
-                <Link
-                  href="/october"
-                  data-testid="october-door"
-                  className="ghad-accent-text inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"
-                >
-                  <Leaf className="h-3.5 w-3.5" aria-hidden />I Am October →
-                </Link>
               </p>
             }
           />
+
+          {/* **What is in season, as plain links** — see `SeasonalShowcase`.
+              Compact and under the questions, so ordinary Discovery is the
+              first thing on the page and the season is one tap away. */}
+          <SeasonalShowcase className="mt-2" />
 
           {/* Where a situation enters, rather than a search query. */}
           {/* **One answer to one question.** While a question's answer is on
@@ -1795,7 +1879,9 @@ export function DiscoveryListView({
                 scrolled sideways by 2,440px at 1440 instead. */}
             <div
               id="discovery-results"
-              className="flex min-w-0 scroll-mt-4 flex-col gap-6"
+              aria-busy={refreshing || undefined}
+              data-loading={refreshing ? "true" : undefined}
+              className={`flex min-w-0 scroll-mt-4 flex-col gap-6 transition-opacity duration-200 motion-reduce:transition-none ${refreshing ? "opacity-50" : ""}`}
             >
               <>
                 {/* **The kind they picked, said once, with the one way to
@@ -1896,10 +1982,28 @@ export function DiscoveryListView({
                           ? `Showing ${beyond.length} beyond ${radius} km, at the bottom — hide them`
                           : `Explore beyond ${radius} km — ${beyond.length} more, marked as further`
                         : further
-                          ? `Showing ${elsewhereAreas.join(" and ")} too — back to ${home} only`
-                          : `${elsewhereCount} more in ${elsewhereAreas.join(" and ")} — show them too`}
+                          ? `Showing ${namedAreas(elsewhereAreas)} too — back to ${home} only`
+                          : `${elsewhereCount} more in ${namedAreas(elsewhereAreas)} — show them too`}
                     </button>
                   )}
+
+                {!browsing && at && measuring === "failed" && (
+                  <p
+                    role="alert"
+                    data-testid="measuring-failed"
+                    className="text-sm text-black/60"
+                  >
+                    Couldn&apos;t measure distances from {originLabel} just now.{" "}
+                    <button
+                      type="button"
+                      onClick={measureAgain}
+                      className="min-h-11 font-semibold underline underline-offset-4"
+                      data-testid="measuring-retry"
+                    >
+                      Try again
+                    </button>
+                  </p>
+                )}
 
                 {!browsing && radiusActive && !radiusReady && (
                   <p data-testid="measuring" className="text-sm text-black/50">
@@ -1927,6 +2031,18 @@ export function DiscoveryListView({
                           said={session.ask ?? []}
                         />
                         <FeaturedHosts />
+                        {/* Tall cards: only once there are two shelves to
+                            sit between, so a page that is still arriving
+                            (one shelf) never opens on them. */}
+                        {composed.length > 1 && (
+                          <LocalFavourites
+                            favourites={favouritesNear(
+                              "go-have-a-day",
+                              at,
+                              FAVOURITES_KM,
+                            ).map((x) => x.favourite)}
+                          />
+                        )}
                       </>
                     }
                   />
