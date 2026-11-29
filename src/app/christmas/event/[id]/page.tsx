@@ -1,4 +1,4 @@
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
@@ -75,14 +75,62 @@ const sharedDetail = unstable_cache(
 const detail = (kind: (typeof KINDS)[number], id: string) =>
   process.env.VERCEL ? sharedDetail(kind, id) : getSubjectDetail(kind, id);
 
-/** Atlas's composed read for this id, whichever kind answers; null if none does. */
-const composed = cache(async (id: string) => {
+/**
+ * Atlas's composed read for this id; null if none answers. Given the kind the
+ * pool already knows, only that read is asked (M1225: live, a fresh id's
+ * detail took 12 s); otherwise every kind, and whichever answers.
+ */
+const composed = cache(async (id: string, kind?: (typeof KINDS)[number]) => {
   const reads = await Promise.all(
-    KINDS.map((kind) => detail(kind, id).catch(() => null)),
+    (kind ? [kind] : KINDS).map((k) => detail(k, id).catch(() => null)),
   );
   const found = reads.find((c) => c);
   return found ? subjectPageView(found) : null;
 });
+
+type View = Awaited<ReturnType<typeof composed>>;
+
+const kindOf = (e: { kind: string }) =>
+  COMPOSED_READS[e.kind as keyof typeof COMPOSED_READS] as
+    (typeof KINDS)[number] | undefined;
+
+/** How long a page that already has the event waits on Atlas's detail. */
+const DETAIL_WAIT_MS = 2500;
+
+/** The read, or `late` when it has not answered in `ms`. */
+function within(reading: Promise<View>, ms: number) {
+  return Promise.race([
+    reading.then((view) => ({ view, late: false })),
+    new Promise<{ view: View; late: boolean }>((resolve) =>
+      setTimeout(() => resolve({ view: null, late: true }), ms),
+    ),
+  ]);
+}
+
+const OFFICIAL =
+  "inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#ffd98a] px-6 text-base font-bold text-[#082319] hover:brightness-105 sm:flex-none";
+
+function OfficialLink({ url }: { readonly url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={OFFICIAL}
+      data-testid="event-official"
+    >
+      <ExternalLink className="h-5 w-5" aria-hidden />
+      Event page · {host(url)}
+    </a>
+  );
+}
+
+/** The organiser's page, when Atlas's detail answers after the page has gone. */
+async function LateOfficial({ reading }: { readonly reading: Promise<View> }) {
+  const view = await reading;
+  const official = view?.sources.find((s) => s.describesSubject);
+  return official ? <OfficialLink url={official.url} /> : null;
+}
 
 /**
  * The pool this page looks the event up in: the Christmas page's shared
@@ -120,9 +168,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `${featuredName} — Christmas`,
       robots: { index: false, follow: false },
     };
-  const [{ experiences }, view] = await Promise.all([pool(id), composed(id)]);
+  const { experiences } = await pool(id);
+  const listed = experiences.find((e) => e.id === id);
+  // The pool names it: no detail read for the tab's title.
+  const view = listed ? null : await composed(id);
   const name =
-    experiences.find((e) => e.id === id)?.title ??
+    listed?.title ??
     view?.subject.name ??
     FEATURED.find((f) => f.id === id)?.title;
   return {
@@ -156,13 +207,17 @@ export default async function ChristmasEventPage({ params }: Props) {
   // (live, that wait made the card's click take 12 s or more).
   const featured = FEATURED.find((f) => f.id === id);
   if (featured) return <FeaturedEventPage event={featured} />;
-  const [{ today, ask, experiences, outage }, view, session] =
-    await Promise.all([
-      pool(id),
-      composed(id),
-      adventureSession().catch(() => null),
-    ]);
+  const [{ today, ask, experiences, outage }, session] = await Promise.all([
+    pool(id),
+    adventureSession().catch(() => null),
+  ]);
   const e = experiences.find((x) => x.id === id);
+  // With the event in hand the page does not wait long on Atlas's detail;
+  // the organiser's link follows when it answers (M1225).
+  const detailRead = composed(id, e ? kindOf(e) : undefined);
+  const { view, late } = e
+    ? await within(detailRead, DETAIL_WAIT_MS)
+    : { view: await detailRead, late: false };
   if (!e && !view) {
     if (outage)
       return (
@@ -377,17 +432,14 @@ export default async function ChristmasEventPage({ params }: Props) {
                       Directions
                     </a>
                   )}
-                  {official && (
-                    <a
-                      href={official.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#ffd98a] px-6 text-base font-bold text-[#082319] hover:brightness-105 sm:flex-none"
-                      data-testid="event-official"
-                    >
-                      <ExternalLink className="h-5 w-5" aria-hidden />
-                      Event page · {host(official.url)}
-                    </a>
+                  {official ? (
+                    <OfficialLink url={official.url} />
+                  ) : (
+                    late && (
+                      <Suspense fallback={null}>
+                        <LateOfficial reading={detailRead} />
+                      </Suspense>
+                    )
                   )}
                   <ShareLink
                     title={title}
