@@ -71,10 +71,12 @@ async function vote(
         .getByLabel("Your city or town (optional)", { exact: true })
         .fill(place.city);
   }
-  await page.getByRole("radio", { name: answer }).check({ force: true });
   // A ballot younger than 0.7 s is refused as not-a-person; Playwright is faster.
   await page.waitForTimeout(800);
-  await page.getByTestId("pulse-vote").click();
+  await page.getByRole("radio", { name: answer }).check({ force: true });
+  // A plain answer is one tap (the pick casts the vote); other kinds have a button.
+  const submit = page.getByTestId("pulse-vote");
+  if (await submit.count()) await submit.click();
   await expect(page.getByTestId("pulse-voted")).toBeVisible();
 }
 
@@ -275,15 +277,15 @@ test("the ballot works from the keyboard and its controls are big enough to tap"
   const page = await ctx.newPage();
   await page.goto(pulseUrl);
   await expect(page.getByTestId("pulse-ballot")).toBeVisible();
-  for (const id of ["pulse-option-o1", "pulse-option-o2", "pulse-vote"]) {
+  for (const id of ["pulse-option-o1", "pulse-option-o2"]) {
     const box = await page.getByTestId(id).boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
   }
+  // A plain answer is one tap: Space on the answer casts the vote, no Vote button.
+  await expect(page.getByTestId("pulse-vote")).toHaveCount(0);
+  await page.waitForTimeout(800);
   await page.getByRole("radio", { name: "No" }).focus();
   await page.keyboard.press("Space");
-  await expect(page.getByRole("radio", { name: "No" })).toBeChecked();
-  await page.waitForTimeout(800);
-  await page.getByRole("button", { name: "Vote" }).press("Enter");
   await expect(page.getByTestId("pulse-voted")).toBeVisible();
   await ctx.close();
 });

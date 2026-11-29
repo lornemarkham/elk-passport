@@ -116,10 +116,12 @@ export function PulseRoom({
 
   const ready =
     kind === "rank" ? order.length === pulse.options.length : !!choice;
+  // A plain answer (Yes/No and the like) is one tap: picking it casts the vote.
+  const oneTap = kind !== "rank" && kind !== "normal" && !pulse.reasons;
 
-  async function vote(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ready) return;
+  async function vote(e?: React.FormEvent, picked?: string) {
+    e?.preventDefault();
+    if (!picked && !ready) return;
     setBusy(true);
     setError(null);
     if (province)
@@ -128,7 +130,7 @@ export function PulseRoom({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        option: choice,
+        option: picked ?? choice,
         ranking: kind === "rank" ? order : undefined,
         reason: pulse.reasons ? reason : undefined,
         group: group || undefined,
@@ -272,7 +274,10 @@ export function PulseRoom({
                       name="answer"
                       value={o.id}
                       checked={choice === o.id}
-                      onChange={() => setChoice(o.id)}
+                      onChange={() => {
+                        setChoice(o.id);
+                        if (oneTap) void vote(undefined, o.id);
+                      }}
                       className="sr-only"
                     />
                     <span
@@ -388,22 +393,24 @@ export function PulseRoom({
               {error}
             </p>
           ) : null}
-          <button
-            type="submit"
-            disabled={!ready || busy}
-            data-testid="pulse-vote"
-            className="min-h-14 rounded-full bg-[#14161a] text-[17px] font-semibold text-white transition hover:bg-black disabled:opacity-40"
-          >
-            {busy
-              ? "Counting…"
-              : ready
-                ? kind === "rank"
-                  ? "Send my ranking"
-                  : "Vote"
-                : kind === "rank"
-                  ? "Put them all in order"
-                  : "Choose an answer"}
-          </button>
+          {!oneTap || error ? (
+            <button
+              type="submit"
+              disabled={!ready || busy}
+              data-testid="pulse-vote"
+              className="min-h-14 rounded-full bg-[#14161a] text-[17px] font-semibold text-white transition hover:bg-black disabled:opacity-40"
+            >
+              {busy
+                ? "Counting…"
+                : ready
+                  ? kind === "rank"
+                    ? "Send my ranking"
+                    : "Vote"
+                  : kind === "rank"
+                    ? "Put them all in order"
+                    : "Choose an answer"}
+            </button>
+          ) : null}
           {!reveal ? (
             <button
               type="button"
