@@ -70,7 +70,10 @@ const KINDS = Object.values(COMPOSED_READS);
 const sharedDetail = unstable_cache(
   (kind: (typeof KINDS)[number], id: string) => getSubjectDetail(kind, id),
   ["christmas-detail-m1225"],
-  { revalidate: 600 },
+  // The organiser's link, sources and address change rarely, and a fresh read
+  // takes Atlas ~12 s: kept six hours, served stale while it refreshes. The
+  // event's facts come from the pool, which stays ten minutes fresh.
+  { revalidate: 6 * 60 * 60 },
 );
 const detail = (kind: (typeof KINDS)[number], id: string) =>
   process.env.VERCEL ? sharedDetail(kind, id) : getSubjectDetail(kind, id);
@@ -95,7 +98,7 @@ const kindOf = (e: { kind: string }) =>
     (typeof KINDS)[number] | undefined;
 
 /** How long a page that already has the event waits on Atlas's detail. */
-const DETAIL_WAIT_MS = 2500;
+const DETAIL_WAIT_MS = 1200;
 
 /** The read, or `late` when it has not answered in `ms`. */
 function within(reading: Promise<View>, ms: number) {
