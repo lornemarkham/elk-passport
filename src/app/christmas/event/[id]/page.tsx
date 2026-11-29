@@ -380,7 +380,10 @@ export default async function ChristmasEventPage({ params }: Props) {
                   {(where || far || address) && (
                     <li className={fact}>
                       <MapPin className={icon} aria-hidden />
-                      <span data-testid="event-where">
+                      <span
+                        className="min-w-0 [overflow-wrap:anywhere]"
+                        data-testid="event-where"
+                      >
                         <strong>{where || address}</strong>
                         {far && (
                           <span className="block text-sm text-[var(--gh-ink-soft)]">
@@ -401,7 +404,10 @@ export default async function ChristmasEventPage({ params }: Props) {
                   {(price || free) && (
                     <li className={fact}>
                       <Tag className={icon} aria-hidden />
-                      <span data-testid="event-cost">
+                      <span
+                        className="min-w-0 [overflow-wrap:anywhere]"
+                        data-testid="event-cost"
+                      >
                         <strong>{free && !price ? "Free" : price}</strong>
                         <span className="block text-sm text-[var(--gh-ink-soft)]">
                           In the organiser&apos;s words.
