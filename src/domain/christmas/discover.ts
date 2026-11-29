@@ -703,7 +703,7 @@ export function answer(
     if (nearMaybe.length)
       shelves.push({
         id: "maybe",
-        title: "Might be on — not confirmed for these dates",
+        title: "More winter adventures — no day confirmed",
         line: "Within your distance, but the listing doesn't confirm these days. Check before you go.",
         finds: nearMaybe,
       });
@@ -744,7 +744,7 @@ export function answer(
     if (maybe.length)
       shelves.push({
         id: "maybe",
-        title: "Might be on — not confirmed for these dates",
+        title: "More winter adventures — no day confirmed",
         line: "The listing doesn't confirm these days. Check before you go.",
         finds: shelf(maybe),
       });

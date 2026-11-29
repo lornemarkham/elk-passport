@@ -1,0 +1,25 @@
+import { expect, test } from "@playwright/test";
+
+/** M1184: featured events obey the filters; the weekend says its days. */
+
+test("This weekend names its days in the When control", async ({ page }) => {
+  await page.goto("/christmas?at=vernon");
+  const option = page
+    .getByTestId("when-select")
+    .locator('option[value="weekend"]');
+  await expect(option).toHaveText(/This weekend · \w{3}, \w{3} \d+/);
+});
+
+test("the Bethlehem Star leaves SilverStar results outside the radius", async ({
+  page,
+}) => {
+  await page.goto("/christmas?at=vernon");
+  await expect(page.getByTestId("bethlehem-star")).toBeVisible();
+  await page.goto("/christmas?at=silverstar&km=10");
+  await expect(page.getByTestId("bethlehem-star")).toHaveCount(0);
+});
+
+test("Food & Drink replaces Festive food", async ({ page }) => {
+  await page.goto("/christmas?at=vernon");
+  await expect(page.getByText("Festive food")).toHaveCount(0);
+});

@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { CalendarDays, MapPin, Navigation, Phone } from "lucide-react";
-import { featuredAt } from "@/domain/christmas/featured";
+import { CalendarDays, MapPin, Phone } from "lucide-react";
+import type { FeaturedEvent } from "@/domain/christmas/featured";
+import { FeaturedActions } from "./FeaturedActions";
 import { eventHref } from "@/domain/christmas/eventPage";
 
 const DAYS: readonly (readonly [string, string])[] = [
@@ -16,9 +17,8 @@ const DAYS: readonly (readonly [string, string])[] = [
  * and contact were read from the church's site (emmanuelvernon.ca) on
  * 2026-11-27. The showcase ends with its last evening.
  */
-export function BethlehemStar({ now }: { readonly now: Date }) {
-  const { star } = featuredAt(now);
-  if (!star?.image) return null;
+export function BethlehemStar({ star }: { readonly star: FeaturedEvent }) {
+  if (!star.image) return null;
   const detail = eventHref(star.id);
   return (
     <article
@@ -83,24 +83,7 @@ export function BethlehemStar({ now }: { readonly now: Date }) {
             Hours are from the church&apos;s 2026 poster; its calendar lists
             5:30–7 PM, so check with the church if you are cutting it fine.
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
-            <a
-              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(star.directionsQuery)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#ffd98a] px-5 font-bold text-[#071a3d]"
-            >
-              <Navigation className="h-4 w-4" aria-hidden /> Directions
-            </a>
-            <a
-              href={star.source.href}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-11 items-center underline underline-offset-4"
-            >
-              Details: {star.source.label}
-            </a>
-          </div>
+          <FeaturedActions event={star} tone="dark" className="mt-3" />
         </div>
       </div>
     </article>

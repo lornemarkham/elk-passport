@@ -130,7 +130,7 @@ test("C, D — Vernon tonight shows only what's confirmed; Any date widens it", 
       .getByTestId("finder")
       .getByTestId("find-confidence")
       .all())
-      await expect(badge).toHaveText(/On now/);
+      await expect(badge).toHaveText(/On now|Today|Later today/);
     await expect(page.getByTestId("shelf-maybe")).toHaveCount(0);
     await page.getByTestId("when-select").selectOption("any");
     await expect(page).not.toHaveURL(/when=/);

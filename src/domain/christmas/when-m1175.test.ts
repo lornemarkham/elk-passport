@@ -103,7 +103,7 @@ describe('"On now" only once it has started', () => {
     expect(w.phase).toBe("now");
   });
 
-  it("keeps a dated-only listing on all day", () => {
+  it("says Today, not On now, for a dated-only listing (M1179)", () => {
     const market = event({
       startTime: "2026-11-28T00:00:00.000Z",
       endTime: "2026-11-28T00:00:00.000Z",
@@ -111,7 +111,32 @@ describe('"On now" only once it has started', () => {
     });
     expect(
       readWhen(market, TODAY, new Date("2026-11-28T17:00:00Z")).phase,
-    ).toBe("now");
+    ).toBe("today");
+  });
+
+  it("never says On now for a run of days whose daily hours nobody stated (M1179)", () => {
+    const run = event({
+      title: "Light-up season",
+      startTime: "2026-11-20T02:00:00.000Z",
+      endTime: "2026-12-24T07:00:00.000Z",
+    });
+    const w = readWhen(run, TODAY, new Date("2026-11-29T03:00:00Z"));
+    expect(w.phase).toBe("running");
+    expect(PHASE_LABEL[w.phase!]).toBe("Ongoing");
+  });
+
+  it("is not on now once its stated end has passed, or with no end", () => {
+    expect(
+      readWhen(tenors, TODAY, new Date("2026-11-29T05:00:00Z")).phase,
+    ).toBe("finished");
+    const noEnd = event({
+      title: "Carols",
+      startTime: "2026-11-29T02:30:00.000Z",
+      endTime: "2026-11-29T02:30:00.000Z",
+    });
+    expect(readWhen(noEnd, TODAY, new Date("2026-11-29T03:00:00Z")).phase).toBe(
+      "today",
+    );
   });
 });
 

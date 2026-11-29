@@ -45,7 +45,8 @@ const CONFIDENCE_STYLE: Readonly<Record<Confidence, string>> = {
  * (owner brief M1128: no verification terms on every card; the reading's
  * own sentence is the badge's title, for whoever asks).
  */
-function badge(when: WhenReading): string {
+function badge(when: WhenReading, seasonal: boolean): string {
+  if (seasonal && when.confidence !== "dated") return "Seasonal";
   return when.confidence === "dated" && when.phase
     ? PHASE_LABEL[when.phase]
     : CONFIDENCE_LABEL[when.confidence];
@@ -70,6 +71,7 @@ export function FindCard({
   feature = false,
   theme: browsing,
   reserveFrame = !compact && !feature,
+  seasonal = false,
 }: {
   readonly find: Find;
   readonly origin?: { latitude: number; longitude: number };
@@ -85,6 +87,11 @@ export function FindCard({
    * for a compact list.
    */
   readonly reserveFrame?: boolean;
+  /**
+   * A seasonal activity, not a dated event (M1179): the badge says
+   * "Seasonal", and the card promises no particular day.
+   */
+  readonly seasonal?: boolean;
 }) {
   const { saving, toggleKeep } = usePicks();
   const e = find.experience;
@@ -114,7 +121,7 @@ export function FindCard({
         "group relative flex flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_6px_22px_rgba(8,35,25,0.08)] ring-1 ring-black/5 transition-shadow hover:shadow-[0_10px_30px_rgba(8,35,25,0.14)]",
         compact ? "w-[17.5rem] shrink-0 snap-start" : "",
         feature &&
-          "rounded-[28px] md:grid md:min-h-[24rem] md:has-[img]:grid-cols-[1.45fr_1fr]",
+          "rounded-[28px] md:grid md:min-h-[18rem] md:has-[img]:grid-cols-[1.45fr_1fr]",
       )}
       data-testid={feature ? "find-feature" : "find-card"}
       data-find={e.id}
@@ -123,9 +130,10 @@ export function FindCard({
         experience={e}
         className={cn(
           "aspect-[16/9] w-full",
-          feature && "aspect-[4/3] sm:aspect-[16/9] md:aspect-auto md:h-full",
+          feature &&
+            "aspect-[4/3] sm:aspect-[16/9] md:aspect-auto md:h-full md:max-h-[26rem]",
         )}
-        {...(feature ? { priority: true } : {})}
+        {...(feature ? { priority: true, fullPhoto: true } : {})}
         {...(reserveFrame ? { reserve: true } : {})}
       />
       <div
@@ -143,7 +151,7 @@ export function FindCard({
             title={find.when.because}
             data-testid="find-confidence"
           >
-            {badge(find.when)}
+            {badge(find.when, seasonal)}
           </span>
           {theme ? (
             <span>
@@ -185,8 +193,12 @@ export function FindCard({
           <li className="flex gap-2" title={find.when.because}>
             <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>
-              {find.when.line ?? "No dates for this season yet"}
-              {(find.when.confidence !== "dated" || find.when.span) && (
+              {find.when.line ??
+                (seasonal
+                  ? "Seasonal — dates and hours not listed"
+                  : "No dates for this season yet")}
+              {((find.when.confidence !== "dated" && !seasonal) ||
+                find.when.span) && (
                 <span className="block text-xs text-[var(--gh-ink-soft)]/80">
                   {find.when.because}
                 </span>

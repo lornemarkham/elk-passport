@@ -16,7 +16,7 @@ export interface Stop {
   readonly id: string;
   readonly name: string;
   readonly at: LatLng;
-  readonly kind: Kind | "atlas";
+  readonly kind: Kind | "atlas" | "refreshment";
   /** For Atlas finds: what it is in Atlas's words ("Christmas market"). */
   readonly label?: string;
   readonly features?: readonly FeatureId[];
@@ -99,7 +99,12 @@ export interface Tour {
   readonly from: LatLng;
   readonly mode: Mode;
   readonly stops: readonly TimedStop[];
+  /** Everything: travelling plus viewing. */
   readonly minutes: number;
+  /** Of `minutes`, the time on the road (or on foot). */
+  readonly travel: number;
+  /** Of `minutes`, the time spent at the stops. */
+  readonly viewing: number;
   readonly km: number;
   /** Over the time asked for. A built tour never is; an edited one may be. */
   readonly over: boolean;
@@ -109,6 +114,13 @@ export interface Tour {
 
 const ROAD = { drive: 1.35, walk: 1.2 } as const;
 const KMH = { drive: 35, walk: 4.5 } as const;
+/**
+ * A drive between towns is not a town drive (M1179: two displays in
+ * different towns read "87 minutes" at 35 km/h all the way). The first
+ * `TOWN_ROAD_KM` of a leg are timed at town speed; the rest at highway speed.
+ */
+const TOWN_ROAD_KM = 6;
+const HIGHWAY_KMH = 70;
 /** Parking, crossing, getting the kids back in. */
 const PER_LEG = { drive: 2, walk: 0 } as const;
 /** How far a tour reaches from its start, straight line. */
@@ -122,6 +134,7 @@ const STAY: Record<Stop["kind"], number> = {
   market: 40,
   "festive-attraction": 45,
   atlas: 30,
+  refreshment: 25,
 };
 
 export function stayAt(stop: Stop, mode: Mode): number {
@@ -134,9 +147,14 @@ export function stayAt(stop: Stop, mode: Mode): number {
 
 export function leg(a: LatLng, b: LatLng, mode: Mode): Leg {
   const km = (metres(a, b) / 1000) * ROAD[mode];
+  const hours =
+    mode === "drive"
+      ? Math.min(km, TOWN_ROAD_KM) / KMH.drive +
+        Math.max(0, km - TOWN_ROAD_KM) / HIGHWAY_KMH
+      : km / KMH[mode];
   return {
     km: Math.round(km * 10) / 10,
-    minutes: Math.max(1, Math.round((km / KMH[mode]) * 60 + PER_LEG[mode])),
+    minutes: Math.max(1, Math.round(hours * 60 + PER_LEG[mode])),
   };
 }
 
@@ -151,12 +169,16 @@ export function timeTour(
   let here = from;
   let clock = 0;
   let km = 0;
+  let travel = 0;
+  let viewing = 0;
   const timed: TimedStop[] = [];
   for (const stop of stops) {
     const l = leg(here, stop.at, mode);
     clock += l.minutes;
+    travel += l.minutes;
     km += l.km;
     const stay = stayAt(stop, mode);
+    viewing += stay;
     timed.push({ stop, leg: l, stay, arrive: clock });
     clock += stay;
     here = stop.at;
@@ -166,6 +188,8 @@ export function timeTour(
     mode,
     stops: timed,
     minutes: clock,
+    travel,
+    viewing,
     km: Math.round(km * 10) / 10,
     over: clock > budget,
     leftOut,

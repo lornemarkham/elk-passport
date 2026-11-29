@@ -6,6 +6,8 @@ import { ExperienceLocation } from "@/components/location/ExperienceLocation";
 import { usePendingRegion } from "@/components/loading/Pending";
 import { DISTANCES } from "@/domain/christmas/discover";
 import {
+  presetDates,
+  shortDay,
   WHEN_CHOICES,
   whenChoicesFor,
   type WhenChoice,
@@ -18,6 +20,12 @@ const label =
   "text-[11px] font-bold tracking-[0.14em] text-[#ffd98a] uppercase";
 const select =
   "min-h-11 w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-5 text-base font-bold text-white focus:outline-none [&>option]:text-[#082319]";
+
+/** "Sat, Nov 28 – Sun, Nov 29" — the days This weekend means (M1184). */
+function weekendDates(today: string): string {
+  const { from, to } = presetDates("weekend", today);
+  return from === to ? shortDay(from) : `${shortDay(from)} – ${shortDay(to)}`;
+}
 
 /**
  * **WHERE | WHEN | HOW FAR** — the three things Christmas Discover needs,
@@ -108,7 +116,9 @@ export function DiscoverControls({
                 whenChoicesFor(today).some((o) => o.value === c.value),
             ).map((c) => (
               <option key={c.value} value={c.value}>
-                {c.label}
+                {c.value === "weekend"
+                  ? `${c.label} · ${weekendDates(today)}`
+                  : c.label}
               </option>
             ))}
             <option value="any">Any date</option>

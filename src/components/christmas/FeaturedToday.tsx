@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
-import { CalendarDays, MapPin, Navigation, Ticket } from "lucide-react";
+import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { BethlehemStar } from "./BethlehemStar";
+import { FeaturedActions } from "./FeaturedActions";
 import {
-  featuredAt,
+  featuredFor,
   isOnNow,
+  type FeaturedAsk,
   type FeaturedEvent,
 } from "@/domain/christmas/featured";
-
-const maps = (q: string) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`;
 
 function Facts({ e }: { readonly e: FeaturedEvent }) {
   return (
@@ -31,26 +30,15 @@ function Facts({ e }: { readonly e: FeaturedEvent }) {
   );
 }
 
-function Links({ e }: { readonly e: FeaturedEvent }) {
+function Links({
+  e,
+  tone,
+}: {
+  readonly e: FeaturedEvent;
+  readonly tone?: "light" | "dark";
+}) {
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-      <a
-        href={maps(e.directionsQuery)}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex min-h-11 items-center gap-1.5 font-semibold underline underline-offset-4"
-      >
-        <Navigation className="h-4 w-4" aria-hidden /> Directions
-      </a>
-      <a
-        href={e.source.href}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 opacity-80"
-      >
-        Details: {e.source.label}
-      </a>
-    </div>
+    <FeaturedActions event={e} {...(tone ? { tone } : {})} className="mt-3" />
   );
 }
 
@@ -91,9 +79,7 @@ function Headline({ e }: { readonly e: FeaturedEvent }) {
             <li key={d}>{d}</li>
           ))}
         </ul>
-        <div className="[&_a]:text-white">
-          <Links e={e} />
-        </div>
+        <Links e={e} tone="dark" />
       </div>
     </article>
   );
@@ -248,16 +234,16 @@ function Showcase({
 export function HappeningToday({
   now,
   townName,
-  local = true,
+  ask,
   also,
 }: {
   readonly now: Date;
   readonly townName: string;
-  /** Whether the featured events are near this town at all. */
-  readonly local?: boolean;
+  /** The visitor's place, days, distance and categories (M1184). */
+  readonly ask: FeaturedAsk;
   readonly also?: ReactNode;
 }) {
-  const [head, ...rest] = local ? featuredAt(now).tonight : [];
+  const [head, ...rest] = featuredFor(now, ask).tonight;
   if (!head && !also) return null;
   return (
     <section
@@ -303,8 +289,14 @@ export const TODAY_H2 =
  * today SilverStar's Light Up — each with the organiser's picture where there
  * is one. Ended events leave on their own.
  */
-export function DontMiss({ now }: { readonly now: Date }) {
-  const { soon, star } = featuredAt(now);
+export function DontMiss({
+  now,
+  ask,
+}: {
+  readonly now: Date;
+  readonly ask: FeaturedAsk;
+}) {
+  const { soon, star } = featuredFor(now, ask);
   if (soon.length === 0 && !star) return null;
   return (
     <section
@@ -318,7 +310,7 @@ export function DontMiss({ now }: { readonly now: Date }) {
       >
         Don&apos;t miss this Christmas
       </h2>
-      <BethlehemStar now={now} />
+      {star && <BethlehemStar star={star} />}
       {soon.length > 0 && (
         <div data-testid="featured-soon" className="space-y-4">
           {soon.map((e) => (

@@ -6,6 +6,8 @@ import { clockWords, statedCloseOn } from "@/domain/occasion/hours";
 import { isLightDisplay, onThatDay, type PinView } from "./lights/model";
 import { bestOf } from "./lights/rank";
 import { addDays } from "./when";
+import { titleKey } from "./discover";
+import { hasChristmasCardPicture as hasCardPicture } from "./pictures";
 
 /**
  * **What else is near, beside Atlas's Christmas listings** (owner brief
@@ -16,8 +18,9 @@ import { addDays } from "./when";
  *                  season by a person, on the days asked
  * popular nearby   displays families rated — the only popularity evidence
  *                  Passport holds; nothing is ranked "popular" without it
- * open this        restaurants whose own published hours have them open
- * evening          after 8 pm on the day asked — never guessed hours
+ * dining           restaurants within reach that are not shut on the day
+ *                  asked, before or after whatever the day holds; hours
+ *                  are their own or "not listed", never guessed
  * ```
  *
  * Movies are deliberately absent: Atlas holds no showtimes, and a cinema
@@ -74,48 +77,113 @@ export function lightsNear(
   return { on, popular };
 }
 
-export interface OpenEvening {
+export interface Dining {
   readonly experience: Experience;
   readonly km: number;
-  /** "Open till 9:00 pm Sunday, by its own hours". */
+  /** What its own published hours say for the day, or that they are not listed. */
   readonly hours: string;
+  /** Its published hours cover the day; false is "hours not listed". */
+  readonly stated: boolean;
 }
 
-/** Open after this, by its own hours, is open for the evening. */
-const EVENING = 20 * 60;
-const EVENING_SHELF = 8;
+/** A restaurant that shuts before this has no meal left for an evening out. */
+const EARLIEST_CLOSE = 16 * 60;
+/** Cards in the row; the rest is "View all restaurants". */
+export const DINING_ROW = 12;
 
-export function openThisEvening(
+/** Whether two records are one restaurant: the same name, in the same place. */
+function sameRestaurant(a: Experience, b: Experience): boolean {
+  if (titleKey(a.title) !== titleKey(b.title)) return false;
+  const ca = a.geography?.coordinates;
+  const cb = b.geography?.coordinates;
+  if (ca && cb)
+    return (
+      distanceKm(
+        { latitude: ca[1]!, longitude: ca[0]! },
+        { latitude: cb[1]!, longitude: cb[0]! },
+      ) <= 2
+    );
+  return (
+    (a.geography?.locality ?? "").toLowerCase() ===
+    (b.geography?.locality ?? "").toLowerCase()
+  );
+}
+
+/**
+ * **Somewhere to eat before or after** (M1179, "Make an evening of it").
+ * Every restaurant within reach that is not shut on the day, the ones whose
+ * published hours say they are open first, then nearest. There is no hour
+ * after which dinner counts: a family might eat before the lights or after
+ * the show. A restaurant whose hours Atlas does not hold is still offered,
+ * and says so — "hours not listed" — rather than being hidden or guessed
+ * open. One restaurant is one card: Atlas keeps a venue and its organisation
+ * as separate records, and the one with the hours (then the picture) is kept.
+ */
+export function diningNear(
   experiences: readonly Experience[],
   origin: Point,
   km: number,
-  day: string,
-): readonly OpenEvening[] {
+  day: string | undefined,
+): readonly Dining[] {
   const restaurants = activityByKey("restaurants");
   if (!restaurants) return [];
-  const weekday = new Intl.DateTimeFormat("en-CA", {
-    weekday: "long",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T12:00:00Z`));
-  const out: OpenEvening[] = [];
+  const weekday = day
+    ? new Intl.DateTimeFormat("en-CA", {
+        weekday: "long",
+        timeZone: "UTC",
+      }).format(new Date(`${day}T12:00:00Z`))
+    : undefined;
+  const found: Dining[] = [];
   for (const e of experiences) {
     if (activityEvidence(e, restaurants).length === 0) continue;
     const d = distanceTo(e, origin);
     if (d === undefined || d > km) continue;
     if (
+      day &&
       e.schedule?.onDate?.date === day &&
       e.schedule.onDate.reading === "not-on"
     )
       continue;
-    const close = statedCloseOn(e, day);
-    if (!close || close.closed) continue;
-    // After midnight ("till 1:00 am") is later still.
-    if (close.minutes < EVENING && close.minutes >= 4 * 60) continue;
-    out.push({
+    const close = day ? statedCloseOn(e, day) : undefined;
+    if (close?.closed) continue;
+    if (close && close.minutes >= 4 * 60 && close.minutes < EARLIEST_CLOSE)
+      continue;
+    found.push({
       experience: e,
       km: d,
-      hours: `Open till ${clockWords(close.minutes)} ${weekday}, by its own hours`,
+      stated: Boolean(close),
+      hours: close
+        ? `Open till ${clockWords(close.minutes)} ${weekday}, by its own hours`
+        : "Hours not listed — check before you go",
     });
   }
-  return out.sort((a, b) => a.km - b.km).slice(0, EVENING_SHELF);
+  const rank = (a: Dining, b: Dining) =>
+    Number(b.stated) - Number(a.stated) ||
+    Number(hasCardPicture(b.experience)) -
+      Number(hasCardPicture(a.experience)) ||
+    a.km - b.km;
+  const kept: Dining[] = [];
+  for (const r of [...found].sort(rank))
+    if (!kept.some((k) => sameRestaurant(k.experience, r.experience)))
+      kept.push(r);
+  return kept.sort(
+    (a, b) => Number(b.stated) - Number(a.stated) || a.km - b.km,
+  );
+}
+
+/**
+ * What a card needs of a restaurant, to go to the visitor's phone: the
+ * description cut to a line and Atlas's environment reading left behind
+ * (the same trim `slim` gives a find).
+ */
+export function slimDining(list: readonly Dining[]): Dining[] {
+  return list.map((d) => ({
+    ...d,
+    experience: {
+      ...d.experience,
+      shortDescription: "",
+      description: undefined,
+      environment: undefined,
+    },
+  }));
 }

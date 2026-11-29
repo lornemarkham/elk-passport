@@ -25,7 +25,12 @@ export interface Drive {
   /** Where it starts: the town's centre — an estimate, never your position. */
   readonly area: string;
   readonly night: string;
+  /** Everything: driving plus time at the displays. */
   readonly minutes: number;
+  /** Of `minutes`, on the road — from the town's centre to the last display. */
+  readonly travel: number;
+  /** Of `minutes`, looking at the displays. */
+  readonly viewing: number;
   readonly km: number;
   readonly stops: readonly { id: string; name: string; kind: Stop["kind"] }[];
   /** The page's own tour for these stops, shareable and editable. */
@@ -168,6 +173,8 @@ export function suggestedDrives(
         area: area.label,
         night,
         minutes: tour.minutes,
+        travel: tour.travel,
+        viewing: tour.viewing,
         km: Math.round(tour.km),
         stops: tour.stops.map((t) => ({
           id: t.stop.id,
@@ -189,3 +196,13 @@ export function suggestedDrives(
 }
 
 export const driveLength = (d: Drive) => clockText(d.minutes);
+
+/**
+ * **Where the time goes** (M1179: "2 displays · 1 h 27 min" looked wrong
+ * with nothing to explain it): the drive from the town centre to each
+ * display, then the time at them. "about 1 h 27 min (7 min driving + 1 h 20
+ * min at the stops)". The 87 minutes was a sleigh ride and a market at 40
+ * minutes each, 1.8 km apart — viewing time, not driving.
+ */
+export const driveBreakdown = (d: Drive) =>
+  `${clockText(d.travel)} driving + ${clockText(d.viewing)} at the stops`;

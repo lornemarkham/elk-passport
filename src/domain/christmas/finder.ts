@@ -90,6 +90,13 @@ export function slim(f: Find): Find {
 export const FURTHER_KM = 60;
 /** Most finds a view carries; a phone is not a database. */
 export const NEAR_CAP = 48;
+/**
+ * A dated ask is "View all" for those days — the complete answer (M1179). The
+ * Coming up rows are drawn from the undated pool, so a cap that cut the
+ * dated list short could leave a card in the row that the grid never showed.
+ * No day holds anywhere near this many.
+ */
+export const DATED_CAP = 250;
 const PER_THEME = 6;
 const LATER_PER_THEME = 3;
 const FURTHER_CAP = 12;
@@ -225,7 +232,7 @@ export function finderData(
   }
 
   return {
-    near: capped(near, NEAR_CAP).map(slim),
+    near: capped(near, dated ? DATED_CAP : NEAR_CAP).map(slim),
     maybe: shelf("maybe").slice(0, MAYBE_CAP).map(slim),
     drive: shelf("drive").map(slim),
     further: further.map(slim),
@@ -384,12 +391,16 @@ export function viewOf(
   const keep = (f: Find) => inThemes(f, themes, data.newYear);
   const dated = Boolean(ask.from || ask.to);
   const near = data.near.filter(keep);
+  // Confirmed events and seasonal activities are different things (M1179):
+  // an event has its own dates; a rink, a hill or a lit-up village is open
+  // by its stated hours or season. A dated ask keeps them apart too — what
+  // Atlas reads as open that day is a seasonal activity, not an event.
   const confirmed = near
-    .filter((f) => dated || f.when.confidence === "dated")
+    .filter((f) => f.when.confidence === "dated")
     .sort(hostOrder(today));
-  const seasonal = dated
-    ? []
-    : near.filter((f) => f.when.confidence !== "dated");
+  const seasonal = near
+    .filter((f) => f.when.confidence !== "dated")
+    .sort(hostOrder(today));
   const spotlight = confirmed.find((f) => standout(f) && hasPicture(f));
   let rest = confirmed.filter((f) => f !== spotlight);
   let weekend: Find[] = [];

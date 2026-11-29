@@ -84,6 +84,18 @@ export async function POST(request: Request) {
       });
       continue;
     }
+    if (s.id.startsWith("rest:")) {
+      // An optional refreshment stop: a place to warm up, not a display.
+      if (!Number.isFinite(s.lat) || !Number.isFinite(s.lng)) continue;
+      const ref = s.id.slice(5);
+      items.push({
+        label: String(s.name ?? "Warm-up stop").slice(0, 120),
+        note: "Refreshment stop — check its hours before you go",
+        atlasRef: ATLAS_REF.test(ref) ? ref : null,
+        at: { lat: s.lat!, lng: s.lng! },
+      });
+      continue;
+    }
     const pin = byId.get(s.id);
     if (!pin) continue;
     // Published, so its address (if any) is one the map already shows.

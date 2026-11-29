@@ -611,7 +611,7 @@ describe("QA repair 2026-11-21 — where, how far, and when", () => {
       );
     expect(run("2026-11-10", "2026-12-24")).toMatchObject({
       confidence: "dated",
-      phase: "now",
+      phase: "running",
     });
     expect(run("2026-12-05", "2026-12-06")).toMatchObject({
       confidence: "dated",

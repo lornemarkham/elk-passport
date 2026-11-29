@@ -7,7 +7,7 @@ import styles from "@/components/christmas/lights/lights.module.css";
 import { localDay } from "@/domain/christmas/lights/model";
 import { readTourQuery } from "@/domain/christmas/lights/tour";
 import { lightsFor, viewer } from "../../_server/lights";
-import { festiveStops } from "../../_server/lightsAtlas";
+import { festiveStops, refreshmentStops } from "../../_server/lightsAtlas";
 import { todayIn } from "@/lib/adventures/overview";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +26,10 @@ export default async function TourPage({
   const params = (await searchParams) ?? {};
   const link = readTourQuery(params);
   const area = typeof params.area === "string" ? params.area : null;
-  const [v, festive] = await Promise.all([
+  const [v, festive, refreshments] = await Promise.all([
     viewer(),
     festiveStops(todayIn()).catch(() => ({ stops: [], outage: true })),
+    refreshmentStops(todayIn()).catch(() => []),
   ]);
   const { pins } = await lightsFor(v);
   return (
@@ -62,6 +63,7 @@ export default async function TourPage({
             <TourBuilder
               pins={pins}
               festive={festive.stops}
+              refreshments={refreshments}
               today={localDay(new Date())}
               link={link}
               signedIn={v.signedIn}
