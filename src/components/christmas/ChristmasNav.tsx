@@ -7,6 +7,9 @@ import { usePathname } from "next/navigation";
 import { HOME_KEY } from "./home";
 import { cn } from "@/lib/utils";
 import { SuggestSomething } from "@/components/contributions/SuggestSomething";
+import { useStoredList } from "./stored";
+import { useStash } from "./lights/stash";
+import { PICKS_KEY } from "./home";
 
 /**
  * **Christmas's own bar** — Discover · Advent · Lights Map · My Christmas
@@ -93,6 +96,11 @@ export function ChristmasNav() {
   // changes); the server's link is the plain landing page.
   const saved = useSyncExternalStore(noSubscription, readHome, () => "");
   const home = `/christmas${saved}`;
+  // How much is on My Christmas List, in sight on every Christmas page
+  // (M1175: a persistent, accessible saved count).
+  const [picked] = useStoredList(PICKS_KEY, "local");
+  const lights = useStash();
+  const kept = picked.length + lights.length;
   // Back and Forward are marked, so a page can put the visitor back where
   // they were (`KeepScroll`).
   useEffect(() => {
@@ -125,6 +133,15 @@ export function ChristmasNav() {
                 )}
               >
                 {d.label}
+                {d.id === "list" && kept > 0 && (
+                  <span
+                    className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ffd98a] px-1.5 text-xs font-bold text-[#082319] tabular-nums"
+                    data-testid="xmas-nav-count"
+                  >
+                    <span aria-hidden>{kept}</span>
+                    <span className="sr-only">, {kept} saved</span>
+                  </span>
+                )}
               </Link>
             </li>
           );

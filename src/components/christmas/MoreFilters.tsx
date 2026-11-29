@@ -25,11 +25,20 @@ export function moreCount(ask: Ask): number {
  * categories ride along unchanged. Categories themselves are the chips
  * (owner brief M1128), so they are no longer ticked here.
  */
-export function MoreFilters({ ask }: { readonly ask: Ask }) {
+export function MoreFilters({
+  ask,
+  tone = "day",
+}: {
+  readonly ask: Ask;
+  /** On the page's dark header (M1175), or on the cream page. */
+  readonly tone?: "day" | "night";
+}) {
   const on = moreCount(ask);
   return (
     <details className="group" data-testid="more-filters">
-      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-[var(--gh-ink-soft)] [&::-webkit-details-marker]:hidden">
+      <summary
+        className={`inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden ${tone === "night" ? "text-white/90" : "text-[var(--gh-ink-soft)]"}`}
+      >
         <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden />
         <span className="underline underline-offset-4">
           Ages, free, time
@@ -43,7 +52,7 @@ export function MoreFilters({ ask }: { readonly ask: Ask }) {
       <Form
         action="/christmas"
         scroll={false}
-        className="mt-2 grid gap-4 rounded-[24px] bg-white p-5 ring-1 ring-black/5 sm:grid-cols-2 lg:grid-cols-3"
+        className="mt-2 grid gap-4 rounded-[24px] bg-white p-5 text-[var(--gh-ink)] ring-1 ring-black/5 sm:grid-cols-2 lg:grid-cols-3"
       >
         {ask.at && <input type="hidden" name="at" value={ask.at} />}
         {ask.km !== DEFAULT_KM && (

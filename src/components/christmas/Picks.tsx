@@ -7,11 +7,13 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Gift, X } from "lucide-react";
 import { useStoredList } from "./stored";
+import { PICKS_KEY } from "./home";
 import { rememberName, type AddedName } from "./names";
 import { clearStash, useStash } from "./lights/stash";
 import {
@@ -59,12 +61,30 @@ interface PicksValue {
 }
 
 const Ctx = createContext<PicksValue | null>(null);
-const PICKS_KEY = "passport.christmas.picks";
 
 export function usePicks(): PicksValue {
   const value = useContext(Ctx);
   if (!value) throw new Error("usePicks outside <PicksProvider>");
   return value;
+}
+
+const noSubscription = () => () => {};
+
+/**
+ * **Whether a card shows as saved — the same on the server and in the
+ * hand.** What is kept lives in this browser, so a card the server streams
+ * in after the page has hydrated would otherwise hydrate already "Saved"
+ * against the server's "Save" (a hydration mismatch). It reads as not kept
+ * while hydrating, then as it is, a moment later.
+ */
+export function useKept(id: string): boolean {
+  const { isKept } = usePicks();
+  const inHand = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+  return inHand && isKept(id);
 }
 
 export function PicksProvider({
@@ -263,9 +283,14 @@ function PickTray({ planHref }: { readonly planHref: string }) {
     >
       <div className="mx-auto flex max-w-xl items-center gap-2 rounded-full bg-[#0f3b2b] p-2 pl-5 text-white shadow-2xl">
         <Gift className="h-5 w-5 shrink-0 text-[#ffd98a]" aria-hidden />
-        <p className="min-w-0 flex-1 truncate text-base font-semibold">
+        <Link
+          href="/christmas/list"
+          className="min-w-0 flex-1 truncate text-base font-semibold underline-offset-4 hover:underline"
+          aria-live="polite"
+          data-testid="pick-tray-list"
+        >
           {total} in My Christmas List
-        </p>
+        </Link>
         <button
           type="button"
           onClick={() => {

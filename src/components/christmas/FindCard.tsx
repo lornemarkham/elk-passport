@@ -30,7 +30,7 @@ import {
   type WhenReading,
 } from "@/domain/christmas/when";
 import { cn } from "@/lib/utils";
-import { usePicks } from "./Picks";
+import { useKept, usePicks } from "./Picks";
 
 const CONFIDENCE_STYLE: Readonly<Record<Confidence, string>> = {
   dated: "bg-[#0f3b2b] text-white",
@@ -69,7 +69,7 @@ export function FindCard({
   compact = false,
   feature = false,
   theme: browsing,
-  reserveFrame = false,
+  reserveFrame = !compact && !feature,
 }: {
   readonly find: Find;
   readonly origin?: { latitude: number; longitude: number };
@@ -79,10 +79,14 @@ export function FindCard({
   readonly feature?: boolean;
   /** The category being browsed: the card says that one when it is one. */
   readonly theme?: ThemeId;
-  /** Keep the picture frame even without a photograph (Coming up rows). */
+  /**
+   * Keep the 16:9 picture frame even without a photograph, so every card in
+   * a row or grid has one shape (M1170, made the standard by M1175). Off only
+   * for a compact list.
+   */
   readonly reserveFrame?: boolean;
 }) {
-  const { isKept, saving, toggleKeep } = usePicks();
+  const { saving, toggleKeep } = usePicks();
   const e = find.experience;
   const theme =
     browsing && find.reading.themes.includes(browsing)
@@ -99,10 +103,10 @@ export function FindCard({
   const directions = directionsOf(e);
   const age = ageLine(e, youngest);
   const ageWhy = ageBecause(e, youngest);
-  const kept = isKept(e.id);
+  const kept = useKept(e.id);
   const href = eventHref(e.id);
   const action =
-    "relative z-10 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold whitespace-nowrap transition-colors";
+    "relative z-10 inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold whitespace-nowrap transition-colors";
 
   return (
     <article
@@ -182,7 +186,7 @@ export function FindCard({
             <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>
               {find.when.line ?? "No dates for this season yet"}
-              {find.when.confidence !== "dated" && (
+              {(find.when.confidence !== "dated" || find.when.span) && (
                 <span className="block text-xs text-[var(--gh-ink-soft)]/80">
                   {find.when.because}
                 </span>
@@ -220,7 +224,11 @@ export function FindCard({
             </li>
           )}
         </ul>
-        <div className="mt-auto flex flex-wrap items-center gap-x-1 gap-y-0 pt-1.5">
+        {/* Save, Directions and View event share one line (M1175). */}
+        <div
+          className="mt-auto flex items-center gap-0.5 pt-1.5"
+          data-testid="find-actions"
+        >
           <button
             type="button"
             onClick={() => void toggleKeep(e.id, { title: e.title, href })}
@@ -234,7 +242,7 @@ export function FindCard({
             title={kept ? "Saved — tap to remove" : "Save to My Christmas List"}
             className={cn(
               action,
-              "border-2 disabled:opacity-60",
+              "border-2 px-2.5 disabled:opacity-60",
               kept
                 ? "border-[#0f3b2b] bg-[#0f3b2b] text-white"
                 : "border-black/10 bg-white hover:border-black/30",
@@ -255,7 +263,7 @@ export function FindCard({
               rel="noopener noreferrer"
               className={cn(
                 action,
-                "px-2 text-[#0f3b2b] underline-offset-4 hover:underline",
+                "px-1.5 text-[#0f3b2b] underline-offset-4 hover:underline",
               )}
               data-testid="find-directions"
             >
@@ -272,7 +280,10 @@ export function FindCard({
             data-testid="find-details"
           >
             View event
-            <ArrowRight className="h-4 w-4" aria-hidden />
+            <ArrowRight
+              className="hidden h-4 w-4 min-[400px]:block"
+              aria-hidden
+            />
           </Link>
         </div>
       </div>

@@ -1,5 +1,10 @@
 import type { Experience } from "@/domain/experience/types";
 import { cardPictures, type CardPicture } from "@/lib/media/cardPicture";
+import { offSeasonPicture } from "./inseason";
+
+/** Discovery's pictures, less any whose address names spring or summer (M1175). */
+const seasonal = (experience: Experience): CardPicture[] =>
+  cardPictures(experience).filter((p) => !offSeasonPicture(p.src));
 
 /**
  * **Which pictures a Christmas card may show.** Discovery's own rules
@@ -17,7 +22,7 @@ import { cardPictures, type CardPicture } from "@/lib/media/cardPicture";
  * is shown; with none, the card is compact text.
  */
 export function christmasPictures(experience: Experience): CardPicture[] {
-  return cardPictures(experience).filter((p) => !p.label);
+  return seasonal(experience).filter((p) => !p.label);
 }
 
 export const hasChristmasPicture = (experience: Experience): boolean =>
@@ -32,7 +37,7 @@ export const hasChristmasPicture = (experience: Experience): boolean =>
  * the strict set for ranking and for lending a twin's picture.
  */
 export function christmasCardPictures(experience: Experience): CardPicture[] {
-  const all = cardPictures(experience);
+  const all = seasonal(experience);
   return [...all.filter((p) => !p.label), ...all.filter((p) => p.label)];
 }
 

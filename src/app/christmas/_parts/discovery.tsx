@@ -1,15 +1,16 @@
 import { cache } from "react";
 import Link from "next/link";
 import { ArrowRight, Map as MapIcon, Route, Star } from "lucide-react";
-import { FindCard } from "@/components/christmas/FindCard";
-import { Finder, Row } from "@/components/christmas/Finder";
+import { Categories } from "@/components/christmas/Categories";
+import { ComingUpRows, TodayRow } from "@/components/christmas/ComingUpRows";
+import { Finder } from "@/components/christmas/Finder";
 import { TODAY_H2 } from "@/components/christmas/FeaturedToday";
 import { EveningCard, PinNearCard } from "@/components/christmas/NearbyCards";
 import { LocalFavouriteStops } from "@/components/featured/LocalFavouriteCard";
 import { townById } from "@/domain/discovery/towns";
 import { favouritesNear } from "@/domain/featured/locals";
-import { youngest, type Ask, type Find } from "@/domain/christmas/discover";
-import { comingUp, finderData, shownIn } from "@/domain/christmas/finder";
+import { discoverHref, youngest, type Ask } from "@/domain/christmas/discover";
+import { finderData, SOON_DAYS } from "@/domain/christmas/finder";
 import { lightsNear, openThisEvening } from "@/domain/christmas/nearby";
 import { inNorthOkanagan, matchesFeatured } from "@/domain/christmas/featured";
 import { areaById } from "@/domain/christmas/lights/areas";
@@ -40,9 +41,8 @@ const answerFor = cache(async (key: string, today: string) => {
     ? corpus.finds.filter((f) => !matchesFeatured(f.experience.title))
     : corpus.finds;
   const data = finderData(finds, ask, { today, now: new Date() });
-  const dated = Boolean(ask.from || ask.to);
   // A visitor who chose days gets those days in Explore, not a second list.
-  const coming = dated ? undefined : comingUp(data, today);
+  const coming = !(ask.from || ask.to);
   return { corpus, data, coming };
 });
 
@@ -63,33 +63,16 @@ function place(ask: Ask) {
   };
 }
 
-function Cards({
-  finds,
-  ask,
-  testId,
-  reserveFrame = false,
-}: {
-  readonly finds: readonly Find[];
-  readonly ask: Ask;
-  readonly testId: string;
-  /** Every card keeps the same picture frame, pictured or not. */
-  readonly reserveFrame?: boolean;
-}) {
-  const { origin } = place(ask);
-  const age = youngest(ask);
-  return (
-    <Row cols="lg:grid-cols-4" testId={testId}>
-      {finds.map((f) => (
-        <FindCard
-          key={f.experience.id}
-          find={f}
-          origin={origin}
-          {...(age !== undefined ? { youngest: age } : {})}
-          {...(reserveFrame ? { reserveFrame: true } : {})}
-        />
-      ))}
-    </Row>
-  );
+/** "View all" for a row: that day in Explore, as the complete grid. */
+function viewAllHref(ask: Ask, days: Partial<Ask>): string {
+  return discoverHref({
+    at: ask.at,
+    km: ask.km,
+    ages: ask.ages,
+    budget: ask.budget,
+    ...(ask.hours ? { hours: ask.hours } : {}),
+    ...days,
+  }).replace(/#.*$/, "#explore");
 }
 
 /**
@@ -107,19 +90,20 @@ export async function AlsoToday({
   /** Whether a featured event is already on today above this row. */
   readonly featured: boolean;
 }) {
-  const { coming } = await answer(ask, today);
-  if (!coming || coming.today.length === 0) return null;
+  const { data, coming } = await answer(ask, today);
+  if (!coming) return null;
+  const { origin } = place(ask);
+  const age = youngest(ask);
   return (
-    <div data-testid="also-today">
-      {featured ? (
-        <h3 className="mb-3 text-sm font-bold tracking-[0.14em] text-[#b3242f] uppercase">
-          Also on today
-        </h3>
-      ) : (
-        <h2 className={`${TODAY_H2} mb-4`}>Happening today</h2>
-      )}
-      <Cards finds={coming.today} ask={ask} testId="also-today-cards" />
-    </div>
+    <TodayRow
+      pool={{ near: data.near, newYear: data.newYear }}
+      today={today}
+      origin={origin}
+      {...(age !== undefined ? { youngest: age } : {})}
+      featured={featured}
+      heading={TODAY_H2}
+      href={viewAllHref(ask, { when: "tonight" })}
+    />
   );
 }
 
@@ -135,44 +119,28 @@ export async function ComingUp({
   readonly ask: Ask;
   readonly today: string;
 }) {
-  const { coming } = await answer(ask, today);
+  const { data, coming } = await answer(ask, today);
   if (!coming) return null;
-  const rows = [
-    {
-      id: "tomorrow",
-      label: `Tomorrow · ${shortDay(addDays(today, 1))}`,
-      finds: coming.tomorrow,
-    },
-    { id: "weekend", label: "This weekend", finds: coming.weekend },
-    { id: "soon", label: "In the next two weeks", finds: coming.soon },
-  ].filter((r) => r.finds.length > 0);
-  if (rows.length === 0) return null;
+  const { origin } = place(ask);
+  const age = youngest(ask);
   return (
-    <section
-      aria-labelledby="coming-title"
-      data-testid="coming-up"
-      className="space-y-5"
-    >
-      <h2
-        id="coming-title"
-        className="ghad-display text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em] sm:text-4xl"
-      >
-        Coming up
-      </h2>
-      {rows.map((r) => (
-        <div key={r.id} data-testid={`coming-${r.id}`}>
-          <h3 className="mb-3 text-sm font-bold tracking-[0.14em] text-[#b3242f] uppercase">
-            {r.label}
-          </h3>
-          <Cards
-            finds={r.finds}
-            ask={ask}
-            testId={`coming-${r.id}-cards`}
-            reserveFrame
-          />
-        </div>
-      ))}
-    </section>
+    <ComingUpRows
+      pool={{ near: data.near, newYear: data.newYear }}
+      today={today}
+      origin={origin}
+      {...(age !== undefined ? { youngest: age } : {})}
+      tomorrowLabel={`Tomorrow · ${shortDay(addDays(today, 1))}`}
+      hrefs={{
+        today: viewAllHref(ask, { when: "tonight" }),
+        tomorrow: viewAllHref(ask, { when: "tomorrow" }),
+        weekend: viewAllHref(ask, { when: "weekend" }),
+        soon: viewAllHref(ask, {
+          from: addDays(today, 1),
+          to: addDays(today, SOON_DAYS),
+        }),
+      }}
+      heading="ghad-display text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em] sm:text-4xl"
+    />
   );
 }
 
@@ -215,7 +183,7 @@ export async function Explore({
       townName={townName}
       origin={origin}
       {...(age !== undefined ? { youngest: age } : {})}
-      {...(coming ? { exclude: shownIn(coming) } : {})}
+      withComingUp={coming}
       pinsOn={pins.on.length}
       outage={Boolean(corpus.outage)}
       evening={
@@ -249,6 +217,40 @@ export async function Explore({
           className="pt-2"
         />
       }
+    />
+  );
+}
+
+/**
+ * **The categories, ages and free, at the top of the page** (M1175): the
+ * one place discovery is narrowed, beside where, when and how far. Counts
+ * are this answer's own, so they wait on Atlas with the listings.
+ */
+export async function FilterBar({
+  ask,
+  today,
+}: {
+  readonly ask: Ask;
+  readonly today: string;
+}) {
+  const { townName, origin } = place(ask);
+  const [{ corpus, data }, lights] = await Promise.all([
+    answer(ask, today),
+    lightsNow(),
+  ]);
+  const dated = Boolean(ask.from || ask.to);
+  const days = dated
+    ? { from: ask.from ?? ask.to!, to: ask.to ?? ask.from! }
+    : undefined;
+  const pins = lightsNear(lights.pins, origin, ask.km, days);
+  return (
+    <Categories
+      data={data}
+      ask={ask}
+      when={whenLabel(ask, today)}
+      townName={townName}
+      pinsOn={pins.on.length}
+      outage={Boolean(corpus.outage)}
     />
   );
 }

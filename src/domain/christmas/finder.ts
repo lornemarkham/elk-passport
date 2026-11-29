@@ -471,8 +471,12 @@ export const reachOf = (km: number) => Math.max(DRIVE_REACH_KM, km * 2);
 
 // ------------------------------------------------------------- coming up
 
-/** Cards each Coming up row shows — a glance, not the list. */
-export const COMING_ROW = 4;
+/**
+ * Cards each Coming up row carries. The rows scroll sideways (M1175), three
+ * in view on a desktop, so a row holds more than it shows; "View all" opens
+ * the whole day as a grid.
+ */
+export const COMING_ROW = 12;
 
 export interface ComingUp {
   /** Atlas's own events confirmed for today (beside the featured ones). */
@@ -491,13 +495,19 @@ export interface ComingUp {
  * gets those days in Explore. Each row is confirmed events in a host's order
  * (`hostOrder`), long runs left to Explore so a market open all month does
  * not fill every row, and no find appears in two rows — `shownIn` gives the
- * page what to keep out of Explore so nothing is said twice.
+ * page what to keep out of Explore so nothing is said twice. The categories
+ * chosen at the top of the page narrow every row (M1175: one discovery
+ * state), the same filter Explore applies.
  */
-export function comingUp(data: FinderData, today: string): ComingUp {
+export function comingUp(
+  data: Pick<FinderData, "near" | "newYear">,
+  today: string,
+  themes: readonly ThemeId[] = [],
+): ComingUp {
   const pool = data.near
     .filter(
       (f) =>
-        inThemes(f, [], data.newYear) &&
+        inThemes(f, themes, data.newYear) &&
         f.when.confidence === "dated" &&
         !longRun(f),
     )

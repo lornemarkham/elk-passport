@@ -33,7 +33,7 @@ export async function christmasFinds(
 }> {
   const { experiences, outage } = await christmasPool(ask);
   return {
-    finds: findsIn(experiences, today),
+    finds: findsIn(experiences, today, new Date()),
     experiences,
     ...(outage ? { outage } : {}),
   };

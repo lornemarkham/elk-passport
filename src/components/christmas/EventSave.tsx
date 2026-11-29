@@ -3,7 +3,7 @@
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { eventHref } from "@/domain/christmas/eventPage";
 import { cn } from "@/lib/utils";
-import { usePicks } from "./Picks";
+import { useKept, usePicks } from "./Picks";
 
 /**
  * **The one Save, large, for an event's own page.** The same action as the
@@ -19,8 +19,8 @@ export function EventSave({
   readonly title: string;
   readonly className?: string;
 }) {
-  const { isKept, saving, toggleKeep } = usePicks();
-  const kept = isKept(id);
+  const { saving, toggleKeep } = usePicks();
+  const kept = useKept(id);
   return (
     <button
       type="button"
