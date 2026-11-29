@@ -105,6 +105,14 @@ export function CardPhoto({
           View full photo
         </a>
       )}
+      {picture.credit && !picture.label && showLabel && (
+        <p
+          data-testid="picture-credit"
+          className="absolute bottom-2 left-2 line-clamp-1 max-w-[calc(100%-1rem)] rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white"
+        >
+          {picture.credit}
+        </p>
+      )}
       {picture.label && showLabel && (
         <p
           data-testid="picture-label"

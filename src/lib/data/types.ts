@@ -581,6 +581,11 @@ export interface CandidatePresentationImage {
   /** `exact` shows the thing itself; every other relationship must be labelled. */
   readonly relationship:
     "exact" | "venue" | "organization" | "representative" | "category";
+  /** ADR 126: `placeholder` is a generic illustration, never the thing itself. */
+  readonly imageClass?:
+    "verified-photo" | "representative-photo" | "placeholder";
+  /** `licensed`: Atlas holds a licence or the organizer's permission; say it. */
+  readonly rights?: "licensed" | "not-stated";
   readonly depictsEntity: boolean;
   readonly confidence: "high" | "medium" | "low";
   /** Absent on the Discovery wire unless it names who holds the picture. */
