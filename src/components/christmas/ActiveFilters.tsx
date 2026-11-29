@@ -8,7 +8,7 @@ import { themeById } from "@/domain/christmas/themes";
 /**
  * **What the page is showing, always in sight** (M1175). Once somebody
  * narrows the page to some categories, a slim bar under the Christmas bar
- * says which, that featured events are still shown, and offers one tap to
+ * says which, and offers one tap to
  * clear — so the sections below read as one filtered discovery rather than
  * several. Nothing is drawn while everything is shown.
  */
@@ -17,7 +17,7 @@ export function ActiveFilters() {
   if (themes.length === 0) return null;
   return (
     <div
-      className="sticky top-[45px] z-30 -mx-4 border-b border-black/10 bg-[#fbf6ec]/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6"
+      className="sticky top-[45px] z-30 order-first -mx-4 border-b border-black/10 bg-[#fbf6ec]/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6"
       data-testid="active-filters"
       role="status"
     >
@@ -45,9 +45,6 @@ export function ActiveFilters() {
         >
           Show everything
         </button>
-        <span className="hidden shrink-0 text-xs text-[var(--gh-ink-soft)] md:inline">
-          Featured events are always shown.
-        </span>
       </div>
     </div>
   );
