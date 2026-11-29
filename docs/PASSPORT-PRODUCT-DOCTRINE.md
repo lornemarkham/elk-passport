@@ -1129,6 +1129,26 @@ words or a spring photograph stay off a Christmas card. **This supersedes**
 the paragraph above's "four across on a desktop". One composition; it answers
 no open question below.
 
+_Christmas says only what it has evidence for 2026-11-29_ (owner brief M1179
+"Christmas — Desktop Review Final Polish";
+`docs/product/christmas/FINAL-POLISH-M1179.md`): **"On now" means a single
+dated occurrence whose own stated hours cover this moment** — a run of days is
+_Ongoing_, a day with no stated hours is _Today_, and a start still to come is
+_Later today_. Confirmed events and seasonal activities are different things
+and are shown apart, on a dated look as on an undated one; a listing that
+confirms no particular day is never offered as on for one, and is only ever
+under **More winter adventures** (a row, saying it is seasonal) — "Might be on
+tomorrow" is retired. A row's cards are in its "View all". "Make an evening of
+it" has no hour after which dinner counts: any restaurant not shut that day is
+offered, those with published hours first, the rest saying "hours not listed",
+one card per restaurant, with **View all restaurants**. The disconnected
+"Warm up before or after" shelf is gone: optional refreshment stops live
+inside the lights tours, near the route and respecting stated hours, where a
+family adds, removes or swaps them. A featured event carries Save, View event
+(its own Christmas page), Directions, and its organiser's site labelled
+"Official website". Answers no open question below; builds nothing in §13/§14
+(no Christmas voice engine — that is a shared Labs capability).
+
 _Snow Day joined the menu 2026-11-02_ (release "Powder Day — integrate,
 verify, release"; `docs/product/snow/SHARING.md`): five — Conference, Hockey
 Night, October, Christmas, Snow Day. `/snow` is public; a one-phone day needs
