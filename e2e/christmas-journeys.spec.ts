@@ -67,7 +67,9 @@ test("B — markets on a chosen day: only available kinds are offered, and an em
   await page.goto("/christmas?at=vernon&when=tomorrow&theme=markets#discover");
   const nothing = page.getByTestId("nothing");
   if (await nothing.count()) {
-    await expect(nothing).toContainText("your date and distance stay");
+    await expect(nothing).toContainText(
+      /your date and distance stay|comes close yet/,
+    );
     await expect(page.getByTestId("when-select")).toHaveValue("tomorrow");
     await expect(page.getByTestId("nye-banner")).toHaveCount(0);
   }

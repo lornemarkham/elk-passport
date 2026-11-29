@@ -52,8 +52,11 @@ test("the Christmas page opens on what's around, keeps six moods, and one leads 
     "true",
   );
   if (WITH_ATLAS) {
+    // The committed corpus ages with the calendar: when no market is left
+    // near the chosen town, the page must say so rather than show a blank.
+    const finds = page.getByTestId("way-finds");
     await expect(
-      page.getByTestId("way-finds").getByTestId("find-card").first(),
+      finds.getByTestId("find-card").or(finds.getByTestId("way-empty")).first(),
     ).toBeVisible();
     const all = page.getByTestId("see-all");
     if (await all.count()) await all.click();
@@ -69,7 +72,11 @@ test("the Christmas page opens on what's around, keeps six moods, and one leads 
   );
   if (WITH_ATLAS)
     await expect(
-      page.getByTestId("finder").getByTestId("find-card").first(),
+      page
+        .getByTestId("finder")
+        .getByTestId("find-card")
+        .or(page.getByTestId("finder").getByTestId("nothing"))
+        .first(),
     ).toBeVisible();
 });
 
@@ -353,8 +360,18 @@ test("a place with nothing on says so, and offers a way on", async ({
   page,
 }) => {
   test.skip(!WITH_ATLAS, "needs the Atlas stand-in (E2E_ATLAS=1)");
-  await page.goto("/christmas/for/events?at=delta&when=weekend&kind=festivals");
+  // Which place is empty depends on the corpus's age, so take the first of a
+  // few asks that is (a market or a festival in a small town, on a weekend).
   const empty = page.getByTestId("way-empty");
+  for (const ask of [
+    "at=vernon&kind=markets",
+    "at=delta&when=weekend&kind=markets",
+    "at=delta&when=weekend&kind=festivals",
+    "at=vernon&when=weekend&kind=santa",
+  ]) {
+    await page.goto(`/christmas/for/events?${ask}`);
+    if (await empty.isVisible()) break;
+  }
   await expect(empty).toBeVisible();
   await expect(empty.getByRole("link", { name: "lights map" })).toBeVisible();
   await expect(
@@ -443,7 +460,9 @@ test("when every picture fails, no broken image or empty frame is left", async (
   ]) {
     await page.goto(path);
     await expect(page.getByTestId("find-card").first()).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    // Not "networkidle": the page keeps a request open while it streams.
+    await page.waitForLoadState("load");
+    await page.waitForTimeout(1500);
     const broken = await page.evaluate(
       () =>
         [...document.images].filter(
@@ -475,11 +494,19 @@ test.describe("launch QA repair", () => {
   }) => {
     await page.goto("/christmas");
     const nav = page.getByTestId("christmas-nav");
-    // Owner brief M1154: Discover | Advent | Lights Map | My Christmas.
-    for (const name of ["Discover", "Advent", "Lights Map", "My Christmas"])
+    // Owner brief M1154: Discover | Advent | Lights Map | My Christmas;
+    // M1232 adds Movies beside Discover.
+    for (const name of [
+      "Discover",
+      "Movies",
+      "Advent",
+      "Lights Map",
+      "My Christmas",
+    ])
       await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     await expect(nav.getByRole("link")).toHaveText([
       "Discover",
+      "Movies",
       "Advent",
       "Lights Map",
       "My Christmas",

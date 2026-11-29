@@ -225,3 +225,21 @@ test("with availability: a streaming shelf and an only-streaming filter", async 
       "true",
     );
 });
+
+test("Christmas movies are one tap from the main page, in the bar and in a band under the filters", async ({
+  page,
+}) => {
+  await page.goto("/christmas?at=vernon");
+  const band = page.getByTestId("movies-band");
+  await expect(band).toBeVisible();
+  await expect(band.getByTestId("poster").first()).toBeVisible();
+  // Even with a category chosen, the band is not filtered away.
+  await page.goto("/christmas?at=vernon&theme=food");
+  await expect(page.getByTestId("movies-band")).toBeVisible();
+  await page.getByTestId("movies-band-link").click();
+  await expect(page).toHaveURL(/\/christmas\/movies/);
+  await expect(page.getByTestId("shelf-new")).toBeVisible();
+  await page.goto("/christmas?at=vernon");
+  await page.getByTestId("xmas-nav-movies").click();
+  await expect(page).toHaveURL(/\/christmas\/movies/);
+});

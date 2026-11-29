@@ -279,6 +279,7 @@ export default async function ChristmasPage({
                           ways={WAYS}
                           hrefFor={moodHref}
                           compact
+                          placeholder
                           cta="Show me"
                         />
                       }

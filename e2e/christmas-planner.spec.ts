@@ -195,7 +195,7 @@ test("2 · a family with two kids and $100 — said back, no bar, kids' challeng
 test("3 · friends at the Christmas markets — vote together", async ({
   page,
 }) => {
-  await planFor(page, "Friends visiting Christmas markets on Nov 28", "vernon");
+  await planFor(page, "Friends visiting Christmas markets on Dec 12", "vernon");
   await expect(page.getByTestId("itinerary-title")).toHaveText(
     "A Christmas day with friends",
   );

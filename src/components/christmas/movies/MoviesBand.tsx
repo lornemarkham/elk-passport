@@ -21,7 +21,8 @@ const FRONT = [
  */
 export function MoviesBand({ at }: { readonly at?: string | undefined }) {
   const films = FRONT.map(filmFor).filter((f): f is ChristmasFilm => !!f);
-  const q = writeAsk(at ? { at } : {});
+  const place = writeAsk(at ? { at } : {});
+  const q = place ? `?${place}` : "";
   return (
     <section
       aria-labelledby="movies-band-title"
