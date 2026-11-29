@@ -622,6 +622,7 @@ export function respond(input: RespondInput): RespondOutput {
   const occasion = occasionOf(state.said, conversation.turns);
   let heading: string | undefined;
   let note: string | undefined;
+  let festiveNone = false;
   let gaps: string[] = [];
   let picked: { e: Experience; reasons: string[]; caveat?: string }[] = [];
 
@@ -660,8 +661,13 @@ export function respond(input: RespondInput): RespondOutput {
     } else {
       // Moods (cozy, festive) narrow the pool to what fits them before the
       // Discovery answer ranks it; with nothing fitting, the answer stands.
+      // "Christmassy" is the exception: what Atlas ties to Christmas, even one
+      // thing — never a jazz club made up to three (M1225, production). With
+      // none at all the answer stands, and the reply says so.
+      const festive = occasion?.moods.includes("festive") === true;
+      festiveNone = festive && fitting.length === 0;
       const moodPool =
-        occasion?.moods.length && fitting.length >= 3
+        occasion?.moods.length && fitting.length >= (festive ? 1 : 3)
           ? fitting.map(({ e }) => e)
           : pool;
       const answer = answerAsk(moodPool, ask, {
@@ -751,6 +757,7 @@ export function respond(input: RespondInput): RespondOutput {
         lookup,
         heard,
         cheaper: state.cheaper === true,
+        festiveNone,
         planUnchanged:
           before !== undefined &&
           after !== undefined &&
@@ -1261,6 +1268,7 @@ function replyFor(
     lookup: Lookup;
     heard: readonly Heard[];
     cheaper: boolean;
+    festiveNone?: boolean;
     planUnchanged: boolean;
   },
 ): string {
@@ -1293,7 +1301,10 @@ function replyFor(
         last.kind === "filter" && ctx.heard.at(-1)?.text
           ? `${ctx.heard.at(-1)!.text}: `
           : "";
-      return `${changed}${ctx.cards.length} ${ctx.cards.length === 1 ? "idea" : "ideas"} ${where}. ${lead.title} leads${why}.${priced}`;
+      const unfestive = ctx.festiveNone
+        ? `Atlas ties nothing ${where} to Christmas right now, so these are other ideas. `
+        : "";
+      return `${changed}${unfestive}${ctx.cards.length} ${ctx.cards.length === 1 ? "idea" : "ideas"} ${where}. ${lead.title} leads${why}.${priced}`;
     }
     case "save": {
       const t = ctx.lookup(last.id)?.title ?? "That";
