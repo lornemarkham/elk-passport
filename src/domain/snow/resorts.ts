@@ -35,6 +35,8 @@ export interface ResortFacts {
     readonly dining?: string;
     readonly activities?: string;
     readonly hours?: string;
+    /** The resort's own webcam pages (each a page, never a frame we copy). */
+    readonly webcams?: readonly { label: string; url: string }[];
   };
   readonly season?: {
     readonly label: string;
@@ -75,6 +77,15 @@ export const RESORTS: readonly ResortFacts[] = [
     links: {
       hours: `${SS}/the-mountain/hours-of-operation/`,
       conditions: `${SS}/the-mountain/weather-conditions/snow-report-forecast/`,
+      // Linked from the snow report page itself; answered 200 on 2026-11-28.
+      lifts: `${SS}/the-mountain/weather-conditions/lift-trail-status/`,
+      webcams: [
+        { label: "Pow Cam", url: `${SS}/the-mountain/webcams/pow-cam/` },
+        {
+          label: "Village Cam",
+          url: `${SS}/the-mountain/webcams/village-cam/`,
+        },
+      ],
       tickets: "https://shop.skisilverstar.com/s/lift-tickets",
       events: `${SS}/events-activities/all-events/`,
       dining: `${SS}/mountain-dining-shopping/restaurants-cafes/`,
