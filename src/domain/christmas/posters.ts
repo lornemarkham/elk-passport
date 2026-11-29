@@ -80,6 +80,10 @@ const BY_KIND: Readonly<Record<Kind, readonly Art[]>> = {
     { top: "#12304f", bottom: "#5fb4d8", ink: "#ffffff" },
     { top: "#2b1d5c", bottom: "#47a8c9", ink: "#ffffff" },
   ],
+  new: [
+    { top: "#7a1722", bottom: "#0f3b2b", ink: "#fff6df" },
+    { top: "#12304f", bottom: "#b3242f", ink: "#fff6df" },
+  ],
 };
 
 /** Stable, so a film keeps its colours between visits. */

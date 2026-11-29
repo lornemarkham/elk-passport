@@ -24,7 +24,8 @@ import { filmById, type Audience, type Film } from "@/lib/movies/catalogue";
  * Runtimes are rounded to the minute as commonly published and shown as
  * "about"; an edition can differ by a few minutes.
  */
-export type Kind = "family" | "comedy" | "romance" | "classic" | "animated";
+export type Kind =
+  "family" | "comedy" | "romance" | "classic" | "animated" | "new";
 
 export interface ChristmasFilm extends Pick<
   Film,
@@ -72,6 +73,12 @@ export const KINDS: readonly {
     label: "Animated",
     emoji: "⛄",
     line: "Drawn, stop-motion and computer-made.",
+  },
+  {
+    id: "new",
+    label: "New releases",
+    emoji: "✨",
+    line: "Made in the last few Decembers.",
   },
 ];
 
@@ -137,7 +144,7 @@ export const FILMS: readonly ChristmasFilm[] = [
     runtimeMinutes: 96,
     certification: MPA("PG"),
     audience: "kids",
-    kinds: ["family", "animated"],
+    kinds: ["family", "animated", "new"],
     line: "A spoiled postman and a lonely toymaker in a frozen, feuding town.",
   },
   {
@@ -157,7 +164,7 @@ export const FILMS: readonly ChristmasFilm[] = [
     runtimeMinutes: 86,
     certification: MPA("PG"),
     audience: "kids",
-    kinds: ["family", "animated"],
+    kinds: ["family", "animated", "new"],
     line: "Dr. Seuss's grump plots to steal Christmas from Whoville.",
   },
   {
@@ -282,13 +289,33 @@ export const FILMS: readonly ChristmasFilm[] = [
     line: "A dad hunts the one toy every kid wants on Christmas Eve.",
   },
   {
+    id: "red-one",
+    title: "Red One",
+    year: 2024,
+    runtimeMinutes: 123,
+    certification: MPA("PG-13"),
+    audience: "teens",
+    kinds: ["comedy", "new"],
+    line: "Santa is kidnapped; North Pole security and a bounty hunter race to get him back.",
+  },
+  {
+    id: "that-christmas",
+    title: "That Christmas",
+    year: 2024,
+    runtimeMinutes: 95,
+    certification: MPA("PG"),
+    audience: "kids",
+    kinds: ["family", "animated", "new"],
+    line: "A snowed-in English seaside town, a letter to Santa and a few Christmas miracles.",
+  },
+  {
     id: "noelle",
     title: "Noelle",
     year: 2019,
     runtimeMinutes: 100,
     certification: MPA("G"),
     audience: "kids",
-    kinds: ["family", "comedy"],
+    kinds: ["family", "comedy", "new"],
     line: "Santa's daughter has to find her brother and save Christmas.",
   },
   {
@@ -298,7 +325,7 @@ export const FILMS: readonly ChristmasFilm[] = [
     runtimeMinutes: 127,
     certification: MPA("PG-13"),
     audience: "teens",
-    kinds: ["comedy"],
+    kinds: ["comedy", "new"],
     line: "A musical Christmas Carol, told from the ghosts' side.",
   },
   {
@@ -338,7 +365,7 @@ export const FILMS: readonly ChristmasFilm[] = [
     runtimeMinutes: 103,
     certification: MPA("PG-13"),
     audience: "adults",
-    kinds: ["romance"],
+    kinds: ["romance", "new"],
     line: "A London Christmas-shop elf meets someone who changes her year.",
   },
   {
@@ -348,7 +375,7 @@ export const FILMS: readonly ChristmasFilm[] = [
     runtimeMinutes: 102,
     certification: MPA("PG-13"),
     audience: "adults",
-    kinds: ["romance", "comedy"],
+    kinds: ["romance", "comedy", "new"],
     line: "A planned proposal at her girlfriend's family Christmas — where she isn't out yet.",
   },
   {

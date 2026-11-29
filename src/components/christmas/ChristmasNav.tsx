@@ -52,8 +52,13 @@ const DESTINATIONS: readonly {
         "/christmas/for/",
         "/christmas/event/",
         "/christmas/surprise",
-        "/christmas/movies",
       ].some((x) => p.startsWith(x)),
+  },
+  {
+    href: "/christmas/movies",
+    label: "Movies",
+    id: "movies",
+    match: (p) => p.startsWith("/christmas/movies"),
   },
   {
     href: "/christmas/advent",

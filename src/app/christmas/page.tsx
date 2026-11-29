@@ -8,6 +8,7 @@ import { RememberDistance } from "@/components/christmas/RememberDistance";
 import { KeepScroll } from "@/components/christmas/KeepScroll";
 import { DontMiss, HappeningToday } from "@/components/christmas/FeaturedToday";
 import { ResultsFirst } from "@/components/christmas/ThemeGate";
+import { MoviesBand } from "@/components/christmas/movies/MoviesBand";
 import { PlanHero } from "@/components/christmas/PlanHero";
 import { DiscoverControls } from "@/components/christmas/DiscoverControls";
 import {
@@ -229,6 +230,10 @@ export default async function ChristmasPage({
                 <Suspense fallback={null}>
                   <ActiveFilters />
                 </Suspense>
+                {/* 1b. Christmas movies — in view straight under the filters,
+                    not a filtered result: a film is not "near" anywhere. */}
+                <MoviesBand at={ask.at} />
+
                 {/* 2. Happening today — the featured events (M1152) by the
                     clock, then Atlas's own events confirmed for today. */}
                 <HappeningToday
