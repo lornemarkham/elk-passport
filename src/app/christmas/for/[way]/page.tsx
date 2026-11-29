@@ -44,6 +44,7 @@ import {
   type Way,
 } from "@/domain/christmas/ways";
 import { christmasFinds } from "../../_server/corpus";
+import { adventureSession } from "@/lib/adventures/server";
 import { whereAreWe } from "../../_server/where";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -90,7 +91,10 @@ export default async function WayPage({
   if (!isWayId(id)) notFound();
   const query = (await searchParams) ?? {};
   const requested = typeof query.at === "string" ? query.at : undefined;
-  const where = await whereAreWe(requested);
+  const [where, session] = await Promise.all([
+    whereAreWe(requested),
+    adventureSession().catch(() => null),
+  ]);
   const at = where.at;
   const lightsTown = (TOWNS as readonly string[]).includes(at);
   if (id === "lights") redirect(wayHref("lights", at, lightsTown));
@@ -110,7 +114,10 @@ export default async function WayPage({
     <>
       {where.chosen && <RememberTown town={at} />}
       <ThemeProvider className="block">
-        <PicksProvider planHref={`/christmas/plan?${writeAsk({ at })}`}>
+        <PicksProvider
+          planHref={`/christmas/plan?${writeAsk({ at })}`}
+          signedIn={Boolean(session)}
+        >
           <main className={`${styles.page} min-h-screen pb-28`}>
             <PendingProvider>
               <header

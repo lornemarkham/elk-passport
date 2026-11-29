@@ -20,6 +20,7 @@ import {
 } from "@/domain/christmas/ways";
 import { christmasFinds } from "../_server/corpus";
 import { whereAreWe } from "../_server/where";
+import { adventureSession } from "@/lib/adventures/server";
 
 export const metadata: Metadata = {
   title: "Surprise me — Go Have a Christmas",
@@ -50,7 +51,11 @@ export default async function SurprisePage({
     redirect(`/christmas/surprise?${here}&s=${drawSeed()}`);
   const today = todayIn();
   const ask = { ...readAsk({}), at };
-  const corpus = await christmasFinds(ask, today);
+  // Signed out, Save keeps picks on the phone and asks no board (M1225).
+  const [corpus, session] = await Promise.all([
+    christmasFinds(ask, today),
+    adventureSession().catch(() => null),
+  ]);
   const local = strongest(answer(corpus.finds, ask), POOL);
   const pick = surprise(local, seed);
   const town = townById(at);
@@ -61,7 +66,10 @@ export default async function SurprisePage({
 
   return (
     <ThemeProvider className="block">
-      <PicksProvider planHref={`/christmas/plan?${here}`}>
+      <PicksProvider
+        planHref={`/christmas/plan?${here}`}
+        signedIn={Boolean(session)}
+      >
         <main className={`${styles.page} min-h-screen pb-28`}>
           <header className={styles.night}>
             <div className="mx-auto max-w-3xl px-4 pt-4 pb-6 sm:px-6 sm:pt-8">

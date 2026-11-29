@@ -18,8 +18,29 @@ export function tidyWhere(line: string): string {
         .replace(/\s{2,}/g, " ")
         .trim();
     })
+    .map(unshout)
     .filter(Boolean)
     .join(" · ");
+}
+
+/**
+ * **A place written in capitals is not shouting** (M1225): Atlas carries some
+ * localities as the registry spells them — `SPALLUMCHEEN`, `9380 HWY 97
+ * SPALLUMCHEEN`. A part with no lower-case letter at all is set in title
+ * case; two-letter words (`BC`, `NE`) and anything already mixed are left as
+ * they are. The words are the organiser's; only the case changes.
+ */
+export function unshout(part: string): string {
+  if (/[a-z]/.test(part) || (part.match(/[A-Z]/g)?.length ?? 0) < 4)
+    return part;
+  return part.replace(/[A-Z][A-Z'’]+/g, (w) =>
+    w.length <= 2
+      ? w
+      : (w[0] + w.slice(1).toLowerCase()).replace(
+          /^O(['’])(\w)/,
+          (_, q: string, c: string) => `O${q}${c.toUpperCase()}`,
+        ),
+  );
 }
 
 /**

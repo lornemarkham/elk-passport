@@ -3,6 +3,7 @@ import { ArrowLeft, CalendarDays, MapPin } from "lucide-react";
 import { ThemeProvider } from "@/components/ghad/theme";
 import styles from "@/components/christmas/christmas.module.css";
 import { FeaturedActions } from "./FeaturedActions";
+import { ShareLink } from "./movies/ShareLink";
 import { PicksProvider } from "./Picks";
 import type { FeaturedEvent } from "@/domain/christmas/featured";
 
@@ -77,6 +78,13 @@ export function FeaturedEventPage({
                   ))}
                 </ul>
                 <FeaturedActions event={e} className="mt-4" view={false} />
+                <div className="mt-3">
+                  <ShareLink
+                    title={e.title}
+                    text={`${e.title} — ${e.place}`}
+                    testId="event-share"
+                  />
+                </div>
               </div>
             </article>
           </div>

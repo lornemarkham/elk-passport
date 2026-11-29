@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -16,6 +17,7 @@ import { FeaturedEventPage } from "@/components/christmas/FeaturedEventPage";
 import { CardPhoto } from "@/components/christmas/CardPhoto";
 import { FindCard } from "@/components/christmas/FindCard";
 import { EventSave } from "@/components/christmas/EventSave";
+import { ShareLink } from "@/components/christmas/movies/ShareLink";
 import { PicksProvider } from "@/components/christmas/Picks";
 import { AtlasDown } from "@/components/christmas/parts";
 import styles from "@/components/christmas/christmas.module.css";
@@ -40,7 +42,7 @@ import {
 import { FEATURED } from "@/domain/christmas/featured";
 import { expectLines } from "@/domain/christmas/eventPage";
 import { hasChristmasCardPicture } from "@/domain/christmas/pictures";
-import { distinctWhere, tidyWhere } from "@/domain/christmas/tidy";
+import { distinctWhere, tidyWhere, unshout } from "@/domain/christmas/tidy";
 import {
   evidenceLine,
   readChristmas,
@@ -52,23 +54,43 @@ import {
   readWhen,
 } from "@/domain/christmas/when";
 import { cn } from "@/lib/utils";
-import { christmasPool } from "../../_server/corpus";
+import { christmasPageFinds, christmasPool } from "../../_server/corpus";
 import { rememberedKm, whereAreWe } from "../../_server/where";
 
 type Props = { params: Promise<{ id: string }> };
 
 const KINDS = Object.values(COMPOSED_READS);
 
+/**
+ * Atlas's composed read, shared between server instances on Vercel (M1225):
+ * a cold instance otherwise asks Atlas again for every kind. A failure is
+ * thrown, never stored; a 404 is stored as `null`, as `getSubjectDetail`
+ * already does in memory.
+ */
+const sharedDetail = unstable_cache(
+  (kind: (typeof KINDS)[number], id: string) => getSubjectDetail(kind, id),
+  ["christmas-detail-m1225"],
+  { revalidate: 600 },
+);
+const detail = (kind: (typeof KINDS)[number], id: string) =>
+  process.env.VERCEL ? sharedDetail(kind, id) : getSubjectDetail(kind, id);
+
 /** Atlas's composed read for this id, whichever kind answers; null if none does. */
 const composed = cache(async (id: string) => {
   const reads = await Promise.all(
-    KINDS.map((kind) => getSubjectDetail(kind, id).catch(() => null)),
+    KINDS.map((kind) => detail(kind, id).catch(() => null)),
   );
   const found = reads.find((c) => c);
   return found ? subjectPageView(found) : null;
 });
 
-const pool = cache(async () => {
+/**
+ * The pool this page looks the event up in: the Christmas page's shared
+ * slice first (M1225) — every Christmas find is in it, and a cold instance
+ * reads it in a moment instead of waiting on the whole corpus — and the whole
+ * pool only for an id the slice does not hold.
+ */
+const pool = cache(async (id: string) => {
   const today = todayIn();
   const remembered = await rememberedKm();
   const asked = readAsk(
@@ -77,6 +99,15 @@ const pool = cache(async () => {
   );
   const where = await whereAreWe(undefined);
   const ask: Ask = { ...asked, at: where.at };
+  const slice = await christmasPageFinds(ask, today);
+  if (slice.outage || slice.experiences.some((e) => e.id === id)) {
+    return {
+      today,
+      ask,
+      experiences: slice.experiences,
+      ...(slice.outage ? { outage: slice.outage } : {}),
+    };
+  }
   return { today, ask, ...(await christmasPool(ask)) };
 });
 
@@ -89,7 +120,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `${featuredName} — Christmas`,
       robots: { index: false, follow: false },
     };
-  const [{ experiences }, view] = await Promise.all([pool(), composed(id)]);
+  const [{ experiences }, view] = await Promise.all([pool(id), composed(id)]);
   const name =
     experiences.find((e) => e.id === id)?.title ??
     view?.subject.name ??
@@ -127,7 +158,7 @@ export default async function ChristmasEventPage({ params }: Props) {
   if (featured) return <FeaturedEventPage event={featured} />;
   const [{ today, ask, experiences, outage }, view, session] =
     await Promise.all([
-      pool(),
+      pool(id),
       composed(id),
       adventureSession().catch(() => null),
     ]);
@@ -159,7 +190,8 @@ export default async function ChristmasEventPage({ params }: Props) {
   const placeLine = e
     ? distinctWhere(tidyWhere(whereLine(e) ?? ""))
     : undefined;
-  const address = subject?.address ?? venue?.address;
+  const stated = subject?.address ?? venue?.address;
+  const address = stated ? unshout(stated) : undefined;
   const where = [placeLine, e && !placeLine ? statedPlace(e) : undefined]
     .filter(Boolean)
     .join(" · ");
@@ -270,11 +302,15 @@ export default async function ChristmasEventPage({ params }: Props) {
 
               <div className="mt-4 rounded-[24px] bg-white p-5 ring-1 ring-black/5 sm:p-7">
                 <ul className="space-y-3" data-testid="event-facts">
-                  {dateLine && (
-                    <li className={fact}>
+                  {/* No dates is said, as the card says it (M1225). */}
+                  {(dateLine || when) && (
+                    <li className={fact} data-testid="event-when">
                       <CalendarDays className={icon} aria-hidden />
                       <span>
-                        <strong>{dateLine}</strong>
+                        <strong>
+                          {dateLine ??
+                            "Dates and hours not listed — check with the organiser"}
+                        </strong>
                         {when && when.confidence !== "dated" && (
                           <span className="block text-sm text-[var(--gh-ink-soft)]">
                             {when.because}
@@ -353,6 +389,11 @@ export default async function ChristmasEventPage({ params }: Props) {
                       Event page · {host(official.url)}
                     </a>
                   )}
+                  <ShareLink
+                    title={title}
+                    text={[title, dateLine].filter(Boolean).join(" — ")}
+                    testId="event-share"
+                  />
                 </div>
               </div>
 

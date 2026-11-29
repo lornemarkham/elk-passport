@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import {
   listDiscoveryCandidates,
   listDiscoveryDistances,
@@ -14,6 +15,7 @@ import {
   type Ask,
   type Find,
 } from "@/domain/christmas/discover";
+import { christmasSlice } from "@/domain/christmas/slice";
 
 /**
  * **Christmas reads Atlas the way Discovery does** — the same cached corpus
@@ -75,5 +77,71 @@ export async function christmasPool(
       error instanceof Error ? error.message : error,
     );
     return { experiences: [], outage };
+  }
+}
+
+/** Atlas did not answer: said, never cached as "nothing is on". */
+class PoolOutage extends Error {
+  constructor(readonly reason: AtlasFailure) {
+    super(reason);
+  }
+}
+
+/**
+ * **The Christmas page's slice, shared between server instances** (M1225).
+ * Every read above is cached in one instance's memory, and production runs
+ * many: measured on gohaveaday.com, `/christmas` finished streaming in 2 s
+ * on a warm instance and in 27 s on a cold one, because a cold one waits on
+ * the whole Atlas corpus (6 MB — too big for the shared cache). The slice
+ * is what the page keeps of it (`christmasSlice`), so it fits the Data
+ * Cache and a cold instance reads it there. Ten minutes fresh, the same as
+ * the corpus; served stale while it refreshes. An outage is thrown, so it is
+ * never stored. Only on Vercel: locally and in the suites the page reads
+ * exactly as before.
+ */
+const sharedSlice = unstable_cache(
+  async (ask: Pick<Ask, "at" | "km" | "ages" | "from" | "to">) => {
+    const { experiences, outage } = await christmasPool(ask);
+    if (outage) throw new PoolOutage(outage);
+    const town = townById(ask.at);
+    return christmasSlice(
+      experiences,
+      town ? { latitude: town.latitude, longitude: town.longitude } : undefined,
+      ask.km,
+    );
+  },
+  ["christmas-slice-m1225"],
+  { revalidate: 600 },
+);
+
+/**
+ * **`christmasFinds` for the Christmas page itself**: the same finds and the
+ * restaurants within reach, read through the shared slice on Vercel. Its
+ * `experiences` hold only those — the page reads nothing else from them.
+ */
+export async function christmasPageFinds(
+  ask: Pick<Ask, "at" | "km" | "ages" | "from" | "to">,
+  today: string,
+): ReturnType<typeof christmasFinds> {
+  if (!process.env.VERCEL) return christmasFinds(ask, today);
+  const key = {
+    at: ask.at,
+    km: ask.km,
+    ages: [...ask.ages].sort((a, b) => a - b),
+    ...(ask.from ? { from: ask.from } : {}),
+    ...(ask.to ? { to: ask.to } : {}),
+  };
+  try {
+    const experiences = await sharedSlice(key);
+    return { finds: findsIn(experiences, today, new Date()), experiences };
+  } catch (error) {
+    if (error instanceof PoolOutage) {
+      return { finds: [], experiences: [], outage: error.reason };
+    }
+    console.warn(
+      "[christmas] shared slice unavailable, reading directly:",
+      error instanceof Error ? error.message : error,
+    );
+    return christmasFinds(ask, today);
   }
 }

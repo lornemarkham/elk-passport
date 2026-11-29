@@ -27,7 +27,7 @@ import {
 } from "@/domain/christmas/lights/drives";
 import { distanceKm } from "@/lib/environment/geo";
 import { addDays, shortDay, whenLabel } from "@/domain/christmas/when";
-import { christmasFinds } from "../_server/corpus";
+import { christmasPageFinds } from "../_server/corpus";
 import { lightsFor, viewer } from "../_server/lights";
 
 /**
@@ -44,7 +44,7 @@ import { lightsFor, viewer } from "../_server/lights";
 
 const answerFor = cache(async (key: string, today: string) => {
   const ask = JSON.parse(key) as Ask;
-  const corpus = await christmasFinds(ask, today);
+  const corpus = await christmasPageFinds(ask, today);
   // The featured events are said once, above; the feed keeps its own copy of
   // them out so nobody sees a card twice.
   const now = new Date();
