@@ -22,6 +22,25 @@ import {
  */
 const REVALIDATE_S = 120;
 const TIMEOUT_MS = 10_000;
+/**
+ * The longest a visitor waits on Atlas for this page. The fetch itself may run
+ * on to TIMEOUT_MS (so it can still fill the cache for the next visitor), but
+ * the page stops waiting here and says Atlas isn't answering.
+ */
+export const PAGE_DEADLINE_MS = 2_500;
+
+/** Resolve to `fallback` if `work` has not settled within `ms`. */
+export function withDeadline<T>(
+  work: Promise<T>,
+  ms: number,
+  fallback: () => T,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback()), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
 
 /** Why a read gave nothing: the route is not served yet, or a fault. */
 type Miss = "absent" | "fault";
@@ -66,15 +85,30 @@ export interface AtlasMountain {
   readonly directory: Directory | null;
 }
 
-export async function atlasMountain(id: string): Promise<AtlasMountain> {
+export async function atlasMountain(
+  id: string,
+  deadlineMs: number = PAGE_DEADLINE_MS,
+): Promise<AtlasMountain> {
   const base = `/mountains/${encodeURIComponent(id)}`;
   let overviewMiss: Miss | undefined;
+  // Each read has its own deadline: a hung camera list must not hold the rest.
+  const read = (
+    path: string,
+    miss?: (why: Miss) => void,
+  ): Promise<unknown | null> =>
+    withDeadline(get(path, miss), deadlineMs, () => {
+      console.error(
+        `[atlas] ${path} slower than ${deadlineMs} ms; not waiting`,
+      );
+      miss?.("fault");
+      return null;
+    });
   const [overview, webcams, village, activities, services] = await Promise.all([
-    get(base, (why) => (overviewMiss = why)),
-    get(`${base}/webcams`),
-    get(`${base}/village?withinKm=2.5&limit=100`),
-    get(`${base}/activities`),
-    get(`${base}/services`),
+    read(base, (why) => (overviewMiss = why)),
+    read(`${base}/webcams`),
+    read(`${base}/village?withinKm=2.5&limit=100`),
+    read(`${base}/activities`),
+    read(`${base}/services`),
   ]);
   const today = overview ? readMountain(overview, webcams) : null;
   return {
