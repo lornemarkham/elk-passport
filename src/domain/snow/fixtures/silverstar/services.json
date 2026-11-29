@@ -1,0 +1,228 @@
+{
+  "version": "mountain/1",
+  "id": "silverstar",
+  "name": "SilverStar Mountain Resort",
+  "services": {
+    "rentals": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/rentals/",
+      "statedText": [
+        "SilverStar Rentals Travel light and stress free for your next SilverStar holiday and leave the equipment up to us. The SilverStar Rental Shop offers both Summer and Winter rentals with both hard and soft good options, and high performance and beginner rental fleets. Please Note: No specific sizing or models are guaranteed when pre-booking rentals. This is due to the \u201ctry before you buy\u201d nature of our high performance rentals as well as limited availability on certain sizes.",
+        "We offer a great selection of performance and beginner rental equipment for skiers and snowboarders. Let our friendly and knowledgeable staff guide you to the right equipment to enhance your mountain experience.",
+        "Experience a different side of the mountain. Both beginner and performance cross country ski packages available at the Rental Shop in the Village."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/rentals/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "alpineRentals": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/rentals/alpine-rentals/",
+      "statedText": [],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/rentals/alpine-rentals/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      },
+      "note": "This page prints the same text as its parent; follow the link."
+    },
+    "xcRentals": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/rentals/xc-rentals/",
+      "statedText": [],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/rentals/xc-rentals/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      },
+      "note": "This page prints the same text as its parent; follow the link."
+    },
+    "otherRentals": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/rentals/other-rentals/",
+      "statedText": [],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/rentals/other-rentals/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      },
+      "note": "This page prints the same text as its parent; follow the link."
+    },
+    "lessons": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/lessons/",
+      "statedText": [
+        "SilverStar's friendly and knowledgeable mountain instructors cater to everyone in the group.",
+        "SilverStar Lessons: Come Learn from the Pros Get the most out of SilverStar with a ski or snowboard lesson suited to fit your unique needs, no matter your ability level. Want more than a lesson? Check out some of our Adult and Children's Programs: Adult Programs Children's Programs",
+        "Our private lesson options are the way to go if you want to learn how to hit the slopes fast!"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/lessons/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "privateLessons": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/lessons/private-lessons/",
+      "statedText": [],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/lessons/private-lessons/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      },
+      "note": "This page prints the same text as its parent; follow the link."
+    },
+    "kidsGroupLessons": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/lessons/kids-group-lessons/",
+      "statedText": [],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/lessons/kids-group-lessons/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      },
+      "note": "This page prints the same text as its parent; follow the link."
+    },
+    "childrensPrograms": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/childrens-programs/",
+      "statedText": [
+        "Available for ages 3-16, for 11 weeks, on Saturdays or Sundays.",
+        "Available for ages 3-16, for 4 weeks, on Saturdays or Sundays.",
+        "Don't miss out on our 4 day adventure camps, with multiple dates throughout the season."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/childrens-programs/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "adultPrograms": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/adult-programs/",
+      "statedText": [
+        "Level up your skills with an unstoppable crew of women who are just as fired up as you are!",
+        "Hit the slopes with a dream crew of blokes around you!",
+        "Our Men\u2019s Day Program is designed for enthusiastic male skiers ready to take their skills to the next level!"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/adult-programs/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "repairs": {
+      "url": "https://www.skisilverstar.com/lessons-rentals/repairs/",
+      "statedText": [
+        "Double Diamond Service Centre Get your gear running better than ever. Known as the Okanagan's most advanced service shop for your winter and summer service needs. 100% Performance Guarantee: Good equipment is only the first step to making sure you have a great day on the mountain. Come talk to our techs about proper equipment maintenance and care. We're so confident you'll notice effortless glide on all snow surfaces that we back it up with a 100% performance guarantee. Hours Click here for hours Location Winter: Second Street, Lower Level (entrance by The Den) Summer: Main Street (entrance through EVOLVE) Village Map Contact PHONE: 250.558.6056 EMAIL: repair@skisilverstar.com",
+        "Repairs & Tunes Service What you get Price World Cup Tune Pro The ultimate custom tune with variable base structure, preferred edge angle, temperature-specific wax via WAX FUTURE, and hand finish. $95 Full Monty P-tex base gouges, robotic stone grind, edging & beveling, finished with WAX FUTURE for current conditions. $90 Hand Tune NEW High-end hand edge & wax. Four-stone progression to ~1 micron for razor-sharp, longer-lasting edges. $85 Performance Tune Stone grind to flatten & structure, sharpen & bevel with ceramic finish, WAX FUTURE, and buff. $70 Nordic Tune-Up Minor base repair, temperature-specific stone grind for glide, WAX FUTURE, and hand finish. $50 Edge and Wax Machine edge to y",
+        "Double Diamond Service Centre A Full-Service Bike Shop. SilverStar Bike Park is proud to offer a full-service bike shop with a great selection of parts to help keep your bike in top shape. Come in and speak with our experienced technicians about how they can help you enhance your ride. Hours Open Daily 9:00am -4:00pm from Friday June 6th Location Summer: Main Street (entrance through EVOLVE) Village Map Contact PHONE: 250.558.6007 EMAIL: repair@skisilverstar.com"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lessons-rentals/repairs/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "evolve": {
+      "url": "https://www.skisilverstar.com/mountain-dining-shopping/gear-gifts-souvenirs/evolve/",
+      "statedText": [
+        "Evolve MTN. SPORT. LIFE. EVOLVE is SilverStar's retail location with everything you need for a day on the mountain - from the latest fashions to high-performance hard goods, EVOLVE has it all. With a great selection of SilverStar logo wear, souvenirs and other \"tangible memories,\" no visit to the resort is complete without a trip to EVOLVE. Don't leave the mountain without a keepsake! Loading hours\u2026 Location Main Street, SilverStar Mountain, BC V1B3M1 Village Map Contact PHONE: 250.558.6010 EMAIL: retail@skisilverstar.com",
+        "Gear, Gifts & Souvenirs Explore our markets, services and retail stores. Treat yourself to a souvenir that will remind you of your time at SilverStar Mountain Resort. The mountain features six retail stores to suit your needs from apparel to equipment. SilverStar even has a village specialty grocery store, Lord Aberdeen Market, for all the necessities and more during your visit.",
+        "MTN. SPORT. LIFE - SilverStar's new and improved retail space that holds all the best mountain brands."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/mountain-dining-shopping/gear-gifts-souvenirs/evolve/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "gearGifts": {
+      "url": "https://www.skisilverstar.com/mountain-dining-shopping/gear-gifts-souvenirs/",
+      "statedText": [
+        "Gear, Gifts & Souvenirs Explore our markets, services and retail stores. Treat yourself to a souvenir that will remind you of your time at SilverStar Mountain Resort. The mountain features six retail stores to suit your needs from apparel to equipment. SilverStar even has a village specialty grocery store, Lord Aberdeen Market, for all the necessities and more during your visit.",
+        "MTN. SPORT. LIFE - SilverStar's new and improved retail space that holds all the best mountain brands.",
+        "From beginner to seasoned pro, our experts will make sure you're in the right equipment for any condition."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/mountain-dining-shopping/gear-gifts-souvenirs/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "groceryLiquor": {
+      "url": "https://www.skisilverstar.com/mountain-dining-shopping/grocery-liquor/",
+      "statedText": [
+        "Lord Aberdeen Market The Lord Aberdeen Market is a full-service grocery and liquor store where you will find everything you need for your stay. There\u2019s a large variety of fresh produce, meat and fish, locally baked goods, gifts such as Canadian maple syrup, locally made condiments and preserves, along with all the basics you need to cook a wholesome meal. The Lord Aberdeen Market also supplies a large selection of local wines, beer and liquor. Loading hours\u2026 Location Details Lord Aberdeen, SilverStar Mountain, BC V1B3M1 Village Map Contact Phone: 250.503.1992"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/mountain-dining-shopping/grocery-liquor/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "elevateSpa": {
+      "url": "https://www.skisilverstar.com/lodging-amenities/elevate-spa/",
+      "statedText": [
+        "Passholders recieve 25% OFF all treatments & Aveda products during our bonus weekends, 12-13th and 19-20th of September. Make sure to bring your pass along with you to the spa to be scanned.",
+        "Elevate Spa Welcome to Elevate, SilverStar's full-service Aveda concept spa. We invite you to take this time for yourself, step inside our mountainside retreat and leave the outside world behind. At Elevate, we specialize in all-natural treatments designed to rejuvenate your body and mind. It is a complete sensory journey that begins with a warm welcome. Slip into your robe and slippers, and settle in with our Aveda tea ceremony. Each treatment is a personalized experience curated by our team of professional estheticians and massage therapists. Aromatic oils, hot towel treatments, and nourishing lotions are all used to elevate your relaxation. From soothing massages, revitalizing facials and",
+        "Bookings: Book online or email Elevate@skisilverstar.com if your desired appointment time isn't available online. Please allow 48 hrs notice if you need to make changes to or cancel your appointment, in order to avoid late fees or cancellation charges. Book Online Loading hours\u2026 Location NATC Building - Silver Star Mountain 123 Shortt St, British Columbia V1B 3M1 Village Map Contact PHONE: (250).558.6001 EMAIL: Elevate@skisilverstar.com FACEBOOK: https://www.facebook.com/elevatesilverstar Gift Cards Spa gift cards can be purchased on mountain at Guest Services. Purchase in Vernon or Kelowna: Gift card are also available for purchase at London Drugs. Purchase via Phone: If you wish to purchas"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lodging-amenities/elevate-spa/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "fitnessCentre": {
+      "url": "https://www.skisilverstar.com/lodging-amenities/fitness-centre/",
+      "statedText": [
+        "NATC Fitness Centre SilverStar's Fitness Centre has everything needed for a great workout including treadmills, bikes, free weights and a squat rack. Available for drop-ins or monthly memberships. Pricing 1 Day $8.00 7 Day $31.50 1 Month $40.00 2 Months $72.00 3 Months $104.00 4 Months $136.00 5 Months $168.00 6 Months $200.00 Season Pass holders receive 20% off the above rates. Gym Passes can be purchased in the Ticket Office during operating hours. Hours Open Daily: 6:45am to 10:00pm Location National Altitude Training Centre, SilverStar Mountain, BC V1B3M1 Village Map Contact EMAIL: tickets@skisilverstar.com"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lodging-amenities/fitness-centre/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "placesToStay": {
+      "url": "https://www.skisilverstar.com/lodging-amenities/places-to-stay/",
+      "statedText": [
+        "Discover a colourful mountain of cozy accommodations. When it comes to staying at SilverStar, we have a wide variety of ski-in-ski-out out accommodation options. From standard hotel rooms and studios to multi-bedroom luxury condominiums and vacation homes, we have amazing choices for every overnight stay. RESORT MAP OFFERS & PACKAGES",
+        "Luxury condos with high-end furnishings. Its unique and exclusive features include \"Club Snowbird,\" a facility offering a fitness centre, 24-seat theatre, family lounge and a kids' play area.",
+        "Contemporary-styled condos situated next to Brewer's Pond, Silver Queen Chair and Tube Town Adventure Park. *Please note: Pinheads Bowling Alley is closed indefinitely."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/lodging-amenities/places-to-stay/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    }
+  }
+}

@@ -8,6 +8,10 @@ import {
   SoftLink,
 } from "@/components/snow/kit";
 import { ResortFactsCard } from "@/components/snow/MountainFacts";
+import {
+  MountainTodaySection,
+  VillageSection,
+} from "@/components/snow/MountainToday";
 import { ShareMountain } from "@/components/snow/ShareMountain";
 import { mountainById } from "@/domain/snow/mountains";
 import { resortFacts, type ResortFacts } from "@/domain/snow/resorts";
@@ -18,6 +22,7 @@ import {
   favouritesOnMountain,
 } from "@/domain/featured/locals";
 import { atlasNear, type AtlasNearby } from "../_server/atlas";
+import { atlasMountain } from "../_server/mountain";
 
 export const metadata: Metadata = {
   title: "SilverStar — Snow — Passport",
@@ -49,12 +54,20 @@ export default async function SilverStarPage() {
   const favourite = favouritesOnMountain("silverstar", "snow")[0];
   if (!mountain) return null;
 
-  const atlas: AtlasNearby = await atlasNear(mountain).catch(() => ({
-    status: "unavailable",
-    picks: [],
-    gaps: [],
-    request: "",
-  }));
+  const [atlas, mt]: [AtlasNearby, Awaited<ReturnType<typeof atlasMountain>>] =
+    await Promise.all([
+      atlasNear(mountain).catch((): AtlasNearby => ({
+        status: "unavailable",
+        picks: [],
+        gaps: [],
+        request: "",
+      })),
+      atlasMountain(mountain.id).catch(() => ({
+        today: null,
+        village: null,
+        directory: null,
+      })),
+    ]);
   const shelves =
     atlas.status === "connected" ? silverStarShelves(atlas.picks) : [];
 
@@ -116,10 +129,27 @@ export default async function SilverStarPage() {
               ))}
             </ul>
           )}
-          <p className="text-sm opacity-75">
-            <Source kind="missing">live conditions</Source> Passport does not
-            read the summit. Check the snow report before you leave.
-          </p>
+        </section>
+
+        <section className="space-y-3" aria-labelledby="today">
+          <h2 id="today" className="text-2xl font-black">
+            The mountain today
+          </h2>
+          <MountainTodaySection
+            today={mt.today}
+            resortConditionsUrl={facts?.links.conditions}
+          />
+        </section>
+
+        <section className="space-y-3" aria-labelledby="village">
+          <h2 id="village" className="text-2xl font-black">
+            Eat, drink &amp; do
+          </h2>
+          <VillageSection
+            village={mt.village}
+            directory={mt.directory}
+            diningUrl={facts?.links.dining}
+          />
         </section>
 
         <section className="space-y-3" aria-labelledby="after">

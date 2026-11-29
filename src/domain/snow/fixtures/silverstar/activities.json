@@ -1,0 +1,268 @@
+{
+  "version": "mountain/1",
+  "id": "silverstar",
+  "name": "SilverStar Mountain Resort",
+  "activities": {
+    "skiingSnowboarding": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/skiing-snowboarding/",
+      "statedText": [
+        "SilverStar mountain has incredible terrain from long green and blue cruisers, to steep powder-filled chutes.",
+        "Explore Some of the Best Skiing in British Columbia",
+        "For Dry Champagne Powder and Stunning Terrain, There's No Better Place To Be. Explore 3,304 acres (1,337 hectares) with 133 runs and 13 gladed areas serviced by 10 lifts. Skiers of all levels love the perfectly groomed runs and wide open spaces of Vance Creek. For those up to a challenge, jump on the high speed Putnam Express Quad and access the double black diamonds and steep chutes on the back side."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/skiing-snowboarding/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "crossCountry": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/cross-country-skiing/",
+      "statedText": [
+        "Discover the 105km of Nordic trails that with Sovereign Lake make up the largest daily groomed XC trail network in Canada!",
+        "Discover the 55km of daily groomed Nordic trails at SilverStar! Combine with a day ticket or season pass add-on for Sovereign Lake and discover the full 105km network that makes up the largest daily groomed XC trail network in Canada!",
+        "There\u2019s No Better Way To Experience the Beauty of SilverStar Than Exploring Our Cross-Country Trails. Begin with over 55 km of trails at SilverStar, varying in difficulty from Green to Blue to Black. PLEASE NOTE: Cross Country skiers must have valid XC pass or ticket visible when on trails. Nordic sleighs/chariots are not permitted on the lifts."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/cross-country-skiing/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "iceSkating": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/ice-skating/",
+      "statedText": [
+        "Gear up for some old fashioned pond hockey or enjoy a romantic skate on the ice and experience the magic of SilverStar on ice.",
+        "Brewers Pond Hockey House Rules Hockey game subject to restriction by management Only two games permitted at a time. Max. time limit per game is 15 minutes when there are other guests waiting to play. **During peak times, hockey games may be suspended Only one Shinny Hockey game and one Net Hockey game at a time No slap shots or raising the puck allowed Sticks are not allowed to be raised past waist height Helmets recommended HOCKEY RULES ARE ENFORCED FOR GUEST SAFETY Caution, some skating abilities may not be suitable for all viewers!",
+        "Pond Status: Brewer's Pond is now closed for the season."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/ice-skating/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "tubing": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/winter-tubing/",
+      "statedText": [
+        "Save time and money, book your tickets in advance. Our tube lift allows you to make run after run without hiking back to the top, or ever having to carry your tube.",
+        "A Must-Do For All Kids and Kids-At-Heart! Get ready for tubing in a safe, controlled environment. We supply truck-sized inner tubes with safety handles. Day tickets are available at the Tube Town Ticket Office.",
+        "Things To Note Save time and money, book your tickets in advance. The minimum age for a child to go tubing is three years. Children under the age of three are not permitted to tube. Children 3+ years but under 42\" in height must be accompanied by a paying adult. Each person must ride in their own tube regardless of age. No riding on someone else's lap. Ski boots cannot be worn while tubing. Please note that Tube Town may close without notice due to changing weather conditions. Hours of Operation"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/winter-tubing/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "snowshoeing": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/snowshoeing/",
+      "statedText": [
+        "16 kms of singletrack trails weaving in and around the magical forests of SilverStar.",
+        "Breath in the Crisp Air and Explore the Forest on Foot. Snowshoeing is a favourite pastime for winter enthusiasts because you can get out and enjoy the outdoors completely at your own pace. It's low risk, and the health benefits are great! We offer 16 km of singletrack trails weaving in and around the forested area and lower cross country trails.",
+        "Things To Note Our Nordic Operations team surveys Fat Bike and Snowshoe trail conditions weekly. If you come across a hazard on the trail, please email nordicops@skisilverstar.com or report it to Patrol. Dogs are allowed on all Snowshoe trails accompanied by their owner. Dogs must remain on a leash at all times. Please exercise caution on the trails at all times. Trail ticket or My1 Passes required. Snowshoe trails are of varying difficulty and are clearly marked with hand-carved wooden signs and reflective markers (for early evening use). There are two trailheads providing access from the Village and Adventure Park areas. Trail Maps"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/snowshoeing/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "fatBiking": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/fat-biking/",
+      "statedText": [
+        "Who hasn't wanted to try riding a bike made specifically for riding on the snow!?",
+        "Enjoy SilverStar's 15 Kms of Single and Double Track Fat Bike Trails. The history of fat-bikes begins in the late 1980s when regular bikes were modified to allow racers to compete in the Iditabike (later to become Iditasport) race in Alaska. They are designed to ride on soft unstable terrains like snow and sand.",
+        "Things To Note Our Nordic Operations team surveys Fat Bike and Snowshoe trail conditions weekly. If you come across a hazard on the trail, please email nordicops@skisilverstar.com or report it to Patrol. All riders must stay on designated fat-bike trails and are not permitted on any other trails. Please refer to the trail map and be respectful of other users. All riders must have a visible & valid pass to ride fat bikes on permitted trails at all times. Trail ticket or My1 Passes required. Please purchase in-resort at out Ticket Office. Tires must be 3.75\u201d or wider with a tire pressure less than 8 PSI \u2013 no exceptions . Helmets are required at all times when riding on the trails. Fat biking r"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/fat-biking/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "nightSkiing": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/night-skiing/",
+      "statedText": [
+        "When the sun goes down, the lights come on at SilverStar!",
+        "Enjoy the Mountain at Night with 4kms of Both Beginner and Intermediate Groomed and Lit Trails. On Friday & Saturday nights we provide groomed and lit trails accessed by the Gondola, Silver Queen Chair and \"The Zone\" Magic Carpet.",
+        "Bannister Night Park The \u201cBannister Park\u201d is located at Silver Queen and is our first and only night park! Here you\u2019ll find Small to Large size features including boxes, rails, and jumps. This park has something for everyone with a backyard hike-able feel to the layout. Hours of Operation"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/night-skiing/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "snowCatTours": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/snow-cat-tours/",
+      "statedText": [
+        "Pricing Regular Dinner Tours All Ages: $175.00 per person (includes gratuity and GST) Includes a 3-course dinner and round-trip via scenic Gondola ride and Snow CAT transport to Paradise Camp. Drinks are available for purchase. Book Online Dinner Menu Starters: Celeriac Potage, Cheese Fondue and Beetroot Carpaccio. Mains: Duck Parmentier, Chicken Supreme, Beef Bourguignon and Tofu Escalopes. Desserts: Apple Cake and Cheesecake. 2026/27 MENU Operating Dates & Times Meet Host Depart Village / Gondola Arrive at Paradise Camp Depart Paradise Camp Return to Village 5:00pm 5:10pm 5:35pm 7:50pm 8:15pm 6:00pm 6:10pm 6:35pm 8:50pm 9:15pm 7:00pm 7:10pm 7:35pm 9:50pm 10:15pm Green Dates: Non-night skii",
+        "Climb aboard the Paradise Express snow cat and trek through the mountain under moonlit skies to Paradise Camp, located at Putnam Creek on the backside of the mountain.",
+        "Trek by Snow Cat to the Backside of the Mountain for a Unique and Charming Dining Experience. Paradise Camp has a warm and charming ambience and offers a unique dining experience in a cozy mountain setting. Enjoy a romantic, 3-course, lantern-lit dinner, with an option to purchase from a selection of wine, beer, and craft cocktails to pair with your meal. 2026/27 Pricing & Dates *Pricing includes 3 course meal and snow cat round trip to Paradise camp. Pricing is all-inclusive of taxes and gratuity."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/snow-cat-tours/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "ravenwood": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/ravenwood/",
+      "statedText": [
+        "Join us to snowshoe through a winter wonderland to our secluded mountain cabin, where you will enjoy a delicious multi-course European-style dinner. Our fine dining adventure promises an unforgettable journey in the heart of the beautiful Okanagan Highlands.",
+        "5:00\u20139:30pm 2km Snowshoe Multi-Course Raclette Meet at Bugaboos Reserve Your Evening $140 + tax & 18% gratuity \u00b7 $173.46 total per person Book Now Dates: December: 16th & 19th January: 9th, 13th, 16th, 23rd, 27th & 30th Feburary: 6th, 10th, 13th, 20th, 24th & 27th March: 6th, 10th & 13th",
+        "An Evening of Adventure and Gourmet Delights at Ravenwood Cabin! This guided tour embraces the serenity of winter and offers a unique dining experience in a cozy cabin setting. Enjoy a multi-course dinner centered around the traditional Swiss meal of Raclette. The Journey Your adventure begins as the sun starts to set; you'll strap on your snowshoes and embark on a journey through sparkling winter woods. After a 30-45 minute snowshoe trek, you'll arrive at Ravenwood Cabin , a charming and rustic log cabin tucked deep within the woods. A crackling fire and gourmet meal await you! The Dinner Your Raclette dinner begins with a warm soup and winter salad appetizer. Each table is set with an open"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/ravenwood/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "guidedTours": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/guided-mountain-tours/",
+      "statedText": [
+        "Look for our friendly Mountain Hosts in the center of the village and on the trails. Nordic & Alpine Guided Mountain Tours are offered all season and begin on Alpine opening day.",
+        "Our Volunteer Mountain Hosts Offer Their Knowledge of the Best Runs, Hidden Treasures and Local Secrets Want to ski and ride with a local? Join a guided Mountain Tour! Our friendly Mountain Host team consists of Downhill and Nordic enthusiasts who call SilverStar home and love sharing their local knowledge with you. Your host will tailor the experience to your group's ability and preferences, sharing local favourites, insider advice, and tips on where to ski next!",
+        "How to Join a Tour (It's free!) Tour Time: Tours depart at 9:30am daily (weather and operations depending) Meeting Point: In front of Town Hall (by village grooming map) at 9:20am Cost: Free! Ability: Our tours are open to all ability levels. Participants must be confident to ski or ride at minimum on green runs. Notes: All participants must have a valid lift ticket or Season Pass. Guests under the age of 19 must be accompanied by a parent / guardian. Looking for Information? Our Mountain Hosts have vast knowledge of all the mountain facilities. Beyond the slopes, they're a great resource for: Recommending spots for coffee, lunch, or apres activities. Navigating village facilities and servic"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/guided-mountain-tours/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "miniSnowmobiles": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/mini-snowmobiles/",
+      "statedText": [
+        "The Mini Snowmobile Track is now closed for the season.",
+        "Do Your Kids Have the Need for Speed?",
+        "SilverStar's Mini Sleds are perfect for your kids! Watch your youngsters face light up with excitement as they ride these mini snowmobiles round and round on a designated fenced track."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/mini-snowmobiles/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "snowmobileTours": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/snowmobile-tours/",
+      "statedText": [
+        "For adrenaline seekers and milder explorers alike! Come and explore SilverStar's backcountry with a friendly local guide on one of these exhilarating tours.",
+        "Experience the SilverStar Backcountry Like Never Before! Please call to book 250-549-3613 or for more information visit us at https://www.okanaganrecrentals.com/snowmobile-tours/"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/snowmobile-tours/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "bearByway": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/bear-byway-sh/",
+      "statedText": [
+        "Discover the bears along the Bear Byway & Learn!",
+        "Answer the questions about bears as you roam, and once you are finished, bring your completed sheet to Guest Services to receive a free sticker!",
+        "The Silver Star Bear Roam Working with local partners, we\u2019ve created an Interpretive Trail around Brewers Pond at Silver Star. This engaging loop features seven unique bear sculptures created by well-known artists from BC, and educational signs about bear behavior and safety. Meet Scrapper, a dancing bear made entirely from repurposed materials and stop by the Rub Tree to learn how bears communicate. This trail aims to teach visitors and locals about our bears while fostering respect and understanding for wildlife. Learn more about Silver Star Bear Stewardship program on their website at silverstarbearstewardship.com ."
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/bear-byway-sh/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "yoga": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/yoga/",
+      "statedText": [
+        "Elevate Spa is now hosting yoga classes! These beginner friendly classes are sure to help you relax and refocus.",
+        "Practice mindful movement and meditation techniques Mats are provided. $20 for a single class drop in. 5 and 10 class punch passes available at a discounted rate! STRENGTH & STRETCH TUESDAYS AT 5:15 PM This beginner-friendly dynamic class blends traditional yoga postures with mindful movement and breath. The practice is grounding, uplifting, and as challenging as you choose to make it. You can expect a thoughtful mix of restorative poses alongside balance- and strength-building postures. Regular practice may support cardiovascular health, improve flexibility and mobility, and help reduce stress. Modifications are offered throughout, making the practice accessible and adaptable for all levels"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/yoga/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    "hockeyGames": {
+      "url": "https://www.skisilverstar.com/events-activities/winter-activities/hockey-games/",
+      "statedText": [
+        "As the six-time National Champions, you'll love the Vernon Vipers.",
+        "Cheer on Our Local Hockey Team - Six-Time National Champions the Vernon Vipers! Whether you are a die-hard hockey fan or a first-timer, a true Canadian hockey game will be a great family event. Catch a bus down to Vernon from the resort on selected Vernon Vipers home games. The bus leaves directly from the resort and returns you directly after the game. Tickets Ticket & Bus Trip combo $49.99 Buy Tickets",
+        "Dates: Friday, December 11th, 2026 7:00pm VS. Brooks Bandits (SilverStar sponsored game) Friday, January 1st, 2027 2:00pm VS. West Kelowna Warriors Saturday, January 9th, 2027 6:00pm VS. Trail Smoke Eaters Friday, January 29th, 2027 7:00pm VS. Salmon Arm Silverbacks Saturday, February 6th, 2027 6:00pm VS. Trail Smoke Eaters Saturday, March 13th, 2027 6:00pm VS. Prince George Spruce Kings"
+      ],
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/events-activities/winter-activities/hockey-games/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    }
+  },
+  "parks": [
+    {
+      "id": "silverstar-terrain-park",
+      "name": "SilverStar Terrain Park (Main)",
+      "statedText": "Whether you\u2019re brand new or a seasoned veteran, this is where progression starts and matures. Small ride-on features to XL jumps and rails.",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/mountain-maps/terrain-parks-skills-areas/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "id": "start-park",
+      "name": "START Park",
+      "statedText": "Located at Silver Queen. The best area for beginner level riders and skiers; small sized features.",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/mountain-maps/terrain-parks-skills-areas/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    },
+    {
+      "id": "bannister-park",
+      "name": "Bannister Park",
+      "statedText": "Located on Silver Queen: the first and only night park. Small to large features including boxes, rails and jumps.",
+      "basis": {
+        "source": "skisilverstar.com",
+        "url": "https://www.skisilverstar.com/the-mountain/mountain-maps/terrain-parks-skills-areas/",
+        "voice": "publisher",
+        "readAt": "2026-11-29",
+        "method": "public page-data"
+      }
+    }
+  ]
+}

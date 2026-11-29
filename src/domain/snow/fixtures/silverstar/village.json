@@ -1,0 +1,229 @@
+{
+  "version": "mountain/1",
+  "id": "silverstar",
+  "name": "SilverStar Mountain Resort",
+  "attribution": "Run and lift geometry hints © OpenStreetMap contributors (ODbL). Everything else is stated by SilverStar Mountain Resort on its own pages, read on 2026-11-29.",
+  "origin": {
+    "lat": 50.359,
+    "lng": -119.061,
+    "basis": "straight-line from the village centre"
+  },
+  "withinKm": 2.5,
+  "counts": {
+    "apres": 4,
+    "food": 3,
+    "events": 24,
+    "activities": 0,
+    "stay": 1,
+    "shopping": 0,
+    "places": 8
+  },
+  "total": 40,
+  "returned": 20,
+  "entries": [
+    {
+      "id": "03e50c35-6d54-46e0-a26d-6df18f206630",
+      "name": "Gallery Artiva",
+      "group": "places",
+      "category": "place",
+      "subtype": "gallery",
+      "km": 0.1,
+      "heroUrl": "https://static.wixstatic.com/media/56ea06_b4df8aa8e14d44388fd628e050c28c07~mv2.png/v1/fill/w_499,h_273,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/window%20decal%20artiva%20.png",
+      "description": "Gallery Artiva is located at Silver Star Resort BC and offers a collection of local products, including art, crafts, and gifts. It hosts events such as Paint and Sip Classes and welcomes artists to showcase their work."
+    },
+    {
+      "id": "a0c4c529-8cf6-4431-afdd-c559f0a63195",
+      "name": "Long Johns Pub",
+      "group": "apres",
+      "category": "food-drink",
+      "subtype": "pub",
+      "km": 0.1,
+      "description": "A pub at Silver Star offering a great happy hour menu.",
+      "resortDirectory": {
+        "page": "https://www.skisilverstar.com/mountain-dining-shopping/restaurants-cafes/long-johns-pub/",
+        "menus": [
+          {
+            "url": "https://cms.skisilverstar.com/sites/default/files/2025-12/winter%2025-26.pdf",
+            "lastModified": "Thu, 11 Dec 2025 21:11:09 GMT"
+          }
+        ]
+      }
+    },
+    {
+      "id": "d3162f3a-2a63-4060-b998-4af8c29b2620",
+      "name": "Out of Bounds Bistro",
+      "group": "food",
+      "category": "food-drink",
+      "subtype": "cafe",
+      "km": 0.1,
+      "description": ""
+    },
+    {
+      "id": "2a6d763a-beae-4fc5-b1f0-a689b0b3d0d4",
+      "name": "Pizza Gratta",
+      "group": "food",
+      "category": "place",
+      "subtype": "pizza",
+      "km": 0.1,
+      "description": "Pizza Grata is a small batch, artisan pizza shop with limited oven capacity. Pre-ordering is highly recommended. At Pizza Gratta, we are passionate about comfort foods made from scratch, using simple, non-GMO ingredients – locally sourced, ",
+      "resortDirectory": {
+        "page": "https://www.skisilverstar.com/mountain-dining-shopping/restaurants-cafes/pizza-gratta/",
+        "menus": []
+      }
+    },
+    {
+      "id": "bcd6b5b3-4bad-4de2-8516-25c2d33a0288",
+      "name": "12 Days of Holidays",
+      "group": "events",
+      "category": "event",
+      "subtype": "Holiday event",
+      "km": 0.2,
+      "heroUrl": "https://silverstarstays.com/wp-content/uploads/2026/09/12-days-homepage-web_1.webp",
+      "description": "It’s the most magical time of the year! For 12 days from the 21st of December until New Years Day Silver Star will be surprising guests (both in resort and virtually) with gifts from the Silver Star Elves. Keep an eye out on the slopes and "
+    },
+    {
+      "id": "ded18acf-663c-480d-b11d-32c3fd716142",
+      "name": "Alpine Opening Day",
+      "group": "events",
+      "category": "event",
+      "subtype": "Opening day",
+      "km": 0.2,
+      "description": "Welcome back to Winter! Due to current snow levels we have made the decision to delay our Alpine Opening to December 4th , weather permitting."
+    },
+    {
+      "id": "1ebde248-1e68-472c-9e82-8a710461afae",
+      "name": "BC Snowboard Slopestyle",
+      "group": "events",
+      "category": "event",
+      "subtype": "Competition",
+      "km": 0.2,
+      "description": "Join us and watch some seriously skilled snowboarders on the slopes!"
+    },
+    {
+      "id": "2ad93e5c-2813-4bf9-b581-e30897a380b0",
+      "name": "Black Pine Social",
+      "group": "apres",
+      "category": "place",
+      "subtype": "venue",
+      "km": 0.2,
+      "description": "A venue offering après options.",
+      "resortDirectory": {
+        "page": "https://www.skisilverstar.com/mountain-dining-shopping/restaurants-cafes/black-pine/",
+        "menus": []
+      }
+    },
+    {
+      "id": "c5d8abf1-573e-4433-88fd-287ce34b58ed",
+      "name": "Christmas Eve Carol Service",
+      "group": "events",
+      "category": "event",
+      "subtype": "Holiday event",
+      "km": 0.2,
+      "heroUrl": "https://silverstarstays.com/wp-content/uploads/2026/11/Blake-Jorgenson-Magic-web.webp",
+      "description": "Come for the music, stay for the warmth! Join Heather Boyd and her mum Molly as they embrace the Christmas Spirit with a relaxed, uplifting gathering featuring your favourite traditional carols and readings. This is a secular, community-cen"
+    },
+    {
+      "id": "b0b4dc04-32c6-4311-9eda-d56cf869eaa2",
+      "name": "Comedy Hypnosis Show",
+      "group": "events",
+      "category": "event",
+      "subtype": "Performance",
+      "km": 0.2,
+      "heroUrl": "https://silverstarstays.com/wp-content/uploads/2026/10/Hooper-1.webp",
+      "description": "Silver Star is excited to welcome The Fun Hypnotist to its stage this winter season. Whether you’re on stage or in the audience be prepared for a fun and memorable night to kick off the holiday season up at Silver Star! With over 30 years o"
+    },
+    {
+      "id": "7d1cfc5c-b72b-4d5a-863e-86277c24e47d",
+      "name": "Discover Telemark",
+      "group": "events",
+      "category": "event",
+      "subtype": "Lesson",
+      "km": 0.2,
+      "description": "If you’re a snowboarder, alpine or cross-country skier looking for a fresh challenge—Discover Telemark is your ticket to a brand-new adventure. This one-day course introduces you to the world of new sensations on snow, letting your style, s"
+    },
+    {
+      "id": "8d16465e-446f-44ad-bbef-a3b6553190ae",
+      "name": "FatShoe Race by Bush Babes Trail Running",
+      "group": "events",
+      "category": "event",
+      "subtype": "Race",
+      "km": 0.2,
+      "description": "Get ready for FATSHOE, our high-energy winter showdown at the stunning SilverStar Mountain Resort! Whether you’re crushing snow solo or tag-teaming with a buddy, you’ll be tackling:"
+    },
+    {
+      "id": "38d0c365-09b3-470b-a9bb-ba958a85cbde",
+      "name": "Friday Night Bamboo Ski Race (February 12)",
+      "group": "events",
+      "category": "event",
+      "subtype": "Race",
+      "km": 0.2,
+      "description": "Peter Dorey Memorial Club Bamboo Race Series supported by Rossignol Peter Dorey, former coach of the Vernon Ski Club and SilverStar Freestyle Club, had a vision to create a fun filled night of ski racing with likeminded individuals. In his "
+    },
+    {
+      "id": "de79f2e5-6fa9-4265-a3e0-8495b0f23c08",
+      "name": "Friday Night Bamboo Ski Race (February 19)",
+      "group": "events",
+      "category": "event",
+      "subtype": "Race",
+      "km": 0.2,
+      "description": "Peter Dorey Memorial Club Bamboo Race Series supported by Rossignol Peter Dorey, former coach of the Vernon Ski Club and SilverStar Freestyle Club, had a vision to create a fun filled night of ski racing with likeminded individuals. In his "
+    },
+    {
+      "id": "3679eb4b-01a4-4421-b5ee-ca16bb46a92a",
+      "name": "Friday Night Bamboo Ski Race (February 26)",
+      "group": "events",
+      "category": "event",
+      "subtype": "Race",
+      "km": 0.2,
+      "description": "Peter Dorey Memorial Club Bamboo Race Series supported by Rossignol Peter Dorey, former coach of the Vernon Ski Club and SilverStar Freestyle Club, had a vision to create a fun filled night of ski racing with likeminded individuals. In his "
+    },
+    {
+      "id": "eb010315-8fc4-41b0-af3b-f24d9923a3c8",
+      "name": "Friday Night Bamboo Ski Race (January 22)",
+      "group": "events",
+      "category": "event",
+      "subtype": "Race",
+      "km": 0.2,
+      "description": "Peter Dorey Memorial Club Bamboo Race Series supported by Rossignol Peter Dorey, former coach of the Vernon Ski Club and SilverStar Freestyle Club, had a vision to create a fun filled night of ski racing with likeminded individuals. In his "
+    },
+    {
+      "id": "3bb6f136-953f-4170-bf6d-d14a4e19dbf9",
+      "name": "Friday Night Bamboo Ski Race (January 29)",
+      "group": "events",
+      "category": "event",
+      "subtype": "Race",
+      "km": 0.2,
+      "description": "Peter Dorey Memorial Club Bamboo Race Series supported by Rossignol Peter Dorey, former coach of the Vernon Ski Club and SilverStar Freestyle Club, had a vision to create a fun filled night of ski racing with likeminded individuals. In his "
+    },
+    {
+      "id": "e7d37b91-f103-4ded-9caf-7ee4ab3ad1a3",
+      "name": "Friday Night Bamboo Ski Race (March 5)",
+      "group": "events",
+      "category": "event",
+      "subtype": "Race",
+      "km": 0.2,
+      "description": "Peter Dorey Memorial Club Bamboo Race Series supported by Rossignol Peter Dorey, former coach of the Vernon Ski Club and SilverStar Freestyle Club, had a vision to create a fun filled night of ski racing with likeminded individuals. In his "
+    },
+    {
+      "id": "00280a64-e2b7-4c49-b669-ac0efe451bd4",
+      "name": "Gingerbread House Making Nights (December 19)",
+      "group": "events",
+      "category": "event",
+      "subtype": "Workshop",
+      "km": 0.2,
+      "heroUrl": "https://silverstarstays.com/wp-content/uploads/2026/11/ccn-4.webp",
+      "description": "Join for a cozy, creative evening of gingerbread house crafting! Silver Star will provide all the kits and tools you need – just bring your holiday cheer and creativity! You will have one hour to build your gingerbread house. Recommend grou"
+    },
+    {
+      "id": "40feccbf-7601-47d3-9b23-9bb343d10874",
+      "name": "Gingerbread House Making Nights (December 26)",
+      "group": "events",
+      "category": "event",
+      "subtype": "Workshop",
+      "km": 0.2,
+      "heroUrl": "https://silverstarstays.com/wp-content/uploads/2026/11/ccn-4.webp",
+      "description": "Get into the festive spirit and join Silver Star for a cozy, creative evening of gingerbread house crafting! They will provide all the kits and tools you need – just bring your holiday cheer and creativity. You will have one hour to build y"
+    }
+  ],
+  "note": "Everything here is a Discovery record: ask /discovery/candidates or /entities/:id for the full record. Shopping is listed here because a mountain visitor asked about the mountain."
+}
