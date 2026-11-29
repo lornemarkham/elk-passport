@@ -51,3 +51,17 @@ or not they held anything for the day asked.
   does for the ways' pages (`/christmas/for/*`) and the planner.
 - Reversible: restore `src/app/christmas/discover/page.tsx` from 29afc43
   and point the links back; `finderData` can stay as a pure function.
+
+## Amendment 2026-11-28 (M1175): one filter state for the whole page
+
+The categories left Explore and sit at the top of the page with where, when
+and how far (`Categories`, rendered by `FilterBar` from the same cached
+answer). They remain `?theme=` changed with `history.replaceState`, now
+through one hook (`useThemes` in `src/components/christmas/discoveryState.ts`)
+that every listing section reads: Happening today and Coming up are client
+components (`ComingUpRows`) that run `comingUp(data, today, themes)` on the
+same `FinderData`, and Explore leaves out exactly what those rows showed for
+the same categories. No new store, dependency or contract; the server still
+answers once per place, days and distance. The same hook is the seam a typed
+or spoken request would call. Reversible: restore `ComingUp`/`AlsoToday` as
+server rows and pass `exclude` again (10fcb51^).

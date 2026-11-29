@@ -1109,6 +1109,26 @@ frame with no photograph is a plain panel, never a stock image (§12, 2026-11-13
 Save, Directions and View event are unchanged. This narrows nothing else on
 this page and answers no open question below.
 
+_Christmas discovery is one row standard and one filter state 2026-11-28_
+(owner brief M1175 "Christmas Discovery — Layout, Flow and Usability Polish";
+`docs/product/christmas/LAYOUT-FLOW-M1175.md`): every event card on
+`/christmas` is the one standard card — a 16:9 frame, Save, Directions and
+View event on one line — laid out three across the content width on a
+desktop, two on a tablet, and one with the edge of the next on a phone. Today,
+tomorrow, this weekend, the next two weeks, more around you, seasonal
+favourites and further afield are rows that scroll sideways (never the page),
+with arrows when there is more and "View all" opening the complete list as the
+same three-column grid; a last card is never stretched. Where, when, how far,
+the categories and ages, free, time are all at the top, and the categories
+are one state in the page's address that every listing section reads, said in
+a bar while scrolling; featured events are the host's and are not filtered.
+A mood tile sets that state in place. A time nobody stated is said to be
+unknown ("Time not listed"), "On now" waits for a stated start, a run of dates
+Atlas only inferred says to check the date for this venue, and summer-only
+words or a spring photograph stay off a Christmas card. **This supersedes**
+the paragraph above's "four across on a desktop". One composition; it answers
+no open question below.
+
 _Snow Day joined the menu 2026-11-02_ (release "Powder Day — integrate,
 verify, release"; `docs/product/snow/SHARING.md`): five — Conference, Hockey
 Night, October, Christmas, Snow Day. `/snow` is public; a one-phone day needs
