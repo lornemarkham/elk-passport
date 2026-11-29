@@ -171,11 +171,13 @@ describe("one search", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("puts the October door on the summary line, not on a row of its own", () => {
+  it("puts the seasonal showcase under the questions, not a door on the summary line", () => {
     renderPage();
-    expect(
-      within(screen.getByTestId("answer-summary")).getByTestId("october-door"),
-    ).toHaveAttribute("href", "/october");
+    expect(screen.queryByTestId("october-door")).toBeNull();
+    expect(screen.getByTestId("season-door-christmas")).toHaveAttribute(
+      "href",
+      "/christmas",
+    );
   });
 });
 

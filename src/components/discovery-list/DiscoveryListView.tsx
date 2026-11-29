@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ZONE } from "@/domain/experience/eventTime";
-import { Leaf } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -29,6 +28,7 @@ import { distanceKm } from "@/lib/environment/geo";
 import { listOctoberThings, wantToDo } from "@/lib/october/october-repo";
 import { isOctoberKind } from "@/lib/october/types";
 import { FeelLikeDoing } from "@/components/ghad/FeelLikeDoing";
+import { SeasonalShowcase } from "@/components/seasonal/SeasonalShowcase";
 import { ThemeProvider } from "@/components/ghad/theme";
 import { excludesAge, ageEvidence } from "@/domain/discovery/suitability";
 import {
@@ -1813,19 +1813,14 @@ export function DiscoveryListView({
                     {contextLabel && <span>{contextLabel}</span>}
                   </>
                 )}
-                {/* October keeps its door: a link out to an Experience with
-                    its own route tree, now on this line rather than a row of
-                    its own between the questions and the photographs. */}
-                <Link
-                  href="/october"
-                  data-testid="october-door"
-                  className="ghad-accent-text inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"
-                >
-                  <Leaf className="h-3.5 w-3.5" aria-hidden />I Am October →
-                </Link>
               </p>
             }
           />
+
+          {/* **What is in season, as plain links** — see `SeasonalShowcase`.
+              Compact and under the questions, so ordinary Discovery is the
+              first thing on the page and the season is one tap away. */}
+          <SeasonalShowcase className="mt-3" />
 
           {/* Where a situation enters, rather than a search query. */}
           {/* **One answer to one question.** While a question's answer is on
