@@ -65,6 +65,7 @@ export interface AdventOption {
   /** Planner sentence for an idea that goes out of the house. */
   readonly plan?: string;
   readonly lights?: true;
+  readonly movies?: true;
 }
 
 export interface DayPlan extends AdventDay {
@@ -200,6 +201,7 @@ function ideaOption(idea: AdventIdea, liked: boolean): AdventOption {
     ...(idea.careful ? { careful: idea.careful } : {}),
     ...(idea.plan ? { plan: idea.plan } : {}),
     ...(idea.lights ? { lights: true as const } : {}),
+    ...(idea.movies ? { movies: true as const } : {}),
   };
 }
 

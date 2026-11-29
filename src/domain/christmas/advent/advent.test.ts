@@ -427,3 +427,37 @@ describe("Advent Preview Mode (M1074)", () => {
     }
   });
 });
+
+describe("Advent movie nights", () => {
+  it("film ideas open Christmas movies, where streaming in Canada is said", () => {
+    const films = ADVENT_IDEAS.filter((i) => i.movies);
+    expect(films.map((i) => i.id)).toEqual(
+      expect.arrayContaining(["movie-night", "wrap-and-watch"]),
+    );
+    // Only ideas about watching a film carry the link.
+    for (const i of films) expect(i.interests).toContain("movies");
+  });
+
+  it("a door's movie option carries the link, and an idea without one does not", () => {
+    const plan = planDays(
+      ALL_DAYS,
+      [],
+      { ...DEFAULT_PREFS, interests: ["movies"] },
+      {
+        at: "vernon",
+        townName: "Vernon",
+        today: new Date("2026-12-25T18:00:00Z"),
+        now: new Date("2026-12-25T18:00:00Z"),
+      },
+    );
+    const opts = plan
+      .flatMap((d) => d.options)
+      .filter((o) => o.kind === "idea");
+    expect(opts.some((o) => o.movies)).toBe(true);
+    expect(
+      opts
+        .filter((o) => o.movies)
+        .every((o) => /movie|film|watch|box/i.test(`${o.title} ${o.line}`)),
+    ).toBe(true);
+  });
+});

@@ -317,7 +317,7 @@ test("staying in is ideas, said as ideas — and asks Atlas for nothing", async 
   // Streaming availability is never claimed.
   await page.goto("/christmas/for/cozy?mood=movies");
   await expect(page.getByTestId("ideas")).toContainText(
-    "We don't list what's streaming where yet",
+    "where each film plays in Canada",
   );
 });
 

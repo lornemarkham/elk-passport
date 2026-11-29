@@ -53,13 +53,13 @@ export const IDEAS: readonly Idea[] = [
   {
     id: "movie-night",
     title: "Christmas movie night",
-    line: "Blankets, popcorn and a classic everyone can quote. Pick it from the apps you already have.",
+    line: "Blankets, popcorn and a classic everyone can quote. Pick the film, then see where it streams in Canada.",
     emoji: "🎬",
     for: ["cozy", "date", "family"],
     stay: "in",
     tags: ["movies"],
     careful:
-      "We don't list what's streaming where yet — check your own services.",
+      "Streaming changes weekly — Christmas movies shows where each film plays in Canada, and when we last checked.",
   },
   {
     id: "chinese-and-games",
