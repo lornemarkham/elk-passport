@@ -2,8 +2,24 @@ import { readAskWithModel } from "@/lib/ai/ask/model";
 import { parseAction, type Action } from "@/lib/converse/actions";
 import { forReader, pointsAtScreen } from "@/lib/converse/interpret";
 import { chooseWithModel, costOf, type ModelUse } from "@/lib/converse/model";
+import {
+  CONVERSE_MODEL,
+  decideWithModel,
+  modelConfigured,
+  presentWithModel,
+  type ModelUse as DialogueUse,
+} from "@/lib/converse/dialogue.model";
+import { decide, type Move } from "@/lib/converse/dialogue";
+import { factsOf, type FactCard } from "@/lib/converse/ground";
+import {
+  asking,
+  childAgeOf,
+  hasKids,
+  readProfile,
+  type Profile,
+} from "@/lib/converse/profile";
 import { conversationPool } from "@/lib/converse/pool.server";
-import { readTurn, respond } from "@/lib/converse/respond";
+import { readTurn, respond, type RespondOutput } from "@/lib/converse/respond";
 import { parseState } from "@/lib/converse/session";
 import { roleOf } from "@/domain/occasion/occasion";
 import { zoneDay } from "@/domain/discovery/hygiene";
@@ -73,10 +89,16 @@ export async function POST(request: Request) {
   const nowMinutes = minutesIn(now);
   const state = parseState(body.state);
 
+  // Who it is for, as of this sentence — Atlas is asked about that child's age.
+  const profile: Profile = said
+    ? readProfile(state.profile, [said])
+    : (state.profile ?? {});
+  const childAge = hasKids(profile) ? childAgeOf(profile) : undefined;
+
   let pool;
   const atlasStarted = performance.now();
   try {
-    pool = await conversationPool(today, now);
+    pool = await conversationPool(today, now, childAge);
   } catch (error) {
     console.error(
       `[atlas] /api/labs/converse could not read the corpus: ${error instanceof Error ? error.message : "unknown error"}`,
@@ -89,8 +111,12 @@ export async function POST(request: Request) {
   let actions: Action[] | undefined = action ? [action] : undefined;
   let by: "words" | "model" | "tap" = action ? "tap" : "words";
   const uses: ModelUse[] = [];
+  const dialogueUses: DialogueUse[] = [];
   let modelMs = 0;
   let modelReading;
+  let move: Move | undefined;
+  let profileUpdate: Profile | undefined;
+  let narrate: { said: string; asked: readonly string[] } | undefined;
   if (said) {
     const byId = new Map(pool.map((e) => [e.id, e]));
     const lookup = (id: string) => {
@@ -105,7 +131,90 @@ export async function POST(request: Request) {
     };
     actions = readTurn({ state, said, pool, today, nowMinutes });
     const onlySearch = actions.length === 1 && actions[0]!.kind === "search";
-    if (process.env.OPENAI_API_KEY) {
+    const policy = decide({
+      said,
+      actions,
+      profile,
+      hasScreen: state.shown.length > 0,
+    });
+
+    if (modelConfigured()) {
+      const modelStarted = performance.now();
+      // What is on screen now, so "the second one" and "is it far?" have facts.
+      const screen = respond({ state, actions: [], pool, today, nowMinutes });
+      const cards: FactCard[] = screen.view.cards
+        .slice(0, 8)
+        .map((c, i) =>
+          factsOf(
+            screen.view.focus && screen.view.focus.id === c.id
+              ? screen.view.focus
+              : c,
+            i + 1,
+          ),
+        );
+      const asked = profile.asked ?? [];
+      const decided = await decideWithModel({
+        said,
+        state,
+        profile,
+        cards,
+        asked,
+      });
+      if (decided?.use) dialogueUses.push(decided.use);
+      // Two rules the code keeps whatever a model says: hesitation is not
+      // a turn, and a child's age is asked before anything is offered for one.
+      const holds =
+        policy.kind === "wait" ||
+        (policy.kind === "ask" && policy.topic === "age");
+      if (decided && !holds) {
+        by = "model";
+        if (decided.profile) profileUpdate = decided.profile;
+        switch (decided.move) {
+          case "wait":
+            move = {
+              kind: "wait",
+              reply: decided.reply ?? "I'm listening — take your time.",
+            };
+            break;
+          case "ask":
+            if (decided.reply) {
+              move = {
+                kind: "ask",
+                topic: `q:${decided.reply.slice(0, 24).toLowerCase()}`,
+                reply: decided.reply,
+                chips: decided.chips,
+              };
+            }
+            break;
+          case "answer":
+            if (decided.reply)
+              move = {
+                kind: "say",
+                reply: decided.reply,
+                chips: decided.chips,
+              };
+            break;
+          case "act":
+            if (decided.action) {
+              actions = [decided.action];
+              move = { kind: "go" };
+            }
+            break;
+          case "search":
+            actions = [{ kind: "search", said: decided.brief ?? said }];
+            move = { kind: "go" };
+            narrate = { said, asked };
+            break;
+        }
+      } else if (!decided && onlySearch) {
+        // The model did not answer: Discovery's own readers may still help.
+        by = "words";
+      }
+      modelMs = Math.round(performance.now() - modelStarted);
+      if (decided && !move) by = "words";
+    }
+    if (!move && modelConfigured() && by !== "model") {
+      // Older, narrower help (M1183): choose a card, or fill a search's gaps.
       const modelStarted = performance.now();
       if (onlySearch && pointsAtScreen(said) && state.shown.length > 0) {
         const shown = state.shown.flatMap((id) => {
@@ -120,7 +229,7 @@ export async function POST(request: Request) {
         }
       }
       const search = actions.find((a) => a.kind === "search");
-      if (search && search.kind === "search") {
+      if (search && search.kind === "search" && policy.kind === "go") {
         const reading = await readAskWithModel(
           forReader(search.said),
           { today },
@@ -129,8 +238,6 @@ export async function POST(request: Request) {
         if (reading.by === "model") {
           by = "model";
           modelReading = { ...reading.ask, said: search.said };
-          // `readAskWithModel` does not report usage: estimate it from the
-          // prompt it sends (~900 tokens with its activity list) and its reply.
           uses.push({
             model: process.env.OPENAI_DISCOVERY_MODEL ?? "gpt-4o-mini",
             inputTokens: 900,
@@ -138,33 +245,88 @@ export async function POST(request: Request) {
           });
         }
       }
-      modelMs = Math.round(performance.now() - modelStarted);
+      modelMs += Math.round(performance.now() - modelStarted);
     }
   }
 
-  const out = respond({
+  let out: RespondOutput = respond({
     state,
+    ...(said ? { said } : {}),
     ...(actions ? { actions } : {}),
     pool,
     today,
     nowMinutes,
     ...(modelReading ? { modelReading } : {}),
     ...(refresh ? { refresh } : {}),
+    ...(move ? { move } : {}),
+    ...(profileUpdate ? { profileUpdate } : {}),
   });
 
+  // ---- the voice for real results: a model says them, Atlas supplies them
+  if (narrate && modelConfigured() && out.view.cards.length > 0) {
+    const presentStarted = performance.now();
+    const spoken = await presentWithModel({
+      said: narrate.said,
+      state: out.state,
+      profile: out.state.profile ?? profile,
+      cards: out.view.cards.slice(0, 6).map((c, i) => factsOf(c, i + 1)),
+      asked: narrate.asked,
+    });
+    modelMs += Math.round(performance.now() - presentStarted);
+    if (spoken?.use) dialogueUses.push(spoken.use);
+    if (spoken) {
+      const thread = [...(out.state.thread ?? [])];
+      if (thread.at(-1)?.from === "it")
+        thread[thread.length - 1] = { from: "it", text: spoken.reply };
+      out = {
+        ...out,
+        state: {
+          ...out.state,
+          thread,
+          ...(spoken.question
+            ? {
+                profile: asking(
+                  out.state.profile,
+                  `q:${spoken.question.slice(0, 24).toLowerCase()}`,
+                ),
+              }
+            : {}),
+        },
+        view: {
+          ...out.view,
+          reply: spoken.reply,
+          suggestions: [...spoken.chips, ...out.view.suggestions].slice(0, 8),
+        },
+      };
+    }
+  }
+
+  const usd =
+    uses.reduce((sum, u) => sum + costOf(u), 0) +
+    dialogueUses.reduce((sum, u) => sum + costOf(u), 0);
   const meter = {
     by,
-    model: process.env.OPENAI_API_KEY
-      ? (process.env.OPENAI_DISCOVERY_MODEL ?? "gpt-4o-mini")
+    model: modelConfigured()
+      ? dialogueUses.length
+        ? CONVERSE_MODEL()
+        : (process.env.OPENAI_DISCOVERY_MODEL ?? "gpt-4o-mini")
       : null,
     atlasMs,
     modelMs,
+    modelCalls: dialogueUses.length + uses.length,
     totalMs: Math.round(performance.now() - started),
-    costUsd: uses.reduce((sum, u) => sum + costOf(u), 0),
+    costUsd: usd,
     poolSize: pool.length,
+    ...(childAge !== undefined ? { childAge } : {}),
   };
   return Response.json(
-    { state: out.state, view: out.view, meter },
+    {
+      state: out.state,
+      view: out.view,
+      held: out.held,
+      move: out.move,
+      meter,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

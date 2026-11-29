@@ -22,8 +22,14 @@ const mapped = new WeakMap<
 export async function conversationPool(
   today: string,
   now: Date,
+  /**
+   * A child's age, where somebody has said one: Atlas then adds its own
+   * verdict on that age to every candidate (`suitability.forAge`). Cached per
+   * age by the repo; never defaulted.
+   */
+  childAge?: number,
 ): Promise<Experience[]> {
-  const candidates = await listDiscoveryCandidates(undefined, today);
+  const candidates = await listDiscoveryCandidates(childAge, today);
   const known = mapped.get(candidates);
   if (known && known.day === today) return known.pool;
   const pool = forDiscoveryPool(candidates.map(candidateToExperience), now);

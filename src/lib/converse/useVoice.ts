@@ -3,24 +3,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
- * **Speaking instead of typing, on whatever the phone has.**
+ * **Speaking instead of typing, on whatever the phone has — and not cutting
+ * people off (M1202).**
+ *
+ * M1183 listened with `continuous = false`, which makes the browser end the
+ * turn at the *first* pause (about a second of quiet), and then sent whatever
+ * it had three seconds later. People pause, say "um", look for the word. This
+ * listens until **they** say they are done:
+ *
+ * - `continuous = true`, and when the browser ends a session anyway (Chrome
+ *   ends one after silence, on a network blip, or around a minute) it is
+ *   started again at once. The words from every session are joined, so a long
+ *   thought with pauses arrives whole.
+ * - Nothing is ever sent from here without a tap. **Done** hands over the
+ *   words to be sent; **Stop** stops listening and hands them over to be
+ *   edited, not sent. A spoken turn may run for minutes, not seconds.
+ * - "um", "uh", "er" are dropped from the words; everything else stays.
  *
  * Two ways in, chosen by what this browser can do — never by guessing:
  *
  * 1. **The browser's own speech recognition** (Chrome and Edge on Android and
- *    desktop, Safari on iPhone and Mac). Free, fast, words appear as they are
+ *    desktop, Safari on iPhone and Mac). Free, words appear as they are
  *    spoken. The audio goes to the browser maker's speech service, not to us.
- * 2. **A short recording, transcribed on our server** — only where the
- *    browser has no recognition of its own (Firefox, some in-app browsers)
- *    *and* the server says it can (`GET /api/labs/converse/transcribe`). The
- *    OpenAI key stays on the server.
+ * 2. **A recording, transcribed on our server** — only where the browser has
+ *    no recognition of its own and the server says it can
+ *    (`GET /api/labs/converse/transcribe`). The OpenAI key stays on the
+ *    server. Up to two minutes per turn.
  *
- * With neither, `mode` is `"none"` and the page offers the keyboard: the
- * phone's own keyboard dictation still works there.
- *
- * Every failure is a state with words for it — blocked microphone, nothing
- * heard, no network — never a silent dead button. The transcript is handed
- * back for editing; nothing is sent from here.
+ * With neither, `mode` is `"none"` and the page offers the keyboard.
  */
 type Recognition = {
   lang: string;
@@ -60,6 +70,8 @@ export interface VoiceHeard {
   readonly text: string;
   readonly via: "browser" | "server";
   readonly ms: number;
+  /** Done sends it; Stop only hands it over to be edited. */
+  readonly send: boolean;
   readonly confidence?: number;
   readonly costUsd?: number | null;
 }
@@ -69,23 +81,49 @@ const MESSAGES: Readonly<Record<string, string>> = {
     "The microphone is blocked for this site. Allow it in your browser's site settings — or just type.",
   "service-not-allowed":
     "This browser won't let the site use speech here. Type instead, or try Chrome or Safari.",
-  "no-speech": "I didn't hear anything. Tap the mic and try again.",
   "audio-capture": "No microphone was found on this device.",
   network:
     "The speech service couldn't be reached. Check the connection, or type.",
   aborted: "",
   server: "The transcription didn't come back. Try again, or type.",
+  empty: "I didn't hear anything. Tap the mic and try again.",
 };
+
+/** Errors that mean the session ended, not that listening is impossible. */
+const RESTARTABLE = new Set(["no-speech", "aborted", "network"]);
+/** Listening gives up after this long with nothing said, so a forgotten mic closes. */
+const IDLE_LIMIT_MS = 90_000;
+/** One spoken turn, at most. */
+const TURN_LIMIT_MS = 5 * 60_000;
+const SERVER_LIMIT_MS = 120_000;
+
+/** Hesitation noises out; every other word stays. */
+export function tidy(text: string): string {
+  return text
+    .replace(/\b(?:u+m+|u+h+|e+r+m*|h+m+|m{2,})\b[,.…]*/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.!?])/g, "$1")
+    .trim();
+}
 
 export function useVoice(onHeard: (heard: VoiceHeard) => void) {
   const [mode, setMode] = useState<VoiceMode | null>(null);
   const [status, setStatus] = useState<VoiceStatus>("idle");
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [seconds, setSeconds] = useState(0);
   const recognition = useRef<Recognition | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const started = useRef(0);
-  const finalText = useRef("");
+  const lastWord = useRef(0);
+  const wanted = useRef(false);
+  /** The browser said why it stopped; that message stands. */
+  const failed = useRef(false);
+  const sendOnEnd = useRef(true);
+  /** Everything from sessions that have already ended. */
+  const banked = useRef("");
+  /** This session's words so far (final + still-forming). */
+  const session = useRef("");
   const confidence = useRef<number | undefined>(undefined);
   const heard = useRef(onHeard);
   useEffect(() => {
@@ -117,65 +155,121 @@ export function useVoice(onHeard: (heard: VoiceHeard) => void) {
     };
   }, []);
 
-  const stopBrowser = useCallback(() => recognition.current?.stop(), []);
+  // A clock, so a long turn shows it is still being listened to.
+  useEffect(() => {
+    if (status !== "listening") return;
+    const t = window.setInterval(
+      () =>
+        setSeconds(Math.round((performance.now() - started.current) / 1000)),
+      500,
+    );
+    return () => {
+      window.clearInterval(t);
+      setSeconds(0);
+    };
+  }, [status]);
+
+  const finish = useCallback((via: "browser" | "server") => {
+    const text = tidy(`${banked.current} ${session.current}`);
+    banked.current = "";
+    session.current = "";
+    setInterim("");
+    setStatus("idle");
+    if (!text) {
+      if (sendOnEnd.current && !failed.current) setError(MESSAGES.empty!);
+      return;
+    }
+    heard.current({
+      text,
+      via,
+      ms: Math.round(performance.now() - started.current),
+      send: sendOnEnd.current,
+      ...(confidence.current !== undefined
+        ? { confidence: confidence.current }
+        : {}),
+    });
+  }, []);
 
   const startBrowser = useCallback(() => {
     const Ctor = recognitionCtor();
     if (!Ctor) return;
-    const r = new Ctor();
-    r.lang = "en-CA";
-    r.interimResults = true;
-    r.continuous = false;
-    r.maxAlternatives = 1;
-    finalText.current = "";
+    banked.current = "";
+    session.current = "";
     confidence.current = undefined;
-    r.onresult = (e) => {
-      let interimText = "";
-      let done = "";
-      for (let i = 0; i < e.results.length; i++) {
-        const result = e.results[i]!;
-        const alt = result[0];
-        if (!alt) continue;
-        if (result.isFinal) {
-          done += alt.transcript;
-          if (typeof alt.confidence === "number" && alt.confidence > 0)
-            confidence.current = alt.confidence;
-        } else interimText += alt.transcript;
-      }
-      finalText.current = done;
-      setInterim(`${done}${interimText}`.trim());
-    };
-    r.onerror = (e) => {
-      const message =
-        MESSAGES[e.error] ?? `Speech stopped (${e.error}). Try again, or type.`;
-      if (message) setError(message);
-    };
-    r.onend = () => {
-      recognition.current = null;
-      setStatus("idle");
-      const text = finalText.current.trim();
-      setInterim("");
-      if (text)
-        heard.current({
-          text,
-          via: "browser",
-          ms: Math.round(performance.now() - started.current),
-          ...(confidence.current !== undefined
-            ? { confidence: confidence.current }
-            : {}),
-        });
-    };
-    recognition.current = r;
+    wanted.current = true;
+    failed.current = false;
+    sendOnEnd.current = true;
     started.current = performance.now();
+    lastWord.current = performance.now();
     setError(null);
     setStatus("listening");
-    try {
-      r.start();
-    } catch {
-      setStatus("idle");
-      setError("The microphone couldn't start. Try again, or type.");
-    }
-  }, []);
+
+    const open = () => {
+      const r = new Ctor();
+      r.lang = "en-CA";
+      r.interimResults = true;
+      r.continuous = true;
+      r.maxAlternatives = 1;
+      r.onresult = (e) => {
+        let text = "";
+        for (let i = 0; i < e.results.length; i++) {
+          const result = e.results[i]!;
+          const alt = result[0];
+          if (!alt) continue;
+          text += alt.transcript;
+          if (
+            result.isFinal &&
+            typeof alt.confidence === "number" &&
+            alt.confidence > 0
+          )
+            confidence.current = alt.confidence;
+        }
+        session.current = text.trim();
+        lastWord.current = performance.now();
+        setInterim(tidy(`${banked.current} ${session.current}`));
+      };
+      r.onerror = (e) => {
+        if (RESTARTABLE.has(e.error)) return; // onend restarts
+        wanted.current = false;
+        failed.current = true;
+        const message =
+          MESSAGES[e.error] ??
+          `Speech stopped (${e.error}). Try again, or type.`;
+        if (message) setError(message);
+      };
+      r.onend = () => {
+        recognition.current = null;
+        const now = performance.now();
+        const keep =
+          wanted.current &&
+          now - started.current < TURN_LIMIT_MS &&
+          now - lastWord.current < IDLE_LIMIT_MS;
+        if (keep) {
+          // The browser ended its session; the person has not ended theirs.
+          banked.current = `${banked.current} ${session.current}`.trim();
+          session.current = "";
+          try {
+            open();
+            return;
+          } catch {
+            // Fall through: hand over what there is.
+          }
+        }
+        wanted.current = false;
+        finish("browser");
+      };
+      recognition.current = r;
+      try {
+        r.start();
+      } catch {
+        wanted.current = false;
+        recognition.current = null;
+        setStatus("idle");
+        setError("The microphone couldn't start. Try again, or type.");
+      }
+    };
+    open();
+  }, [finish]);
 
   const startServer = useCallback(async () => {
     setError(null);
@@ -201,15 +295,16 @@ export function useVoice(onHeard: (heard: VoiceHeard) => void) {
       type ? { mimeType: type } : undefined,
     );
     const chunks: Blob[] = [];
+    sendOnEnd.current = true;
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
       recorder.current = null;
-      const seconds = (performance.now() - started.current) / 1000;
+      const clip = (performance.now() - started.current) / 1000;
       const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
       if (blob.size === 0) {
         setStatus("idle");
-        setError(MESSAGES["no-speech"]!);
+        setError(MESSAGES.empty!);
         return;
       }
       setStatus("transcribing");
@@ -219,7 +314,7 @@ export function useVoice(onHeard: (heard: VoiceHeard) => void) {
           method: "POST",
           headers: {
             "Content-Type": blob.type.split(";")[0] || "audio/webm",
-            "X-Clip-Seconds": seconds.toFixed(1),
+            "X-Clip-Seconds": clip.toFixed(1),
           },
           body: blob,
         });
@@ -229,9 +324,10 @@ export function useVoice(onHeard: (heard: VoiceHeard) => void) {
         };
         if (!res.ok || !body.text) throw new Error("no text");
         heard.current({
-          text: body.text,
+          text: tidy(body.text),
           via: "server",
           ms: Math.round(performance.now() - sent),
+          send: true,
           costUsd: body.costUsd ?? null,
         });
       } catch {
@@ -244,29 +340,50 @@ export function useVoice(onHeard: (heard: VoiceHeard) => void) {
     started.current = performance.now();
     setStatus("listening");
     rec.start();
-    // A turn is a sentence or two, not a speech.
     window.setTimeout(() => {
       if (recorder.current === rec && rec.state === "recording") rec.stop();
-    }, 20_000);
+    }, SERVER_LIMIT_MS);
   }, []);
 
-  /** Tap once to listen, again to stop. */
-  const toggle = useCallback(() => {
-    if (status === "listening") {
-      if (recognition.current) stopBrowser();
-      else recorder.current?.stop();
-      return;
-    }
-    if (status === "transcribing") return;
+  /** Start listening. */
+  const start = useCallback(() => {
+    if (status !== "idle") return;
     if (mode === "browser") startBrowser();
     else if (mode === "server") void startServer();
     else
       setError(
         "This browser can't listen here. Type instead — your keyboard's own mic button works too.",
       );
-  }, [status, mode, startBrowser, startServer, stopBrowser]);
+  }, [status, mode, startBrowser, startServer]);
+
+  /** **Done**: that is my whole thought — send it. */
+  const done = useCallback(() => {
+    sendOnEnd.current = true;
+    wanted.current = false;
+    if (recognition.current) recognition.current.stop();
+    else if (recorder.current?.state === "recording") recorder.current.stop();
+  }, []);
+
+  /**
+   * **Stop**: stop listening, keep the words in the box to edit, send
+   * nothing. With a recording there are no words yet, so it is dropped.
+   */
+  const stop = useCallback(() => {
+    sendOnEnd.current = false;
+    wanted.current = false;
+    if (recognition.current) recognition.current.stop();
+    else if (recorder.current?.state === "recording") {
+      recorder.current.ondataavailable = null;
+      recorder.current.onstop = null;
+      recorder.current.stream.getTracks().forEach((t) => t.stop());
+      recorder.current.stop();
+      recorder.current = null;
+      setStatus("idle");
+    }
+  }, []);
 
   const cancel = useCallback(() => {
+    wanted.current = false;
     recognition.current?.abort();
     recognition.current = null;
     if (recorder.current?.state === "recording") {
@@ -275,6 +392,8 @@ export function useVoice(onHeard: (heard: VoiceHeard) => void) {
       recorder.current.stream.getTracks().forEach((t) => t.stop());
       recorder.current = null;
     }
+    banked.current = "";
+    session.current = "";
     setStatus("idle");
     setInterim("");
   }, []);
@@ -286,7 +405,10 @@ export function useVoice(onHeard: (heard: VoiceHeard) => void) {
     status,
     interim,
     error,
-    toggle,
+    seconds,
+    start,
+    done,
+    stop,
     cancel,
     clearError: () => setError(null),
   };
@@ -299,6 +421,8 @@ export function useVoice(onHeard: (heard: VoiceHeard) => void) {
  */
 export function useSpeech() {
   const [supported, setSupported] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const token = useRef(0);
   useEffect(() => {
     /* eslint-disable-next-line react-hooks/set-state-in-effect -- capability is only knowable after hydration */
     setSupported(typeof window !== "undefined" && "speechSynthesis" in window);
@@ -317,18 +441,41 @@ export function useSpeech() {
     );
   };
 
+  /**
+   * Said a sentence at a time: Chrome silently stops a single long utterance
+   * after about fifteen seconds, and a sentence boundary is also where an
+   * interruption lands cleanly.
+   */
   const say = useCallback((text: string) => {
     if (!("speechSynthesis" in window) || !text.trim()) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/[“”]/g, ""));
+    const mine = ++token.current;
+    const parts = text
+      .replace(/[“”]/g, "")
+      .match(/[^.!?]+[.!?]*/g)
+      ?.map((p) => p.trim())
+      .filter(Boolean) ?? [text];
     const voice = pickVoice();
-    if (voice) u.voice = voice;
-    u.lang = voice?.lang ?? "en-CA";
-    u.rate = 1.03;
-    window.speechSynthesis.speak(u);
+    setSpeaking(true);
+    parts.forEach((part, i) => {
+      const u = new SpeechSynthesisUtterance(part);
+      if (voice) u.voice = voice;
+      u.lang = voice?.lang ?? "en-CA";
+      u.rate = 1.03;
+      const over = () => {
+        if (token.current === mine && i === parts.length - 1)
+          setSpeaking(false);
+      };
+      u.onend = over;
+      u.onerror = over;
+      window.speechSynthesis.speak(u);
+    });
   }, []);
 
+  /** Stop talking, now — the person has something to say. */
   const stop = useCallback(() => {
+    token.current++;
+    setSpeaking(false);
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 
@@ -340,5 +487,5 @@ export function useSpeech() {
     window.speechSynthesis.speak(u);
   }, []);
 
-  return { supported, say, stop, unlock };
+  return { supported, speaking, say, stop, unlock };
 }

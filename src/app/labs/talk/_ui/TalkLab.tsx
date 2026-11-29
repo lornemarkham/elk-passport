@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Action } from "@/lib/converse/actions";
 import type { ConverseView, Suggestion } from "@/lib/converse/respond";
 import { EMPTY, type ConverseState } from "@/lib/converse/session";
+import { profileChips } from "@/lib/converse/profile";
 import { useSpeech, useVoice, type VoiceHeard } from "@/lib/converse/useVoice";
 import { useLocation } from "@/lib/location/useLocation";
 import { useIdeas } from "@/lib/pocket/useIdeas";
@@ -29,6 +30,8 @@ const SPEAK_KEY = "gh.talk.speak";
 interface Meter {
   readonly by: "words" | "model" | "tap";
   readonly model: string | null;
+  readonly modelCalls?: number;
+  readonly childAge?: number;
   readonly atlasMs: number;
   readonly modelMs: number;
   readonly totalMs: number;
@@ -77,7 +80,6 @@ export function TalkLab({
   const [sessionCost, setSessionCost] = useState(0);
   const [speakOn, setSpeakOn] = useState(true);
   const [showMap, setShowMap] = useState(false);
-  const [countdown, setCountdown] = useState<number | null>(null);
   const [said, setSaid] = useState<string[]>([]);
   const pendingVoice = useRef<VoiceHeard | null>(null);
   const stateRef = useRef(state);
@@ -152,6 +154,7 @@ export function TalkLab({
         const out = (await res.json()) as {
           state: ConverseState;
           view: ConverseView;
+          held?: boolean;
           meter: Meter;
         };
         const before = new Set(stateRef.current.saved);
@@ -171,7 +174,9 @@ export function TalkLab({
             : {}),
         });
         setSessionCost((c) => c + out.meter.costUsd + (voice?.costUsd ?? 0));
-        if ("said" in body) setSaid((s) => [...s, body.said].slice(-12));
+        // Hesitation or an unfinished thought: nothing was kept, so the words stay in the box.
+        if (out.held && "said" in body) setDraft(body.said);
+        else if ("said" in body) setSaid((s) => [...s, body.said].slice(-12));
         // A signed-in person's saves land in My Stuff too — the Pocket's boards.
         if (signedIn)
           for (const id of out.state.saved)
@@ -199,40 +204,31 @@ export function TalkLab({
     (text: string, voice?: VoiceHeard) => {
       const t = text.trim();
       if (!t || busy) return;
+      speech.stop();
       setDraft("");
-      setCountdown(null);
       pendingVoice.current = null;
       void run({ said: t }, voice ? voice.via : "typed", voice);
     },
-    [run, busy],
+    [run, busy, speech],
   );
 
-  // **Heard, then editable.** The transcript lands in the box and goes by
-  // itself after a breath, unless they touch it to edit.
-  const onHeard = useCallback((heard: VoiceHeard) => {
-    setDraft(heard.text);
-    pendingVoice.current = heard;
-    setCountdown(3);
-  }, []);
+  // **Heard, then yours to send.** Done sends what was said; Stop leaves it
+  // in the box to edit. Nothing is ever sent because of a pause.
+  const onHeard = useCallback(
+    (heard: VoiceHeard) => {
+      setDraft(heard.text);
+      pendingVoice.current = heard;
+      if (heard.send) submit(heard.text, heard);
+    },
+    [submit],
+  );
   const voice = useVoice(onHeard);
-  useEffect(() => {
-    if (countdown === null) return;
-    if (countdown <= 0) {
-      submit(draft, pendingVoice.current ?? undefined);
-      return;
-    }
-    const t = window.setTimeout(
-      () => setCountdown((c) => (c === null ? null : c - 1)),
-      700,
-    );
-    return () => window.clearTimeout(t);
-  }, [countdown, draft, submit]);
 
   const mic = () => {
+    // Talking over a reply is how people interrupt: it stops at once.
     speech.stop();
     speech.unlock();
-    setCountdown(null);
-    voice.toggle();
+    voice.start();
   };
 
   const toggleSpeak = () => {
@@ -406,6 +402,17 @@ export function TalkLab({
                     </li>
                   ))}
                 </ul>
+              )}
+              {profileChips(state.profile).length > 0 && (
+                <p
+                  className="mt-3 text-xs text-white/55"
+                  data-testid="talk-remembered"
+                >
+                  <span className="mr-1.5 font-semibold tracking-wide text-white/70 uppercase">
+                    I&apos;ve got
+                  </span>
+                  {profileChips(state.profile).join(" · ")}
+                </p>
               )}
               {speech.supported && (
                 <button
@@ -583,6 +590,18 @@ export function TalkLab({
                       ? "the words (model not needed)"
                       : "the words (no model configured)"}
               </dd>
+              {meter.childAge !== undefined && (
+                <>
+                  <dt>Atlas asked about age</dt>
+                  <dd>{meter.childAge}-year-old</dd>
+                </>
+              )}
+              {meter.modelCalls ? (
+                <>
+                  <dt>Model calls</dt>
+                  <dd>{meter.modelCalls}</dd>
+                </>
+              ) : null}
               <dt>Atlas places considered</dt>
               <dd>{meter.poolSize.toLocaleString()}</dd>
               <dt>Server</dt>
@@ -659,10 +678,10 @@ export function TalkLab({
           >
             <button
               type="button"
-              onClick={mic}
+              onClick={listening ? voice.done : mic}
               disabled={voice.mode === null || voice.status === "transcribing"}
               aria-pressed={listening}
-              aria-label={listening ? "Stop listening" : "Speak"}
+              aria-label={listening ? "Done — send what I said" : "Speak"}
               data-testid="talk-mic"
               data-voice-mode={voice.mode ?? "unknown"}
               className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-full text-white transition ${listening ? "talk-listening bg-[#dc2626]" : "bg-[#c2410c]"} disabled:opacity-50`}
@@ -670,7 +689,16 @@ export function TalkLab({
               {voice.status === "transcribing" ? (
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
               ) : listening ? (
-                <span className="h-4 w-4 rounded-sm bg-white" />
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-6 w-6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  aria-hidden
+                >
+                  <path d="m5 12.5 4.5 4.5L19 7.5" />
+                </svg>
               ) : (
                 <svg
                   viewBox="0 0 24 24"
@@ -693,13 +721,12 @@ export function TalkLab({
               value={listening ? voice.interim || draft : draft}
               onChange={(e) => {
                 setDraft(e.target.value);
-                setCountdown(null);
               }}
-              onFocus={() => setCountdown(null)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  submit(draft, pendingVoice.current ?? undefined);
+                  if (listening) voice.done();
+                  else submit(draft, pendingVoice.current ?? undefined);
                 }
               }}
               placeholder={
@@ -717,21 +744,50 @@ export function TalkLab({
               data-testid="talk-send"
               className="relative h-12 shrink-0 rounded-full bg-[#16181d] px-4 font-semibold text-white disabled:opacity-40"
             >
-              {busy ? "…" : countdown !== null ? `Send ${countdown}` : "Send"}
+              {busy ? "…" : "Send"}
             </button>
           </form>
-          {countdown !== null && (
-            <p className="mt-1 text-center text-xs text-white/50">
-              Sending what I heard — tap the words to edit first.
-            </p>
-          )}
           {listening && (
-            <p
-              className="mt-1 text-center text-xs text-[#fca5a5]"
+            <div
+              className="mt-2 flex items-center justify-center gap-3 text-xs text-[#fca5a5]"
               data-testid="talk-listening"
             >
-              ● Listening — tap the square when you&apos;re done
-            </p>
+              <span>
+                ● Listening · {Math.floor(voice.seconds / 60)}:
+                {String(voice.seconds % 60).padStart(2, "0")} — take your time,
+                pauses are fine
+              </span>
+              <button
+                type="button"
+                onClick={voice.done}
+                data-testid="talk-done"
+                className="rounded-full bg-white px-3 py-1 font-semibold text-[#16181d]"
+              >
+                Done
+              </button>
+              <button
+                type="button"
+                onClick={voice.stop}
+                data-testid="talk-stop"
+                className="rounded-full border border-white/40 px-3 py-1 font-medium text-white"
+              >
+                Stop
+              </button>
+            </div>
+          )}
+          {!listening && speech.speaking && (
+            <div className="mt-2 flex items-center justify-center gap-3 text-xs text-white/70">
+              <span>🔊 Speaking</span>
+              <button
+                type="button"
+                onClick={speech.stop}
+                data-testid="talk-stop-speaking"
+                className="rounded-full border border-white/40 px-3 py-1 font-medium text-white"
+              >
+                Stop talking
+              </button>
+              <span>or just start talking</span>
+            </div>
           )}
         </div>
       </div>

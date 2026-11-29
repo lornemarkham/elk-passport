@@ -1,4 +1,12 @@
-# Say It — conversational discovery (Passport Lab, M1183)
+# Say It — conversational discovery (Passport Lab, M1183 · corrected M1202)
+
+> **M1202 correction:** speech no longer cuts off at a pause or sends itself
+> (Done / Stop), a turn can wait, ask or answer instead of searching, the
+> conversation remembers who it's for, and a child's age now reaches Atlas
+> and filters what is offered. See [`CONVERSATION.md`](CONVERSATION.md) and
+> ADR 028. Where this page says the sentence "goes on its own" after a
+> breath, or that age suitability is not checked, that was M1183 and is no
+> longer true.
 
 `/labs/talk` · Labs → **Say It** · status **Experimental**
 
@@ -135,8 +143,9 @@ owner's step 1–7 tonight.
   that say they are free, and says so.
 - Distances are straight lines from Atlas coordinates; plan times are the Day
   Builder's allowance per drive ("about"), not routed.
-- A child's age is not sent to Atlas from here (Discovery's `?childAge`
-  corpus), so age suitability is not checked in the Lab.
+- (M1183, fixed in M1202) A child's age was not sent to Atlas. It is now:
+  `?childAge` when an age has been said, and a conservative child filter on
+  cards and plans.
 - No video: Atlas holds none we are authorised to show, and immersive video
   is the fenced Inspiration work (doctrine §13).
 - Saves land in My Stuff only for a signed-in person; otherwise they live in

@@ -757,6 +757,17 @@ map, plan) is the answer.
   video; immersive, cinematic media is Inspiration (§13, fenced). The Lab
   uses Atlas's own photographs as Discovery does and shows no video. This
   answers no question in §15.
+- **Corrected after real use (mission 1202, 2026-11-29;
+  [`product/say-it/CONVERSATION.md`](product/say-it/CONVERSATION.md),
+  [ADR 028](architecture/decisions/028-a-conversation-decides-atlas-answers.md)
+  proposed).** It had behaved like search with a microphone, cut people off,
+  and offered a five-year-old a jazz club. A conversation now _decides_ — wait,
+  ask, answer, search, act — remembers who it is for, never sends a pause, and
+  is held to Atlas: a child's age goes to Atlas and only places a child can
+  plainly go are offered; a model may write the sentence but not name a place
+  or state a price, hour or distance Atlas did not. Still Labs; no other
+  Experience uses it. Realtime speech-to-speech was evaluated and not adopted.
+  Answers no question in §15.
 
 ### The adventure comes alive (2026-11-07)
 

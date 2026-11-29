@@ -34,8 +34,27 @@ import { buildDay, type DayPlanned } from "@/domain/day/build";
 import { timelineFor } from "@/domain/day/timeline";
 import { readChristmas } from "@/domain/christmas/themes";
 import type { Action, ActionKind } from "./actions";
-import { forReader, interpret, type Lookup } from "./interpret";
-import { reduce, withPlan, type ConverseState } from "./session";
+import { forReader, interpret, resolveRef, type Lookup } from "./interpret";
+import { MAX_THREAD, reduce, withPlan, type ConverseState } from "./session";
+import {
+  asking,
+  childAgeOf,
+  clock,
+  hasKids,
+  mergeProfile,
+  readProfile,
+  type Profile,
+} from "./profile";
+import { childFit, forChild } from "./ageFit";
+import {
+  aboutReply,
+  childReply,
+  decide,
+  followUp,
+  hasRequest,
+  isQuestion,
+  type Move,
+} from "./dialogue";
 
 /**
  * **The screen for one moment of a discovery session**, drawn from real Atlas
@@ -171,12 +190,22 @@ export interface RespondInput {
   readonly modelReading?: DiscoveryAsk;
   /** Answer again from the same words — they have shared where they are. */
   readonly refresh?: boolean;
+  /**
+   * What a model learned about who it is for (`dialogue.model.ts`), merged
+   * over what the words said. The profile never holds a fact about a place.
+   */
+  readonly profileUpdate?: Profile;
+  /** The turn's move, where a model chose it; otherwise the policy decides. */
+  readonly move?: Move;
 }
 
 export interface RespondOutput {
   readonly state: ConverseState;
   readonly view: ConverseView;
   readonly actions: readonly Action[];
+  /** The words were filler or unfinished: nothing was kept, the box should keep them. */
+  readonly held: boolean;
+  readonly move: Move["kind"];
 }
 
 /** The launch region, said as a default rather than as where they are. */
@@ -437,11 +466,75 @@ export function respond(input: RespondInput): RespondOutput {
 
   let state = input.state;
   const before = planFor(state, input, byId);
-  const actions = input.actions
+  let actions = input.actions
     ? [...input.actions]
     : input.said
       ? readTurn(input, byId, before)
       : [];
+
+  // ---- who it is for, and whether this turn is a search at all (M1202)
+  let profile = state.profile;
+  if (input.said) profile = readProfile(profile, [input.said]);
+  if (input.profileUpdate) profile = mergeProfile(profile, input.profileUpdate);
+  // **Changing your mind about who it is for starts the conversation over**:
+  // a date for two after a niece, or the kids after a date, keeps the place,
+  // the circle and the clock and drops what was asked for the other outing.
+  const switched =
+    input.said !== undefined &&
+    ((hasKids(state.profile) && profile?.couple === true) ||
+      (state.profile?.couple === true && hasKids(profile)));
+  if (switched) {
+    profile = profile
+      ? { ...profile, likes: undefined, avoid: undefined, asked: undefined }
+      : profile;
+    state = {
+      ...state,
+      said: [],
+      readings: undefined,
+      shown: [],
+      focus: undefined,
+      compare: undefined,
+      plan: undefined,
+      anchor: undefined,
+    };
+    actions = actions.map((a) =>
+      a.kind === "search" ? { ...a, said: input.said! } : a,
+    );
+  }
+  const move: Move =
+    input.move ??
+    (input.said && !input.refresh
+      ? decide({
+          said: input.said,
+          actions,
+          profile: profile ?? {},
+          hasScreen: state.shown.length > 0,
+          pending: state.said.some(hasRequest),
+        })
+      : { kind: "go" });
+  if (move.kind === "ask" && input.said) {
+    actions = [{ kind: "note", said: input.said }];
+    profile = asking(profile, move.topic);
+  }
+  if (move.kind === "wait" || move.kind === "say") actions = [];
+  state = { ...state, ...(profile ? { profile } : {}) };
+  // A question about something on screen is answered, not searched again.
+  let aboutId: string | undefined;
+  if (
+    input.said &&
+    move.kind === "go" &&
+    !input.actions?.some((a) => a.kind !== "search") &&
+    actions.length === 1 &&
+    actions[0]!.kind === "search" &&
+    isQuestion(input.said) &&
+    state.shown.length > 0
+  ) {
+    aboutId = resolveRef(input.said, state, lookup);
+    if (aboutId) actions = [];
+  }
+  const kids = hasKids(profile);
+  const kidAge = childAgeOf(profile);
+  const quiet = move.kind === "ask" && state.shown.length === 0;
 
   const heard: Heard[] = [];
   for (const action of actions) {
@@ -484,7 +577,13 @@ export function respond(input: RespondInput): RespondOutput {
   let ask: DiscoveryAsk = conversation.ask;
   if (state.indoor) ask = { ...ask, shelter: "indoor" };
   else if (state.outdoor) ask = { ...ask, shelter: "outdoor" };
-  if (state.said.some((s) => PAIR.test(s)) && ask.company !== "child")
+  if (kids)
+    ask = {
+      ...ask,
+      company: "child",
+      ...(kidAge !== undefined ? { childAge: kidAge } : {}),
+    };
+  else if (state.said.some((s) => PAIR.test(s)) && ask.company !== "child")
     ask = { ...ask, pair: true };
   const scope = scopeFor(state, ask, byId);
   const excluded = new Set(state.excluded);
@@ -492,7 +591,8 @@ export function respond(input: RespondInput): RespondOutput {
   const placed: Experience[] = [];
   const unplacedHere: Experience[] = [];
   const town = townName(scope.townId)?.toLowerCase();
-  for (const e of input.pool) {
+  // A child in the conversation narrows what can be offered at all (`ageFit.ts`).
+  for (const e of kids ? forChild(input.pool, kidAge) : input.pool) {
     if (excluded.has(e.id)) continue;
     const p = pointOf(e);
     if (p) {
@@ -525,7 +625,12 @@ export function respond(input: RespondInput): RespondOutput {
   let gaps: string[] = [];
   let picked: { e: Experience; reasons: string[]; caveat?: string }[] = [];
 
-  if (state.said.length > 0) {
+  const kidReason = (e: Experience): string[] => {
+    if (!kids) return [];
+    const r = childFit(e, kidAge).reason;
+    return r ? [r] : [];
+  };
+  if (state.said.length > 0 && !quiet) {
     const fitting =
       occasion && (occasion.wants.length > 0 || occasion.moods.length > 0)
         ? byOccasion(
@@ -544,9 +649,11 @@ export function respond(input: RespondInput): RespondOutput {
     if (occasion?.wants.length && fitting.length > 0) {
       picked = fitting.slice(0, MAX_CARDS).map(({ e, fit }) => ({
         e,
-        reasons: [fit.why, ...(freeLine(e) ? [freeLine(e)!] : [])].filter(
-          (x): x is string => Boolean(x),
-        ),
+        reasons: [
+          ...kidReason(e),
+          fit.why,
+          ...(freeLine(e) ? [freeLine(e)!] : []),
+        ].filter((x): x is string => Boolean(x)),
         ...(fit.caution ? { caveat: fit.caution } : {}),
       }));
       heading = `${capital(occasion.wants.map((w) => w.said).join(" and "))} ${scope.label}`;
@@ -571,6 +678,7 @@ export function respond(input: RespondInput): RespondOutput {
       picked = answer.picks.slice(0, MAX_CARDS).map((p) => ({
         e: p.experience,
         reasons: [
+          ...kidReason(p.experience),
           ...(fitById.get(p.experience.id)?.why
             ? [fitById.get(p.experience.id)!.why!]
             : []),
@@ -586,7 +694,7 @@ export function respond(input: RespondInput): RespondOutput {
   const searched =
     input.refresh === true ||
     actions.some((a) => a.kind === "search" || a.kind === "filter");
-  if (searched || state.shown.length === 0) {
+  if (searched || (state.shown.length === 0 && !quiet)) {
     state = {
       ...state,
       shown: cards.map((c) => c.id),
@@ -623,26 +731,64 @@ export function respond(input: RespondInput): RespondOutput {
       ? { id: dirE.id, title: dirE.title, href: directionsTo(dirE) }
       : undefined;
 
+  const lastKind = actions.at(-1)?.kind;
+  const follow =
+    (lastKind === "search" || lastKind === "filter") && move.kind === "go"
+      ? followUp(profile ?? {}, shownCards)
+      : undefined;
+  if (follow)
+    state = { ...state, profile: asking(state.profile, follow.topic) };
+  const computed = input.refresh
+    ? `Measuring from ${scope.label === "near you" ? "where you are" : scope.label} now. ${shownCards.length} ${shownCards.length === 1 ? "idea" : "ideas"}${shownCards[0] ? ` — ${shownCards[0].title} leads` : ""}.`
+    : replyFor(actions, {
+        cards: shownCards,
+        scope,
+        focus,
+        compare,
+        saved,
+        plan,
+        directions,
+        lookup,
+        heard,
+        cheaper: state.cheaper === true,
+        planUnchanged:
+          before !== undefined &&
+          after !== undefined &&
+          before.day.stops.map((x) => x.experience.id).join() ===
+            after.day.stops.map((x) => x.experience.id).join(),
+      });
+  const aboutE = aboutId ? byId.get(aboutId) : undefined;
+  const dinnerNote =
+    plan &&
+    (lastKind === "build-plan" || lastKind === "modify-plan") &&
+    assumesDinner(state, state.plan?.said[0] ?? "") &&
+    plan.stops.some((x) => x.card.role === "meal")
+      ? " I put dinner in because it's a date — say “no dinner” to drop it."
+      : "";
+  const planAge =
+    plan &&
+    kids &&
+    kidAge === undefined &&
+    !profile?.asked?.includes("age") &&
+    (lastKind === "build-plan" || lastKind === "modify-plan");
+  if (planAge) state = { ...state, profile: asking(state.profile, "age") };
+  const reply = aboutE
+    ? aboutReply(
+        shownCards.find((c) => c.id === aboutE.id) ??
+          cardOf(aboutE, scope.origin),
+        input.said ?? "",
+        scope.label,
+      )
+    : move.kind === "wait" || move.kind === "ask" || move.kind === "say"
+      ? move.reply
+      : kids && (lastKind === "search" || lastKind === "filter")
+        ? childReply(profile ?? {}, shownCards, follow)
+        : follow
+          ? `${computed} ${follow.question}`
+          : `${computed}${dinnerNote}${planAge ? " How old are the kids? It changes what I'd pick." : ""}`;
+
   const view: ConverseView = {
-    reply: input.refresh
-      ? `Measuring from ${scope.label === "near you" ? "where you are" : scope.label} now. ${shownCards.length} ${shownCards.length === 1 ? "idea" : "ideas"}${shownCards[0] ? ` — ${shownCards[0].title} leads` : ""}.`
-      : replyFor(actions, {
-          cards: shownCards,
-          scope,
-          focus,
-          compare,
-          saved,
-          plan,
-          directions,
-          lookup,
-          heard,
-          cheaper: state.cheaper === true,
-          planUnchanged:
-            before !== undefined &&
-            after !== undefined &&
-            before.day.stops.map((x) => x.experience.id).join() ===
-              after.day.stops.map((x) => x.experience.id).join(),
-        }),
+    reply,
     heard,
     where: {
       label: scope.label,
@@ -660,9 +806,28 @@ export function respond(input: RespondInput): RespondOutput {
     savedGone: state.saved.length - saved.length,
     ...(plan ? { plan } : {}),
     ...(directions ? { directions } : {}),
-    suggestions: suggestionsFor(state, shownCards, plan, saved),
+    suggestions: [
+      ...(move.kind === "ask" || move.kind === "say"
+        ? move.chips
+        : planAge
+          ? [2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
+              label: `${n}`,
+              say: `${n} years old`,
+            }))
+          : (follow?.chips ?? [])),
+      ...suggestionsFor(state, shownCards, plan, saved),
+    ].slice(0, 8),
   };
-  return { state, view, actions };
+  if (move.kind !== "wait") {
+    const you = input.said ?? heard.map((h) => h.text).join("; ");
+    const thread = [
+      ...(state.thread ?? []),
+      ...(you ? [{ from: "you" as const, text: you.slice(0, 600) }] : []),
+      { from: "it" as const, text: reply.slice(0, 600) },
+    ].slice(-MAX_THREAD);
+    state = { ...state, thread };
+  }
+  return { state, view, actions, held: move.kind === "wait", move: move.kind };
 }
 
 /**
@@ -787,6 +952,25 @@ interface Planned {
   readonly brief: DayBrief;
 }
 
+/**
+ * A date that runs through the evening has dinner in it unless they said
+ * otherwise — said out loud in the reply, so it is a suggestion, not a rule.
+ */
+function assumesDinner(state: ConverseState, said0: string): boolean {
+  const w = state.profile?.window;
+  if (!state.profile?.couple || !w || w.to - w.from < 180) return false;
+  const all = [said0, ...state.said, ...(state.plan?.said ?? [])]
+    .join(" ")
+    .toLowerCase();
+  return (
+    !MEAL_WORDS.test(all) &&
+    !DRINK_WORDS.test(all) &&
+    !/\b(?:no|skip|without|not)\s+(?:a\s+)?(?:dinner|food|restaurant|meal)\b/.test(
+      all,
+    )
+  );
+}
+
 function planFor(
   state: ConverseState,
   input: RespondInput,
@@ -795,7 +979,23 @@ function planFor(
 ): Planned | undefined {
   const p = state.plan;
   if (!p) return undefined;
-  const asked = p.said[0] ?? state.said.join(". ");
+  const said0 = p.said[0] ?? state.said.join(". ");
+  // What was said earlier about who it is for still holds when the build
+  // sentence is only "plan it": a date stays a date, and its hours stay.
+  const w = state.profile?.window;
+  const asked = [
+    state.profile?.couple &&
+    !/\b(?:date|the two of us|night for two)\b/i.test(said0)
+      ? "Date night."
+      : "",
+    said0,
+    w && !/\b\d{1,2}(?::\d\d)?\s?(?:am|pm)\b/i.test(said0)
+      ? `from ${clock(w.from)} until ${clock(w.to)}`
+      : "",
+    assumesDinner(state, said0) ? "with dinner and another activity" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const context =
     input.nowMinutes !== undefined ? { nowMinutes: input.nowMinutes } : {};
   let brief = readBrief(briefSentence(asked), { on: input.today }, context);
@@ -810,7 +1010,12 @@ function planFor(
     brief = { ...brief, town };
   }
   const count = p.count ?? stopsAskedFor(p.said.join(". "));
-  const pool = input.pool.filter(
+  // With a child along, a plan is drawn from what a child can be taken to,
+  // exactly as the cards are (`ageFit.ts`) — and from nothing else.
+  const suitable = hasKids(state.profile)
+    ? forChild(input.pool, childAgeOf(state.profile))
+    : input.pool;
+  const pool = suitable.filter(
     (e) => !state.excluded.includes(e.id) || p.keep.includes(e.id),
   );
   const keep = p.keep.filter((id) => byId.has(id));
@@ -1036,6 +1241,8 @@ function heardText(
       return `Directions to ${t(action.id)}`;
     case "close":
       return `Close ${action.what}`;
+    case "note":
+      return "Remembered";
   }
 }
 
@@ -1157,6 +1364,12 @@ function suggestionsFor(
       { label: "Surprise me", say: "Surprise me" },
     ];
   }
+  const window = state.profile?.window;
+  if (window && !plan)
+    out.push({
+      label: `Plan ${clock(window.from)} – ${clock(window.to)}`,
+      say: `Plan it from ${clock(window.from)} until ${clock(window.to)}`,
+    });
   if (plan) {
     out.push(
       { label: "Dinner first", say: "Actually, let's get dinner first" },
