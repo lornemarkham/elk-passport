@@ -11,7 +11,8 @@ import { townById } from "@/domain/discovery/towns";
 import { readAsk, writeAsk } from "@/domain/christmas/discover";
 import { diningNear, slimDining } from "@/domain/christmas/nearby";
 import { shortDay } from "@/domain/christmas/when";
-import { christmasPool } from "../_server/corpus";
+import { christmasPageFinds } from "../_server/corpus";
+import { todayIn } from "@/lib/adventures/overview";
 
 export const metadata: Metadata = {
   title: "Restaurants — Go Have a Christmas",
@@ -39,7 +40,8 @@ export default async function ChristmasDiningPage({
     : undefined;
   const town = townById(ask.at);
   const session = await adventureSession();
-  const pool = await christmasPool(ask);
+  // The shared slice holds every restaurant within reach (M1225).
+  const pool = await christmasPageFinds(ask, todayIn());
   const stops = town
     ? diningNear(
         pool.experiences,

@@ -18,7 +18,7 @@ import {
   surprise,
   wayHref,
 } from "@/domain/christmas/ways";
-import { christmasFinds } from "../_server/corpus";
+import { christmasPageFinds } from "../_server/corpus";
 import { whereAreWe } from "../_server/where";
 import { adventureSession } from "@/lib/adventures/server";
 
@@ -53,7 +53,7 @@ export default async function SurprisePage({
   const ask = { ...readAsk({}), at };
   // Signed out, Save keeps picks on the phone and asks no board (M1225).
   const [corpus, session] = await Promise.all([
-    christmasFinds(ask, today),
+    christmasPageFinds(ask, today),
     adventureSession().catch(() => null),
   ]);
   const local = strongest(answer(corpus.finds, ask), POOL);

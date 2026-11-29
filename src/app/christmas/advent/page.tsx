@@ -26,7 +26,7 @@ import {
   type AdventDay,
 } from "@/domain/christmas/advent/model";
 import { planDays } from "@/domain/christmas/advent/pick";
-import { christmasFinds } from "../_server/corpus";
+import { christmasPageFinds } from "../_server/corpus";
 import { whereAreWe } from "../_server/where";
 
 export const metadata: Metadata = {
@@ -74,7 +74,7 @@ export default async function AdventPage({
       ? [{ n: 0, date: today, door: false }]
       : openDays(today);
   const corpus = days.length
-    ? await christmasFinds({ at, km: prefs.km, ages: prefs.ages }, today)
+    ? await christmasPageFinds({ at, km: prefs.km, ages: prefs.ages }, today)
     : { finds: [], experiences: [] };
   const plans = planDays(days, corpus.finds, prefs, {
     at,
