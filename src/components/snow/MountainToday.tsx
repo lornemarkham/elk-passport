@@ -30,17 +30,9 @@ export function MountainTodaySection({
   today,
   resortConditionsUrl,
 }: {
-  today: Today | null;
+  today: Today;
   resortConditionsUrl?: string;
 }) {
-  if (!today)
-    return (
-      <p className="text-sm opacity-75">
-        <Source kind="missing">mountain conditions</Source> Atlas isn&apos;t
-        answering for the mountain right now. Check the snow report before you
-        leave.
-      </p>
-    );
   const line = readingLine(today.live);
   const r = today.live.report;
   const t = today.terrain;
