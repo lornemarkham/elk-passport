@@ -1171,6 +1171,16 @@ head-to-head challenges, and the mountain votes champions in. Its fictional
 activity lives only in `/snow/sesh-wars/demo`, on the visitor's own phone,
 never beside real riders.
 
+_SilverStar is Snow's flagship mountain 2026-11-28_ (owner brief "SESH WARS — SILVERSTAR SHOWCASE", mission 1188;
+`docs/product/snow/SILVERSTAR.md`): `/snow/silverstar` is the front door for the
+mountain a crew most likely skis. It starts a snow day there, quotes the
+resort's own published season with its date and never shows it as live,
+lists what Atlas holds around the mountain in Atlas's own words (the gaps
+said, not filled), names the local favourite on Main Street, takes a crew to
+Sesh Wars at SilverStar and to Christmas in Silver Star village. One
+composition; it answers no open question below, and Sesh Wars' open questions
+in `docs/product/snow/SESH-WARS.md` §9 are unchanged.
+
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
 

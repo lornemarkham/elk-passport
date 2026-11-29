@@ -81,6 +81,32 @@ export default function SnowHome() {
               </span>
             </Link>
 
+            <Link
+              href="/snow/silverstar"
+              aria-label="SilverStar — our flagship mountain"
+              className="flex flex-wrap items-center gap-5 rounded-[20px] border-[3px] border-[#2b2a27] bg-[#1d3b52] p-5 text-[#efe6cf] shadow-[6px_6px_0_#2b2a27] transition hover:-translate-y-0.5"
+            >
+              <span aria-hidden="true" className="text-5xl">
+                ⛰️
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold tracking-[0.2em] text-[#9fd3ea] uppercase">
+                  Our flagship mountain
+                </span>
+                <span className="block text-3xl font-black tracking-tight uppercase">
+                  SilverStar
+                </span>
+                <span className="block text-sm opacity-90">
+                  Start the crew&apos;s day, find lunch and après the locals
+                  use, see what the resort published, and take Sesh Wars to the
+                  park.
+                </span>
+              </span>
+              <span className="rounded-full border-2 border-[#2b2a27] bg-[#9fd3ea] px-5 py-3 text-sm font-extrabold text-[#07121f] uppercase">
+                Open
+              </span>
+            </Link>
+
             <section aria-labelledby="journey">
               <h2 id="journey" className="mb-4 text-2xl font-extrabold">
                 One day, start to story
