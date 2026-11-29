@@ -993,6 +993,8 @@ function planFor(
       ? `from ${clock(w.from)} until ${clock(w.to)}`
       : "",
     assumesDinner(state, said0) ? "with dinner and another activity" : "",
+    // "Nothing outdoors" said to the cards holds for the plan built from them.
+    state.indoor ? "Indoors." : state.outdoor ? "Outdoors." : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -1285,7 +1287,13 @@ function replyFor(
       const priced = ctx.cheaper
         ? ` Atlas rarely states prices; ${ctx.cards.filter((c) => c.free).length} of these say they're free.`
         : "";
-      return `${ctx.cards.length} ${ctx.cards.length === 1 ? "idea" : "ideas"} ${where}. ${lead.title} leads${why}.${priced}`;
+      // A refinement says what it changed first, so "something closer" is
+      // not answered word for word as the search before it.
+      const changed =
+        last.kind === "filter" && ctx.heard.at(-1)?.text
+          ? `${ctx.heard.at(-1)!.text}: `
+          : "";
+      return `${changed}${ctx.cards.length} ${ctx.cards.length === 1 ? "idea" : "ideas"} ${where}. ${lead.title} leads${why}.${priced}`;
     }
     case "save": {
       const t = ctx.lookup(last.id)?.title ?? "That";

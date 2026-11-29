@@ -195,7 +195,7 @@ export function followUp(
     if (!asked(profile, "likes") && !profile.likes?.length)
       return {
         topic: "likes",
-        question: `Is ${pronoun(profile)} more into animals, making things, or running around?`,
+        question: `${pronoun(profile) === "they" ? "Are they" : `Is ${pronoun(profile)}`} more into animals, making things, or running around?`,
         chips: LIKE_CHIPS,
       };
     if (!asked(profile, "when") && !profile.when && !profile.window)

@@ -267,6 +267,37 @@ for (const [name, device] of [
       await expect(page.getByTestId("talk-card")).toHaveCount(0);
     });
 
+    test("'the second one' opens it, and the map draws its pins (M1225)", async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on("console", (m) => {
+        if (m.type() === "error") errors.push(m.text());
+      });
+      await page.goto("/labs/talk");
+      await page
+        .getByTestId("talk-input")
+        .fill("Find somewhere cozy for hot chocolate");
+      await page.getByTestId("talk-send").click();
+      const cards = page.getByTestId("talk-card");
+      await expect(cards.first()).toBeVisible();
+      const second = (await cards.nth(1).locator("h3").textContent())!.trim();
+      await page.getByTestId("talk-input").fill("the second one");
+      await page.getByTestId("talk-send").click();
+      await expect(page.getByTestId("talk-focus")).toContainText(second);
+      await page
+        .getByTestId("talk-focus")
+        .getByRole("button", { name: "Close" })
+        .first()
+        .click();
+      await page.getByTestId("talk-map-toggle").click();
+      await expect(
+        page.getByTestId("stops-map").locator("canvas.maplibregl-canvas"),
+      ).toBeVisible({ timeout: 15_000 });
+      await page.waitForTimeout(1500);
+      expect(errors.filter((e) => /worker/i.test(e))).toEqual([]);
+    });
+
     test("compare and directions, by words", async ({ page }) => {
       await page.goto("/labs/talk");
       await page

@@ -193,6 +193,8 @@ const WITH_THOSE =
   /\bwith (?:those|them|these|my saved|what i saved|the saved ones)\b|\bfrom (?:those|my saved|what i saved)\b|\bthose (?:two|three|four)\b/;
 const EXPLORE =
   /\blooks? (?:great|good|amazing|nice|cool|interesting|fun|perfect|awesome)\b|\btell me (?:more )?about\b|\bmore (?:about|on|info)\b|\bshow me (?:the|that|this)\b|\bopen (?:the|that|it)\b|\bwhat about (?:the|that)\b|\bdetails\b|\bi like (?:the|that)\b|\bsounds (?:great|good|amazing|perfect)\b/;
+const BARE_ORDINAL =
+  /^(?:(?:and|ok(?:ay)?|so|what about|how about)\b,?\s*)?(?:the\s+)?(?:(?:first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|6th|last)(?:\s+one)?|(?:number|no\.?|#)\s*(?:\d|one|two|three|four|five|six))\s*[?.!]*$/;
 const NOT_THAT =
   /\b(?:not (?:that|this|the \w+) one|skip (?:that|this|it|the \w+)|not (?:for me|interested)|no to (?:that|the \w+)|nah,? not that)\b/;
 const CLOSER = /\b(?:closer|nearer|less far|not so far|too far)\b/;
@@ -361,6 +363,14 @@ export function interpret(
         continue;
       }
     }
+    // "The second one", "number 3" said on its own points at a card.
+    if (state.shown.length > 0 && BARE_ORDINAL.test(lower.trim())) {
+      const id = ref();
+      if (id) {
+        actions.push({ kind: "explore", id });
+        continue;
+      }
+    }
     if (EXPLORE.test(lower)) {
       const id = ref();
       if (
@@ -392,6 +402,14 @@ export function interpret(
     searchParts.push(clause);
   }
 
+  // "Build me an evening" that names nothing new is built around what was saved.
+  if (
+    buildAsked &&
+    !buildIds &&
+    searchParts.length === 0 &&
+    state.saved.length > 0
+  )
+    buildIds = [...state.saved];
   const search = searchParts.join(" ").trim();
   const out: Action[] = [];
   if (search) out.push({ kind: "search", said: search });

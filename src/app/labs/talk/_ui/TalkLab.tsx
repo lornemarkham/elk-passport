@@ -76,6 +76,14 @@ export function TalkLab({
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // A turn still out after a moment says so: a first read for a new child's
+  // age is Atlas's whole corpus, several seconds, and a still screen reads as broken.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const t = window.setTimeout(() => setSlow(true), 1500);
+    return () => window.clearTimeout(t);
+  }, [busy]);
   const [meter, setMeter] = useState<TurnMeter | null>(null);
   const [sessionCost, setSessionCost] = useState(0);
   const [speakOn, setSpeakOn] = useState(true);
@@ -136,6 +144,7 @@ export function TalkLab({
       voice?: VoiceHeard,
     ) => {
       setBusy(true);
+      setSlow(false);
       setProblem(null);
       const sent = performance.now();
       try {
@@ -424,6 +433,16 @@ export function TalkLab({
                 </button>
               )}
             </>
+          )}
+          {busy && slow && (
+            <p
+              role="status"
+              data-testid="talk-waiting"
+              className="mt-4 text-sm text-white/70"
+            >
+              Asking Atlas — the first answer to something new can take a few
+              seconds.
+            </p>
           )}
           {problem && (
             <p

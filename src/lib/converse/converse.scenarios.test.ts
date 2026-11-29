@@ -207,3 +207,62 @@ describe("surprise me", () => {
     expect(out.view.cards.length).toBeGreaterThan(0);
   });
 });
+
+/**
+ * **Production defects found by M1225** on gohaveaday.com/labs/talk, each
+ * pinned on the committed corpus before it was put right.
+ */
+describe("M1225: what production got wrong", () => {
+  const first = turn(
+    { ...EMPTY, townId: "vernon" },
+    "Find somewhere cozy for hot chocolate",
+  );
+
+  it("'the second one' on its own opens the second card, not a new search", () => {
+    const second = first.view.cards[1]!;
+    const next = turn(first.state, "the second one");
+    expect(next.actions.map((a) => a.kind)).toEqual(["explore"]);
+    expect(next.view.focus?.id).toBe(second.id);
+    for (const s of ["second one", "number 3", "what about the third one?"])
+      expect(turn(first.state, s).actions.map((a) => a.kind)).toEqual([
+        "explore",
+      ]);
+  });
+
+  it("a refinement says what it changed, so the reply is not word for word the last one", () => {
+    const closer = turn(first.state, "something closer");
+    expect(closer.view.reply).not.toBe(first.view.reply);
+    expect(closer.view.reply).toMatch(/within \d+ km/);
+    const indoors = turn(closer.state, "nothing outdoors");
+    expect(indoors.view.reply).not.toBe(closer.view.reply);
+    expect(indoors.view.reply).toMatch(/indoors/i);
+  });
+
+  it("'build me an evening' after 'nothing outdoors' leaves out what Atlas says is outdoors", () => {
+    const indoors = turn(first.state, "nothing outdoors");
+    const plan = turn(indoors.state, "build me an evening").view.plan!;
+    expect(plan.stops.length).toBeGreaterThan(0);
+    const byId = new Map(pool.map((e) => [e.id, e]));
+    for (const s of plan.stops) {
+      const e = byId.get(s.card.id)!;
+      expect(e.environment?.setting, e.title).not.toBe("outdoor");
+      expect(e.subtype ?? "", e.title).not.toMatch(/park|trail|beach|lake/i);
+    }
+  });
+
+  it("'build me an evening' keeps what was saved", () => {
+    const saved = turn(first.state, [
+      { kind: "save", id: first.view.cards[0]!.id },
+    ]);
+    const plan = turn(saved.state, "build me an evening").view.plan!;
+    expect(plan.stops.map((s) => s.card.id)).toContain(first.view.cards[0]!.id);
+  });
+
+  it("asks 'are they', never 'is they', about more than one child", () => {
+    const out = turn(
+      { ...EMPTY, townId: "vernon" },
+      "We have three hours tonight, two kids, and don't want to spend much. Find something Christmassy.",
+    );
+    expect(out.view.reply).not.toMatch(/\bIs they\b/);
+  });
+});
