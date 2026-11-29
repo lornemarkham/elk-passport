@@ -8,6 +8,7 @@ import {
   SoftLink,
 } from "@/components/snow/kit";
 import { ResortFactsCard } from "@/components/snow/MountainFacts";
+import { SilverStarConditions } from "@/components/snow/SilverStarConditions";
 import { ShareMountain } from "@/components/snow/ShareMountain";
 import { mountainById } from "@/domain/snow/mountains";
 import { resortFacts, type ResortFacts } from "@/domain/snow/resorts";
@@ -26,8 +27,12 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-const OFFICIAL: readonly [keyof ResortFacts["links"], string][] = [
+const OFFICIAL: readonly [
+  Exclude<keyof ResortFacts["links"], "webcams">,
+  string,
+][] = [
   ["conditions", "Snow report & forecast"],
+  ["lifts", "Lifts & trails status"],
   ["hours", "Hours of operation"],
   ["events", "Events & activities"],
   ["dining", "Restaurants & cafés"],
@@ -89,6 +94,50 @@ export default async function SilverStarPage() {
           />
         </section>
 
+        <section className="space-y-3" aria-labelledby="mountain-now">
+          <h2 id="mountain-now" className="text-2xl font-black">
+            The mountain today
+          </h2>
+          <SilverStarConditions today={today()} />
+          {facts && (
+            <ul
+              className="flex flex-wrap gap-2 text-sm"
+              aria-label="SilverStar's own mountain pages"
+            >
+              {facts.links.lifts && (
+                <li>
+                  <a
+                    className="inline-flex min-h-11 items-center rounded-full border border-current px-4 font-semibold"
+                    href={facts.links.lifts}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Lifts &amp; trails open now ↗
+                  </a>
+                </li>
+              )}
+              {facts.links.webcams?.map((w) => (
+                <li key={w.url}>
+                  <a
+                    className="inline-flex min-h-11 items-center rounded-full border border-current px-4 font-semibold"
+                    href={w.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    📷 {w.label} ↗
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-sm opacity-75">
+            <Source kind="missing">snowfall, lifts, runs, trail map</Source>{" "}
+            SilverStar renders these in its own page, which Passport cannot
+            read, so they are one tap away rather than copied here. Passport
+            shows no figure it did not read.
+          </p>
+        </section>
+
         <section className="space-y-3" aria-labelledby="season">
           <h2 id="season" className="text-2xl font-black">
             The season, as SilverStar published it
@@ -116,10 +165,6 @@ export default async function SilverStarPage() {
               ))}
             </ul>
           )}
-          <p className="text-sm opacity-75">
-            <Source kind="missing">live conditions</Source> Passport does not
-            read the summit. Check the snow report before you leave.
-          </p>
         </section>
 
         <section className="space-y-3" aria-labelledby="after">

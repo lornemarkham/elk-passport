@@ -54,3 +54,18 @@ describe("SilverStar shelves", () => {
     expect(both.find((s) => s.category === "apres")?.total).toBe(1);
   });
 });
+
+import { resortFacts } from "./resorts";
+
+describe("SilverStar official mountain pages", () => {
+  it("links the lift status and both webcam pages on the resort's own site", () => {
+    const f = resortFacts("silverstar");
+    expect(f?.links.lifts).toMatch(/^https:\/\/www\.skisilverstar\.com\//);
+    expect(f?.links.webcams?.map((w) => w.label)).toEqual([
+      "Pow Cam",
+      "Village Cam",
+    ]);
+    for (const w of f?.links.webcams ?? [])
+      expect(w.url).toMatch(/^https:\/\/www\.skisilverstar\.com\//);
+  });
+});
