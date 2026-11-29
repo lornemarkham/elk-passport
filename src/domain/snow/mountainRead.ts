@@ -370,32 +370,69 @@ export function readDirectory(
   };
 }
 
+/** A live reading's life (Atlas ADR 132: the `live` class, 90 minutes). */
+export const LIVE_TTL_MINUTES = 90;
+
 /**
- * How a live reading is worded. `fresh` says when it was read, `stale` says
- * "as of" and never "now", and `unavailable` says nothing was read.
+ * The reading's state on Passport's own clock. Atlas judges freshness when it
+ * answers, but an answer can sit in a cache: a reading Atlas called `fresh`
+ * that is now past ninety minutes old is `stale` here too. Passport only ever
+ * makes a reading older, never younger.
+ */
+export function liveStateNow(
+  head: LiveHead,
+  now: Date = new Date(),
+): LiveState {
+  if (head.state === "unavailable" || !head.readAt) return "unavailable";
+  const at = Date.parse(head.readAt);
+  if (Number.isNaN(at)) return "unavailable";
+  if (head.state === "stale") return "stale";
+  return now.getTime() - at > LIVE_TTL_MINUTES * 60_000 ? "stale" : "fresh";
+}
+
+/** "8 min ago", "3 h ago", "2 days ago": how old a reading is. */
+export function ageText(readAt: string, now: Date = new Date()): string {
+  const min = Math.max(
+    0,
+    Math.round((now.getTime() - Date.parse(readAt)) / 60_000),
+  );
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `${h} h ago`;
+  return `${Math.round(h / 24)} days ago`;
+}
+
+/**
+ * How a live reading is worded. `fresh` says when it was read and how long
+ * ago, `stale` says "as of" and never "now", and `unavailable` says nothing
+ * was read.
  */
 export function readingLine(
   head: LiveHead,
+  now: Date = new Date(),
   zone = "America/Vancouver",
-): { kind: "live" | "static" | "missing"; text: string } {
-  if (head.state === "unavailable" || !head.readAt)
+): { kind: "live" | "stale" | "missing"; text: string } {
+  const state = liveStateNow(head, now);
+  if (state === "unavailable" || !head.readAt)
     return {
       kind: "missing",
       text: "Atlas has no reading from the resort right now.",
     };
-  const at = new Date(head.readAt);
-  if (Number.isNaN(at.getTime()))
-    return { kind: "missing", text: "Atlas has no reading from the resort." };
   const when = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone,
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  }).format(at);
-  return head.state === "fresh"
-    ? { kind: "live", text: `Read from the resort at ${when}.` }
-    : { kind: "static", text: `As of ${when}. Not a current reading.` };
+  }).format(new Date(head.readAt));
+  const age = ageText(head.readAt, now);
+  return state === "fresh"
+    ? { kind: "live", text: `Read from the resort at ${when} (${age}).` }
+    : {
+        kind: "stale",
+        text: `As of ${when} (${age}). Not a current reading: check the resort's page before you go.`,
+      };
 }
 
 /** "0 of 10 lifts" — the resort's own count, said as it counts. */

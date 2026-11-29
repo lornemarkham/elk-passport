@@ -23,7 +23,13 @@ import {
 const REVALIDATE_S = 120;
 const TIMEOUT_MS = 10_000;
 
-async function get(path: string): Promise<unknown | null> {
+/** Why a read gave nothing: the route is not served yet, or a fault. */
+type Miss = "absent" | "fault";
+
+async function get(
+  path: string,
+  miss?: (why: Miss) => void,
+): Promise<unknown | null> {
   try {
     const res = await fetch(`${ATLAS_BASE_URL}${path}`, {
       headers: atlasAuthHeaders(),
@@ -34,6 +40,7 @@ async function get(path: string): Promise<unknown | null> {
       // 404 is "this Atlas does not serve mountains yet"; anything else is a
       // fault. Neither reaches the page as a word about a credential.
       console.error(`[atlas] ${path} answered ${res.status}`);
+      miss?.(res.status === 404 ? "absent" : "fault");
       return null;
     }
     return await res.json();
@@ -42,11 +49,18 @@ async function get(path: string): Promise<unknown | null> {
       `[atlas] ${path} unreachable:`,
       error instanceof Error ? error.message : error,
     );
+    miss?.("fault");
     return null;
   }
 }
 
 export interface AtlasMountain {
+  /**
+   * What the overview route did. `not-yet` (404) is an Atlas that does not
+   * serve mountains yet: the page says live conditions arrive soon. `fault`
+   * is an Atlas that should have answered and didn't.
+   */
+  readonly route: "answered" | "not-yet" | "fault";
   readonly today: MountainToday | null;
   readonly village: Village | null;
   readonly directory: Directory | null;
@@ -54,15 +68,18 @@ export interface AtlasMountain {
 
 export async function atlasMountain(id: string): Promise<AtlasMountain> {
   const base = `/mountains/${encodeURIComponent(id)}`;
+  let overviewMiss: Miss | undefined;
   const [overview, webcams, village, activities, services] = await Promise.all([
-    get(base),
+    get(base, (why) => (overviewMiss = why)),
     get(`${base}/webcams`),
     get(`${base}/village?withinKm=2.5&limit=100`),
     get(`${base}/activities`),
     get(`${base}/services`),
   ]);
+  const today = overview ? readMountain(overview, webcams) : null;
   return {
-    today: overview ? readMountain(overview, webcams) : null,
+    route: today ? "answered" : overviewMiss === "absent" ? "not-yet" : "fault",
+    today,
     village: village ? readVillage(village) : null,
     directory:
       activities || services ? readDirectory(activities, services) : null,

@@ -64,18 +64,24 @@ export function Source({
   kind,
   children,
 }: {
-  kind: "live" | "static" | "missing";
+  kind: "live" | "stale" | "static" | "missing";
   children: ReactNode;
 }) {
   const cls = kind === "live" ? styles.live : styles.static;
   const word =
-    kind === "live" ? "LIVE" : kind === "static" ? "STATIC" : "NOT CONNECTED";
+    kind === "live"
+      ? "LIVE"
+      : kind === "stale"
+        ? "STALE"
+        : kind === "static"
+          ? "STATIC"
+          : "NOT CONNECTED";
   return (
     <span
       className={`${cls} inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide`}
     >
       <span aria-hidden="true">
-        {kind === "live" ? "●" : kind === "static" ? "◆" : "○"}
+        {kind === "live" ? "●" : kind === "missing" ? "○" : "◆"}
       </span>
       {word} · {children}
     </span>
