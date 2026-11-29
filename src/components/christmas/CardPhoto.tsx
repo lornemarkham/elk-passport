@@ -2,11 +2,11 @@
 
 import { useCallback, useState } from "react";
 import type { Experience } from "@/domain/experience/types";
-import { christmasPictures } from "@/domain/christmas/pictures";
+import { christmasCardPictures } from "@/domain/christmas/pictures";
 import { cn } from "@/lib/utils";
 
 /**
- * **A real picture of the thing, or nothing at all.** Unlike the shared
+ * **A picture of the thing, a labelled stand-in, or nothing at all.** Unlike the shared
  * `Picture` there is no title tile to fall back to — a card with no honest
  * picture is a text card, so this renders `null` and takes no room. A picture
  * that fails to load gives way to the next, then to nothing, so a broken-image
@@ -36,7 +36,7 @@ export function CardPhoto({
 }) {
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
   const picture = experience
-    ? christmasPictures(experience).find((p) => !broken.has(p.src))
+    ? christmasCardPictures(experience).find((p) => !broken.has(p.src))
     : undefined;
   const src = picture?.src;
   // A server-rendered picture can fail before React attaches `onError`; look

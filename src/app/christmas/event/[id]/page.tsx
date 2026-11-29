@@ -39,7 +39,7 @@ import {
 } from "@/domain/christmas/discover";
 import { FEATURED } from "@/domain/christmas/featured";
 import { expectLines } from "@/domain/christmas/eventPage";
-import { hasChristmasPicture } from "@/domain/christmas/pictures";
+import { hasChristmasCardPicture } from "@/domain/christmas/pictures";
 import { distinctWhere, tidyWhere } from "@/domain/christmas/tidy";
 import {
   evidenceLine,
@@ -200,7 +200,7 @@ export default async function ChristmasEventPage({ params }: Props) {
         .slice(0, 6)
     : [];
 
-  const hasPicture = e ? hasChristmasPicture(e) : false;
+  const hasPicture = e ? hasChristmasCardPicture(e) : false;
   const fact = "flex gap-3 text-base";
   const icon = "mt-1 h-5 w-5 shrink-0 text-[#b3242f]";
 
@@ -225,7 +225,7 @@ export default async function ChristmasEventPage({ params }: Props) {
                 )}
               >
                 {e && hasPicture && (
-                  <CardPhoto experience={e} fill priority showLabel={false} />
+                  <CardPhoto experience={e} fill priority showLabel />
                 )}
                 <div
                   className={cn(

@@ -22,3 +22,19 @@ export function christmasPictures(experience: Experience): CardPicture[] {
 
 export const hasChristmasPicture = (experience: Experience): boolean =>
   christmasPictures(experience).length > 0;
+
+/**
+ * **What a card may show when it has no picture of the very thing** (owner
+ * decision, 2026-11-28: every Christmas event carries an image). A picture of
+ * the thing leads; after it come the labelled stand-ins Atlas supplies — a
+ * licensed illustrative photograph, a representative image, the venue's or the
+ * organiser's — each saying on the card what it is. `christmasPictures` stays
+ * the strict set for ranking and for lending a twin's picture.
+ */
+export function christmasCardPictures(experience: Experience): CardPicture[] {
+  const all = cardPictures(experience);
+  return [...all.filter((p) => !p.label), ...all.filter((p) => p.label)];
+}
+
+export const hasChristmasCardPicture = (experience: Experience): boolean =>
+  christmasCardPictures(experience).length > 0;
