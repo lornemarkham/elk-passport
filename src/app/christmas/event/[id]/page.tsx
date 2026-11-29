@@ -82,6 +82,13 @@ const pool = cache(async () => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
+  const featuredName = FEATURED.find((f) => f.id === id)?.title;
+  // A hand-checked event needs no Atlas read to name its tab.
+  if (featuredName)
+    return {
+      title: `${featuredName} — Christmas`,
+      robots: { index: false, follow: false },
+    };
   const [{ experiences }, view] = await Promise.all([pool(), composed(id)]);
   const name =
     experiences.find((e) => e.id === id)?.title ??
@@ -113,6 +120,11 @@ const host = (url: string): string => {
  */
 export default async function ChristmasEventPage({ params }: Props) {
   const { id } = await params;
+  // A hand-checked event has its own id, which no Atlas record carries: show it
+  // at once rather than waiting on the whole pool and a detail read per kind
+  // (live, that wait made the card's click take 12 s or more).
+  const featured = FEATURED.find((f) => f.id === id);
+  if (featured) return <FeaturedEventPage event={featured} />;
   const [{ today, ask, experiences, outage }, view, session] =
     await Promise.all([
       pool(),
@@ -120,8 +132,6 @@ export default async function ChristmasEventPage({ params }: Props) {
       adventureSession().catch(() => null),
     ]);
   const e = experiences.find((x) => x.id === id);
-  const featured = FEATURED.find((f) => f.id === id);
-  if (!e && !view && featured) return <FeaturedEventPage event={featured} />;
   if (!e && !view) {
     if (outage)
       return (
