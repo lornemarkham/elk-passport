@@ -128,25 +128,12 @@ test("the Atlas record forwards to the destination page", async ({ page }) => {
   await expect(page).toHaveURL(/\/favourites\/long-johns-pub$/);
 });
 
-test("Christmas near Vernon offers both as optional stops, after Christmas", async ({
+test("Christmas no longer has a separate Warm up shelf (M1179: the stops live in the tours)", async ({
   page,
 }) => {
   await page.goto("/christmas/discover?at=vernon&km=30");
-  const stops = page.getByTestId("favourite-stops");
-  await expect(stops).toBeVisible();
-  await expect(stops).toContainText("Warm up before or after");
-  await expect(
-    stops.getByTestId("favourite-stop-alexanders-beach-pub"),
-  ).toContainText("Before or after the lights");
-  await expect(
-    stops.getByTestId("favourite-stop-long-johns-pub"),
-  ).toContainText("km (straight line)");
-  await fitsTheScreen(page);
-  await stops.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${SHOTS}/christmas-vernon-phone.png` });
-
-  await page.goto("/christmas/discover?at=kelowna&km=30");
   await expect(page.getByTestId("favourite-stops")).toHaveCount(0);
+  await expect(page.getByText("Warm up before or after")).toHaveCount(0);
 });
 
 test("Discovery in Vernon shows the cards between the shelves", async ({

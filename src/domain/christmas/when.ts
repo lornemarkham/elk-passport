@@ -38,11 +38,23 @@ const daysBetween = (a: string, b: string) =>
 export type Confidence = "dated" | "check" | "unconfirmed" | "past";
 
 /**
- * Where a dated find sits against today: `now` (the run has begun and not
- * ended), `upcoming` (starts later), `finished` (over). Undated finds have
- * none — Passport does not say when it does not know.
+ * Where a dated find sits against today. Undated finds have none — Passport
+ * does not say when it does not know.
+ *
+ * ```
+ * now        one dated occurrence whose own stated hours cover this moment —
+ *            the only thing "On now" may mean (M1179)
+ * later      today, but its stated start has not come
+ * today      on today's date, with no stated hours to say it is open this
+ *            minute (a date-only listing, a placeholder clock, no end time)
+ * running    a run of several days. Its stated times are the run's two ends,
+ *            not daily hours, so "On now" would be a guess
+ * upcoming   starts another day
+ * finished   over
+ * ```
  */
-export type Phase = "now" | "later" | "upcoming" | "finished";
+export type Phase =
+  "now" | "later" | "today" | "running" | "upcoming" | "finished";
 
 export interface WhenReading {
   readonly confidence: Confidence;
@@ -74,6 +86,8 @@ export const CONFIDENCE_LABEL: Readonly<Record<Confidence, string>> = {
 export const PHASE_LABEL: Readonly<Record<Phase, string>> = {
   now: "On now",
   later: "Later today",
+  today: "Today",
+  running: "Ongoing",
   upcoming: "Upcoming",
   finished: "Finished",
 };
@@ -136,9 +150,12 @@ function clocklessLine(from: string, to: string, today: string): string {
 }
 
 /**
- * **"On now" only once it has started** (M1175: an evening concert said "On
- * now" at four in the afternoon). A listing with a stated start later today
- * is _later today_; a whole-day or dated-only listing is on all day.
+ * **"On now" only on evidence of the hours** (M1175: an evening concert said
+ * "On now" at four in the afternoon; M1179: so did a month-long run whose
+ * daily hours nobody stated). Only a single occurrence with a stated start
+ * and end that cover this moment is on now; one that has not started is
+ * _later today_; a run of days is _ongoing_, and a dated-only day is
+ * _today_ — true, and no more than the listing says.
  */
 function phaseAt(
   experience: Experience,
@@ -149,16 +166,15 @@ function phaseAt(
   clockKnown: boolean,
 ): Phase {
   const phase = phaseOf(from, to, today);
-  if (
-    phase === "now" &&
-    from === today &&
-    now &&
-    clockKnown &&
-    experience.startTime &&
-    Date.parse(experience.startTime) > now.getTime()
-  )
-    return "later";
-  return phase;
+  if (phase !== "now") return phase;
+  if (from !== to) return "running";
+  const start = experience.startTime ? Date.parse(experience.startTime) : NaN;
+  const end = experience.endTime ? Date.parse(experience.endTime) : NaN;
+  if (!clockKnown || !now || Number.isNaN(start) || Number.isNaN(end))
+    return "today";
+  if (end <= start) return "today";
+  if (start > now.getTime()) return "later";
+  return end > now.getTime() ? "now" : "finished";
 }
 
 /** "13 days, no fact says otherwise": Atlas inferred the span, nobody stated it. */

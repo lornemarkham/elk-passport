@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { MapPin, Star, UtensilsCrossed } from "lucide-react";
-import { subjectHref } from "@/domain/experience/destination";
+import { MapPin, Star } from "lucide-react";
 import { KIND_LABEL, SEASON_LABEL } from "@/domain/christmas/lights/model";
-import type { OpenEvening, PinNear } from "@/domain/christmas/nearby";
+import type { PinNear } from "@/domain/christmas/nearby";
 
 const card =
   "flex flex-col gap-1.5 rounded-[22px] bg-white p-4 shadow-[0_8px_30px_rgba(8,35,25,0.08)] ring-1 ring-black/5";
@@ -37,30 +36,6 @@ export function PinNearCard({ near }: { readonly near: PinNear }) {
         {pin.rating
           ? `${pin.rating.mean.toFixed(1)} from ${pin.rating.count} ${pin.rating.count === 1 ? "rating" : "ratings"}`
           : "Not rated yet"}
-      </span>
-    </Link>
-  );
-}
-
-/** A restaurant open this evening, by its own published hours. */
-export function EveningCard({ open }: { readonly open: OpenEvening }) {
-  const e = open.experience;
-  return (
-    <Link
-      href={subjectHref(e.kind, e.id)}
-      className={`${card} hover:ring-black/20`}
-      data-testid="evening-card"
-    >
-      <span className="flex items-center gap-1.5 text-sm font-semibold text-[#b3242f]">
-        <UtensilsCrossed className="h-4 w-4" aria-hidden /> Dinner
-      </span>
-      <span className="ghad-display text-lg leading-tight font-extrabold">
-        {e.title}
-      </span>
-      <span className="text-sm text-[var(--gh-ink-soft)]">{open.hours}</span>
-      <span className="flex items-center gap-1.5 text-sm text-[var(--gh-ink-soft)]">
-        <MapPin className="h-4 w-4 shrink-0" aria-hidden />
-        {km(open.km)}
       </span>
     </Link>
   );

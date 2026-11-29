@@ -5,16 +5,26 @@ import { Categories } from "@/components/christmas/Categories";
 import { ComingUpRows, TodayRow } from "@/components/christmas/ComingUpRows";
 import { Finder } from "@/components/christmas/Finder";
 import { TODAY_H2 } from "@/components/christmas/FeaturedToday";
-import { EveningCard, PinNearCard } from "@/components/christmas/NearbyCards";
-import { LocalFavouriteStops } from "@/components/featured/LocalFavouriteCard";
+import { PinNearCard } from "@/components/christmas/NearbyCards";
+import { DiningRow } from "@/components/christmas/DiningCard";
 import { townById } from "@/domain/discovery/towns";
-import { favouritesNear } from "@/domain/featured/locals";
 import { discoverHref, youngest, type Ask } from "@/domain/christmas/discover";
 import { finderData, SOON_DAYS } from "@/domain/christmas/finder";
-import { lightsNear, openThisEvening } from "@/domain/christmas/nearby";
+import {
+  DINING_ROW,
+  diningNear,
+  lightsNear,
+  slimDining,
+} from "@/domain/christmas/nearby";
 import { inNorthOkanagan, matchesFeatured } from "@/domain/christmas/featured";
 import { areaById } from "@/domain/christmas/lights/areas";
-import { driveLength, suggestedDrives } from "@/domain/christmas/lights/drives";
+import { isLightDisplay } from "@/domain/christmas/lights/model";
+import { MapPreview } from "@/components/christmas/lights/MapPreview";
+import {
+  driveBreakdown,
+  driveLength,
+  suggestedDrives,
+} from "@/domain/christmas/lights/drives";
 import { distanceKm } from "@/lib/environment/geo";
 import { addDays, shortDay, whenLabel } from "@/domain/christmas/when";
 import { christmasFinds } from "../_server/corpus";
@@ -62,6 +72,10 @@ function place(ask: Ask) {
     origin: { latitude: town.latitude, longitude: town.longitude },
   };
 }
+
+/** "View all restaurants": every one, as a grid, for the day asked. */
+const diningHref = (ask: Ask, day: string) =>
+  `/christmas/dining?at=${ask.at}&km=${ask.km}&day=${day}`;
 
 /** "View all" for a row: that day in Explore, as the complete grid. */
 function viewAllHref(ask: Ask, days: Partial<Ask>): string {
@@ -170,7 +184,7 @@ export async function Explore({
   const tonight = oneDay === today;
   const pins = lightsNear(lights.pins, origin, ask.km, days);
   const evening = oneDay
-    ? openThisEvening(corpus.experiences, origin, ask.km, oneDay)
+    ? diningNear(corpus.experiences, origin, ask.km, oneDay)
     : [];
   const age = youngest(ask);
 
@@ -188,34 +202,18 @@ export async function Explore({
       outage={Boolean(corpus.outage)}
       evening={
         evening.length > 0 ? (
-          <section data-testid="shelf-evening" aria-labelledby="evening-title">
-            <p className="text-sm font-bold tracking-[0.14em] text-[#b3242f] uppercase">
-              Make an evening of it
-            </p>
-            <h2
-              id="evening-title"
-              className="ghad-display mt-1 text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl"
-            >
-              {tonight ? "Dinner open tonight" : `Dinner open ${when}`}
-            </h2>
-            <p className="mt-1 max-w-2xl text-base text-[var(--gh-ink-soft)]">
-              Open after 8 pm by their own published hours. Book ahead.
-            </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {evening.map((o) => (
-                <EveningCard key={o.experience.id} open={o} />
-              ))}
-            </div>
-          </section>
+          <DiningRow
+            stops={slimDining(evening.slice(0, DINING_ROW))}
+            heading={
+              tonight
+                ? "Dinner before or after tonight"
+                : `Dinner before or after ${/^(Tomorrow|This weekend)$/.test(when) ? when.toLowerCase() : when}`
+            }
+            line="Restaurants near the day's plans. Hours are their own published hours where Atlas holds them — otherwise it says so. Book ahead."
+            allHref={diningHref(ask, oneDay!)}
+            total={evening.length}
+          />
         ) : undefined
-      }
-      warm={
-        <LocalFavouriteStops
-          experience="christmas"
-          title="Warm up before or after"
-          stops={favouritesNear("christmas", origin, ask.km)}
-          className="pt-2"
-        />
       }
     />
   );
@@ -278,6 +276,14 @@ export async function ChristmasLights({
     : undefined;
   const tonight = days?.from === today && days.to === today;
   const pins = lightsNear(lights.pins, origin, ask.km, days);
+  const mapPoints = lights.pins
+    .filter(
+      (p) =>
+        p.status === "approved" &&
+        isLightDisplay(p.kind) &&
+        distanceKm(origin, { latitude: p.at.lat, longitude: p.at.lng }) <= 15,
+    )
+    .map((p) => p.at);
   const displays = [
     ...pins.popular,
     ...pins.on.filter((n) => !pins.popular.some((p) => p.pin.id === n.pin.id)),
@@ -313,21 +319,29 @@ export async function ChristmasLights({
         <Link
           href={mapHref}
           data-testid="lights-map-link"
-          className="group relative flex min-h-40 flex-col justify-end overflow-hidden rounded-[26px] bg-[#0b2a4a] p-5 text-white shadow-[0_12px_34px_rgba(11,42,74,0.35)]"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 18% 28%, rgba(255,217,138,0.55) 0 3px, transparent 4px), radial-gradient(circle at 62% 40%, rgba(255,120,120,0.6) 0 3px, transparent 4px), radial-gradient(circle at 80% 22%, rgba(140,220,255,0.6) 0 3px, transparent 4px), radial-gradient(circle at 40% 65%, rgba(255,217,138,0.5) 0 3px, transparent 4px), radial-gradient(circle at 75% 75%, rgba(255,217,138,0.25), transparent 45%)",
-          }}
+          className="group relative flex min-h-64 flex-col justify-end overflow-hidden rounded-[26px] bg-[#0b2a4a] p-5 text-white shadow-[0_12px_34px_rgba(11,42,74,0.35)]"
         >
-          <MapIcon className="mb-2 h-8 w-8 text-[#ffd98a]" aria-hidden />
-          <span className="ghad-display text-2xl leading-tight font-extrabold">
+          <MapPreview
+            centre={{ lat: origin.latitude, lng: origin.longitude }}
+            points={mapPoints}
+            label={`${mapPoints.length} displays pinned around ${townName}`}
+          />
+          <span
+            aria-hidden
+            className="absolute inset-0 bg-gradient-to-t from-[#06182c] via-[#06182c]/55 to-transparent"
+          />
+          <MapIcon
+            className="relative mb-2 h-8 w-8 text-[#ffd98a]"
+            aria-hidden
+          />
+          <span className="ghad-display relative text-2xl leading-tight font-extrabold">
             The Christmas Lights Map
           </span>
-          <span className="text-sm text-white/85">
+          <span className="relative text-sm text-white/85">
             Every display locals have pinned around {townName}, and Build My
             Lights Tour for a route of your own.
           </span>
-          <span className="mt-2 inline-flex items-center gap-1 font-semibold text-[#ffd98a]">
+          <span className="relative mt-2 inline-flex items-center gap-1 font-semibold text-[#ffd98a]">
             Open the map <ArrowRight className="h-4 w-4" aria-hidden />
           </span>
         </Link>
@@ -350,8 +364,9 @@ export async function ChristmasLights({
                     <span>
                       <span className="block font-bold">{d.title}</span>
                       <span className="text-sm text-[var(--gh-ink-soft)]">
-                        {d.stops.length} displays · about {driveLength(d)} ·{" "}
+                        {d.stops.length} stops · about {driveLength(d)} ·{" "}
                         {d.night === today ? "tonight" : shortDay(d.night)}
+                        <span className="block">({driveBreakdown(d)})</span>
                       </span>
                     </span>
                     <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />

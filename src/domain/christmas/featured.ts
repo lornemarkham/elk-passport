@@ -34,7 +34,12 @@ export interface FeaturedEvent {
   readonly cost: string;
   readonly details: readonly string[];
   /** The organiser's or press page the facts were checked against. */
-  readonly source: { readonly label: string; readonly href: string };
+  readonly source: {
+    readonly label: string;
+    readonly href: string;
+    /** The organiser's own site, or a news report about it. */
+    readonly kind: "official" | "press";
+  };
   /** Words that identify the same event in the Atlas feed. */
   readonly match: readonly string[];
   readonly image?: {
@@ -68,6 +73,7 @@ export const FROSTIVAL: FeaturedEvent = {
   source: {
     label: "Downtown Vernon Association",
     href: "https://www.downtownvernon.com/",
+    kind: "official",
   },
   match: ["frostival"],
   image: {
@@ -97,6 +103,7 @@ export const HOSPICE_LIGHT_UP: FeaturedEvent = {
   source: {
     label: "Vernon Morning Star, Nov 23",
     href: "https://vernonmorningstar.com/2026/11/23/lights-reflect-those-lost-at-north-okanagan-hospice/",
+    kind: "press",
   },
   match: ["lanterns of legacy", "nohs holiday light"],
 };
@@ -121,6 +128,7 @@ export const BETHLEHEM_STAR: FeaturedEvent = {
   source: {
     label: "Emmanuel Baptist Church",
     href: "https://www.emmanuelvernon.ca/ministries/bethlehem-star",
+    kind: "official",
   },
   match: ["bethlehem star"],
   image: {
@@ -154,6 +162,7 @@ export const SILVERSTAR_LIGHT_UP: FeaturedEvent = {
   source: {
     label: "SilverStar Mountain Resort",
     href: "https://www.skisilverstar.com/events-activities/all-events/christmas-light-up/",
+    kind: "official",
   },
   match: ["silverstar annual light up", "silver star annual light up"],
   image: {
@@ -188,6 +197,7 @@ export const NONA_LIGHTS: FeaturedEvent = {
   source: {
     label: "City of Vernon events",
     href: "https://www.vernon.ca/node/875921",
+    kind: "official",
   },
   match: ["nona lights", "john christmas light tour"],
 };

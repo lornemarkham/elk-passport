@@ -63,7 +63,6 @@ export function Finder({
   outage,
   lights,
   evening,
-  warm,
   withComingUp = false,
 }: {
   readonly data: FinderData;
@@ -81,8 +80,6 @@ export function Finder({
   readonly lights?: ReactNode;
   /** Dinner open that evening (a single day asked), rendered by the server. */
   readonly evening?: ReactNode;
-  /** A warm stop near the lights, rendered by the server. */
-  readonly warm?: ReactNode;
   /**
    * The page shows Today and Coming up above (an undated look, M1154): what
    * they show, for the same categories, is left out here so nothing is said
@@ -156,6 +153,20 @@ export function Finder({
         key={f.experience.id}
         find={f}
         origin={origin}
+        {...(youngest !== undefined ? { youngest } : {})}
+        {...(chosen ? { theme: chosen } : {})}
+      />
+    );
+  };
+  // Seasonal activities say so: no date is promised (M1179).
+  const seasonalCard = (f: Find) => {
+    const chosen = chosenOf(f);
+    return (
+      <FindCard
+        key={f.experience.id}
+        find={f}
+        origin={origin}
+        seasonal
         {...(youngest !== undefined ? { youngest } : {})}
         {...(chosen ? { theme: chosen } : {})}
       />
@@ -348,11 +359,15 @@ export function Finder({
       {later && view.seasonal.length > 0 && (
         <Shelf
           id="seasonal"
-          kicker="Any day this season"
-          title="Seasonal favourites"
-          line="Rinks, hills and places that are part of the season. Their days aren't listed, so check before you go."
+          kicker={dated ? `Open ${said(when)}` : "Any day this season"}
+          title={dated ? "Seasonal activities" : "Seasonal favourites"}
+          line={
+            dated
+              ? `Rinks, hills and places whose stated hours or season include ${said(when)}. Not events — check opening times before you go.`
+              : "Rinks, hills and places that are part of the season. Their days aren't listed, so check before you go."
+          }
           finds={view.seasonal}
-          card={card}
+          card={seasonalCard}
           open={open.has("seasonal")}
           onAll={() => openAll("seasonal")}
         />
@@ -372,29 +387,16 @@ export function Finder({
       )}
 
       {later && view.maybe.length > 0 && (
-        <details
-          className="rounded-[24px] bg-white/60 p-4 ring-1 ring-black/5"
-          data-testid="shelf-maybe"
-        >
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-            <span className="ghad-display text-xl font-extrabold">
-              Might be on {said(when)}{" "}
-              <span className="text-[var(--gh-ink-soft)]">
-                {view.maybe.length}
-              </span>
-            </span>
-            <span className="shrink-0 text-sm font-semibold underline underline-offset-4">
-              Show
-            </span>
-          </summary>
-          <p className="mt-1 text-base text-[var(--gh-ink-soft)]">
-            Nearby, but their listings don&apos;t confirm these days. Check
-            before you go.
-          </p>
-          <div className={`mt-4 ${CARD_GRID}`}>
-            {view.maybe.slice(0, MORE).map(card)}
-          </div>
-        </details>
+        <Shelf
+          id="maybe"
+          kicker="Seasonal and ongoing"
+          title="More winter adventures"
+          line="These listings don't confirm a particular day, so they aren't offered as on for one. Check their dates and hours before you go."
+          finds={view.maybe}
+          card={seasonalCard}
+          open={open.has("maybe")}
+          onAll={() => openAll("maybe")}
+        />
       )}
 
       {data.unplacedFinds.length > 0 && (
@@ -415,8 +417,6 @@ export function Finder({
           </div>
         </Section>
       )}
-
-      {showLights && warm}
 
       <HowWeChose data={data} ask={ask} townName={townName} />
     </div>

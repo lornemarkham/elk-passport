@@ -1,14 +1,12 @@
 import type { ReactNode } from "react";
-import { CalendarDays, MapPin, Navigation, Ticket } from "lucide-react";
+import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { BethlehemStar } from "./BethlehemStar";
+import { FeaturedActions } from "./FeaturedActions";
 import {
   featuredAt,
   isOnNow,
   type FeaturedEvent,
 } from "@/domain/christmas/featured";
-
-const maps = (q: string) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`;
 
 function Facts({ e }: { readonly e: FeaturedEvent }) {
   return (
@@ -31,26 +29,15 @@ function Facts({ e }: { readonly e: FeaturedEvent }) {
   );
 }
 
-function Links({ e }: { readonly e: FeaturedEvent }) {
+function Links({
+  e,
+  tone,
+}: {
+  readonly e: FeaturedEvent;
+  readonly tone?: "light" | "dark";
+}) {
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-      <a
-        href={maps(e.directionsQuery)}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex min-h-11 items-center gap-1.5 font-semibold underline underline-offset-4"
-      >
-        <Navigation className="h-4 w-4" aria-hidden /> Directions
-      </a>
-      <a
-        href={e.source.href}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 opacity-80"
-      >
-        Details: {e.source.label}
-      </a>
-    </div>
+    <FeaturedActions event={e} {...(tone ? { tone } : {})} className="mt-3" />
   );
 }
 
@@ -91,9 +78,7 @@ function Headline({ e }: { readonly e: FeaturedEvent }) {
             <li key={d}>{d}</li>
           ))}
         </ul>
-        <div className="[&_a]:text-white">
-          <Links e={e} />
-        </div>
+        <Links e={e} tone="dark" />
       </div>
     </article>
   );

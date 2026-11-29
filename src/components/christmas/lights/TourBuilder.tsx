@@ -12,6 +12,7 @@ import {
   Play,
   Plus,
   Printer,
+  Repeat,
   Save,
   Share2,
   X,
@@ -48,6 +49,13 @@ import {
   type Area,
 } from "@/domain/christmas/lights/areas";
 import { priorMean } from "@/domain/christmas/lights/rank";
+import {
+  REFRESH_EMOJI,
+  REFRESH_LABEL,
+  openingOn,
+  suggestAlong,
+  type Refresh,
+} from "@/domain/christmas/lights/refresh";
 import { LightsMap } from "./LightsMap";
 import { Stars } from "./Rate";
 import { TourGo } from "./TourGo";
@@ -86,6 +94,7 @@ type Where =
 export function TourBuilder({
   pins,
   festive,
+  refreshments = [],
   today,
   link,
   signedIn,
@@ -93,6 +102,8 @@ export function TourBuilder({
 }: {
   readonly pins: readonly PinView[];
   readonly festive: readonly Festive[];
+  /** Somewhere warm to stop — offered near the route, never required. */
+  readonly refreshments?: readonly Refresh[];
   readonly today: string;
   readonly link: TourLink | null;
   readonly signedIn: boolean;
@@ -151,8 +162,20 @@ export function TourBuilder({
         kind: "atlas",
         label: "Event listing",
       });
+    for (const r of refreshments)
+      m.set(r.id, {
+        id: r.id,
+        name: r.name,
+        at: r.at,
+        kind: "refreshment",
+        label: REFRESH_LABEL[r.kind],
+      });
     return m;
-  }, [pins, festive]);
+  }, [pins, festive, refreshments]);
+  const refreshById = useMemo(
+    () => new Map(refreshments.map((r) => [r.id, r])),
+    [refreshments],
+  );
   const pinById = useMemo(() => new Map(pins.map((p) => [p.id, p])), [pins]);
   const prior = useMemo(() => priorMean(pins), [pins]);
 
@@ -295,7 +318,52 @@ export function TourBuilder({
     .filter(({ m }) => m <= REACH_KM[mode] * 600)
     .sort((a, b) => a.m - b.m)
     .slice(0, 4);
-  const firstStop = stops[0];
+  // Warm stops near the actual route, open (or not known shut) that night.
+  const lightStops = stops.filter((s) => s.kind !== "refreshment");
+  const warmHave = new Set(stops.map((s) => s.id));
+  const warmSuggestions =
+    stops.length > 0
+      ? suggestAlong(
+          from,
+          stops.map((s) => s.at),
+          refreshments,
+          day,
+          { have: warmHave, limit: 4 },
+        )
+      : [];
+  /** Swap a warm stop for the next-best one near the same place in the route. */
+  const swapWarm = (id: string) => {
+    if (!tourIds) return;
+    const at = tourIds.indexOf(id);
+    const without = stops.filter((s) => s.id !== id);
+    const alt = suggestAlong(
+      from,
+      without.map((s) => s.at),
+      refreshments,
+      day,
+      { have: new Set([...warmHave]), limit: 8 },
+    ).sort(
+      (a, b) =>
+        metres(all.get(id)!.at, a.refresh.at) -
+        metres(all.get(id)!.at, b.refresh.at),
+    )[0];
+    if (!alt) {
+      setSay("No other open stop near this route to swap to.");
+      return;
+    }
+    const next = [...tourIds];
+    next[at] = alt.refresh.id;
+    setTourIds(next);
+    setSay(null);
+  };
+  const addWarm = (sg: { refresh: Refresh; at: number }) => {
+    if (!tourIds) return;
+    const idsNow = stops.map((s) => s.id);
+    const next = [...idsNow];
+    next.splice(sg.at, 0, sg.refresh.id);
+    setTourIds(next);
+  };
+  const firstStop = lightStops[0];
   const evening = firstStop
     ? `/christmas/itinerary?${new URLSearchParams({
         say:
@@ -356,7 +424,7 @@ export function TourBuilder({
 
   async function save() {
     setSaving(true);
-    writeStash(stops.map((s) => s.id));
+    writeStash(lightStops.map((s) => s.id));
     const r = await send("/christmas/api/lights/tour", {
       title,
       day,
@@ -664,6 +732,13 @@ export function TourBuilder({
               {tour.km} km {mode === "walk" ? "on foot" : "of driving"} ·{" "}
               {clockText(tour.minutes)} in all
             </p>
+            <p
+              className="mt-0.5 text-sm text-white/80"
+              data-testid="tour-arithmetic"
+            >
+              {clockText(tour.travel)} {mode === "walk" ? "walking" : "driving"}{" "}
+              + {clockText(tour.viewing)} at the stops
+            </p>
             {tour.over ? (
               <p
                 className="mt-2 rounded-xl bg-[#b3242f] px-3 py-2 font-bold"
@@ -695,7 +770,12 @@ export function TourBuilder({
             markers={stops.map((s, i) => ({
               id: s.id,
               at: s.at,
-              emoji: s.kind === "atlas" ? "🎁" : KIND_EMOJI[s.kind],
+              emoji:
+                s.kind === "atlas"
+                  ? "🎁"
+                  : s.kind === "refreshment"
+                    ? REFRESH_EMOJI[refreshById.get(s.id)?.kind ?? "coffee"]
+                    : KIND_EMOJI[s.kind],
               label: `${i + 1}. ${s.name}`,
               n: i + 1,
             }))}
@@ -723,7 +803,8 @@ export function TourBuilder({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="font-extrabold">
-                      {t.stop.id.startsWith("atlas:") ? (
+                      {t.stop.id.startsWith("atlas:") ||
+                      t.stop.kind === "refreshment" ? (
                         t.stop.name
                       ) : (
                         <Link
@@ -735,11 +816,21 @@ export function TourBuilder({
                       )}
                     </p>
                     <p className="text-sm text-[#3d4a43]">
-                      {p ? placeLabel(p) : "Festive stop"} ·{" "}
-                      {clockText(t.leg.minutes)}{" "}
-                      {mode === "walk" ? "walk" : "drive"} · see it ~{t.stay}{" "}
-                      min
+                      {p
+                        ? placeLabel(p)
+                        : t.stop.kind === "refreshment"
+                          ? `${REFRESH_EMOJI[refreshById.get(t.stop.id)?.kind ?? "coffee"]} ${t.stop.label} (optional)`
+                          : "Festive stop"}{" "}
+                      · {clockText(t.leg.minutes)}{" "}
+                      {mode === "walk" ? "walk" : "drive"} ·{" "}
+                      {t.stop.kind === "refreshment" ? "stop" : "see it"} ~
+                      {t.stay} min
                     </p>
+                    {t.stop.kind === "refreshment" && (
+                      <p className="text-xs text-[#3d4a43]">
+                        {openingOn(refreshById.get(t.stop.id) ?? {}, day).text}
+                      </p>
+                    )}
                     {p && <Stars rating={p.rating} />}
                   </div>
                   <div className="flex shrink-0 flex-col gap-1 sm:flex-row print:hidden">
@@ -762,6 +853,17 @@ export function TourBuilder({
                     >
                       <ArrowDown className="h-4 w-4" aria-hidden />
                     </button>
+                    {t.stop.kind === "refreshment" && (
+                      <button
+                        type="button"
+                        onClick={() => swapWarm(t.stop.id)}
+                        aria-label={`Swap ${t.stop.name} for another stop`}
+                        className="rounded-full p-2 ring-1 ring-[#0f3b2b]/15"
+                        data-testid="stop-swap"
+                      >
+                        <Repeat className="h-4 w-4" aria-hidden />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
@@ -867,6 +969,50 @@ export function TourBuilder({
             </p>
           )}
 
+          {warmSuggestions.length > 0 && (
+            <section className="print:hidden" data-testid="warm-stops">
+              <h3 className="ghad-display text-xl font-extrabold text-white">
+                Warm up on the way
+              </h3>
+              <p className="mt-1 text-sm text-white/75">
+                Optional — near your route and not known to be closed that
+                night. Add one, or swap it later.
+              </p>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {warmSuggestions.map((sg) => (
+                  <li key={sg.refresh.id}>
+                    <button
+                      type="button"
+                      onClick={() => addWarm(sg)}
+                      className="flex w-full items-center gap-3 rounded-[18px] bg-white/10 p-3 text-left text-white hover:bg-white/20"
+                      data-testid="add-warm"
+                    >
+                      <Plus
+                        className="h-5 w-5 shrink-0 text-[#ffd98a]"
+                        aria-hidden
+                      />
+                      <span>
+                        <span className="block font-bold">
+                          {REFRESH_EMOJI[sg.refresh.kind]} {sg.refresh.name}
+                        </span>
+                        <span className="text-sm text-white/75">
+                          {REFRESH_LABEL[sg.refresh.kind]}
+                          {sg.refresh.favourite ? " · our pick" : ""} ·{" "}
+                          {sg.offRoute < 100
+                            ? "on the route"
+                            : `${(sg.offRoute / 1000).toFixed(1)} km off the route`}
+                        </span>
+                        <span className="block text-xs text-white/70">
+                          {sg.refresh.line ?? sg.opening.text}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {nearbyExtras.length > 0 && (
             <section className="print:hidden">
               <h3 className="ghad-display text-xl font-extrabold text-white">
@@ -888,7 +1034,7 @@ export function TourBuilder({
                       <span>
                         <span className="block font-bold">{c.name}</span>
                         <span className="text-sm text-white/75">
-                          {c.kind === "atlas"
+                          {c.kind === "atlas" || c.kind === "refreshment"
                             ? "Festive stop"
                             : KIND_LABEL[c.kind]}{" "}
                           · {(m / 1000).toFixed(1)} km away
