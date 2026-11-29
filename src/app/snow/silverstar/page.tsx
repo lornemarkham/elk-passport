@@ -68,6 +68,7 @@ export default async function SilverStarPage() {
         request: "",
       })),
       atlasMountain(mountain.id).catch(() => ({
+        route: "fault" as const,
         today: null,
         village: null,
         directory: null,
@@ -150,11 +151,15 @@ export default async function SilverStarPage() {
                   ))}
                 </ul>
               )}
-              <p className="text-sm opacity-75">
+              <p
+                className="text-sm opacity-75"
+                data-testid="silverstar-live-pending"
+              >
                 <Source kind="missing">snowfall, lifts, runs, trail map</Source>{" "}
-                SilverStar renders these in its own page, which Passport cannot
-                read, so they are one tap away rather than copied here. Passport
-                shows no figure it did not read.
+                {mt.route === "not-yet"
+                  ? "Live conditions from Atlas arrive soon. Until then they are one tap away on SilverStar's own pages."
+                  : "Atlas isn't answering for the mountain right now, so they are one tap away on SilverStar's own pages."}{" "}
+                Passport shows no figure it did not read.
               </p>
             </>
           )}

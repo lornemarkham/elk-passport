@@ -24,7 +24,8 @@ const cm = (n: number | undefined) => (n === undefined ? "—" : `${n} cm`);
 /**
  * **The mountain today, from Atlas.** Snow, lifts, trails, the forecast, the
  * cameras, the maps and the terrain — each live number beside when it was
- * read. Atlas does the freshness; this only words it.
+ * read. Atlas judges freshness; Passport re-checks it on its own clock, so a
+ * cached answer can only grow older, and words it.
  */
 export function MountainTodaySection({
   today,
@@ -44,7 +45,16 @@ export function MountainTodaySection({
         {today.live.note ? ` ${today.live.note}` : ""}
       </p>
       {line.kind !== "missing" && (
-        <Card className="space-y-3" data-testid="silverstar-conditions">
+        <Card
+          className="space-y-3"
+          data-testid="silverstar-conditions"
+          data-reading={line.kind === "live" ? "fresh" : "stale"}
+        >
+          {line.kind === "stale" && (
+            <p className="text-sm font-bold">
+              Stale reading: these were the numbers then, not now.
+            </p>
+          )}
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
               <dt className="text-xs font-bold uppercase opacity-70">Base</dt>
@@ -96,9 +106,13 @@ export function MountainTodaySection({
           )}
         </Card>
       )}
-      {today.live.forecast.length > 0 && (
+      {line.kind !== "missing" && today.live.forecast.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-lg font-bold">Forecast</h3>
+          <h3 className="text-lg font-bold">
+            {line.kind === "stale"
+              ? "Forecast, from the stale reading"
+              : "Forecast"}
+          </h3>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {today.live.forecast.map((d) => (
               <li key={d.day}>

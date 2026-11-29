@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  ageText,
+  liveStateNow,
   openText,
   readDirectory,
   readMountain,
@@ -54,14 +56,53 @@ describe("readMountain", () => {
 });
 
 describe("readingLine", () => {
+  const at = "2026-11-29T05:48:44.543Z";
+  const soon = new Date("2026-11-29T06:00:00Z");
+  const later = new Date("2026-11-29T09:00:00Z");
   it("says fresh, stale and missing differently", () => {
-    const at = "2026-11-29T05:48:44.543Z";
-    expect(readingLine({ state: "fresh", readAt: at }).kind).toBe("live");
-    const stale = readingLine({ state: "stale", readAt: at });
+    expect(readingLine({ state: "fresh", readAt: at }, soon).kind).toBe("live");
+    const stale = readingLine({ state: "stale", readAt: at }, soon);
+    expect(stale.kind).toBe("stale");
     expect(stale.text).toMatch(/^As of /);
-    expect(stale.text).not.toMatch(/now/i);
-    expect(readingLine({ state: "unavailable" }).kind).toBe("missing");
-    expect(readingLine({ state: "fresh" }).kind).toBe("missing");
+    expect(stale.text).not.toMatch(/\bnow\b/i);
+    expect(readingLine({ state: "unavailable" }, soon).kind).toBe("missing");
+    expect(readingLine({ state: "fresh" }, soon).kind).toBe("missing");
+    expect(readingLine({ state: "fresh", readAt: "garbage" }, soon).kind).toBe(
+      "missing",
+    );
+  });
+  it("gives the reading's age", () => {
+    expect(readingLine({ state: "fresh", readAt: at }, soon).text).toContain(
+      "(11 min ago)",
+    );
+    expect(readingLine({ state: "stale", readAt: at }, later).text).toContain(
+      "(3 h ago)",
+    );
+  });
+  it("calls a reading Atlas said was fresh stale once it is past 90 minutes", () => {
+    const head = { state: "fresh" as const, readAt: at };
+    expect(liveStateNow(head, new Date("2026-11-29T07:18:00Z"))).toBe("fresh");
+    expect(liveStateNow(head, new Date("2026-11-29T07:20:00Z"))).toBe("stale");
+    expect(readingLine(head, later).kind).toBe("stale");
+  });
+  it("never makes a stale reading fresh again", () => {
+    expect(liveStateNow({ state: "stale", readAt: at }, soon)).toBe("stale");
+  });
+  it("reads the fixture's own reading as stale on a later clock", () => {
+    const m = readMountain(overview, webcams)!;
+    expect(readingLine(m.live, later).kind).toBe("stale");
+  });
+});
+
+describe("ageText", () => {
+  const at = "2026-11-29T05:00:00Z";
+  it.each([
+    ["2026-11-29T05:00:20Z", "just now"],
+    ["2026-11-29T05:42:00Z", "42 min ago"],
+    ["2026-11-29T08:10:00Z", "3 h ago"],
+    ["2026-12-02T05:00:00Z", "3 days ago"],
+  ])("at %s says %s", (now, text) => {
+    expect(ageText(at, new Date(now))).toBe(text);
   });
 });
 
