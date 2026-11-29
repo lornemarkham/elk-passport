@@ -137,6 +137,35 @@ owner's step 1–7 tonight.
 - "SilverStar" (one word) is now an alias of the Silver Star town in
   `towns.ts`, so every experience that reads towns understands it.
 
+## Production check (M1225, 2026-11-29)
+
+Tested from outside on gohaveaday.com at 1280 and 390 px wide (Chromium; voice
+by a scripted recogniser; no real microphone). Put right and shipped:
+
+- "The second one" said on its own was read as a new search; it now opens
+  the second card (as "that second one looks great" already did).
+- "Something closer" and "nothing outdoors" answered word for word as the
+  search before them; the reply now starts with what changed
+  ("Closer — within 15 km: …", "Indoors: …").
+- "Build me an evening" ignored "nothing outdoors" (parks at 8 pm) and what
+  had been saved; the plan now keeps both. A saved event that isn't on that
+  day is left out, and the plan says so.
+- "Is they more into animals…" → "Are they…".
+- The plan/cards map never drew in production ("Worker failed to load"):
+  `StopsMap` now points MapLibre at the same-origin worker the lights map
+  uses. This also fixes the map in the adventure journey.
+- "Christmassy" with fewer than three Christmas things near offered a jazz
+  club and arenas; it now offers what Atlas ties to Christmas, even one, and
+  says so when there is none.
+- A turn still out after 1.5 s says "Asking Atlas…". The first answer for a
+  new child's age (or a cold server) is Atlas's whole corpus read, measured at
+  10–18 s in production; later turns run in about 0.4 s.
+
+Seen and **not** changed: production has no `OPENAI_API_KEY` (every turn's
+meter says `by: words`, `model: null`), so the model-grounded replies of M1202
+are not live — words only; the home page `/` logs mixed-content image warnings
+and a React hydration error (#418), which are outside this Lab.
+
 ## Honest limits
 
 - Atlas holds almost no prices or menus; "cheaper" can only prefer places
