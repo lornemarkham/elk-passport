@@ -21,6 +21,7 @@ import {
   dateChoices,
   isStaleFact,
   liftHoursOn,
+  openingDay,
   resortFacts,
   seasonOn,
 } from "./resorts";
@@ -31,12 +32,7 @@ const facts = resortFacts("silverstar")!;
 describe("resort facts: published, quoted, dated", () => {
   it("every published value carries its quote, an https source and a check date", () => {
     const s = facts.season!;
-    for (const f of [
-      s.opens,
-      s.closes!,
-      facts.liftHours!,
-      facts.statusWhenChecked!,
-    ]) {
+    for (const f of [s.opens, s.closes!, facts.liftHours!]) {
       expect(f.quote.length).toBeGreaterThan(5);
       expect(f.source).toMatch(/^https:\/\/(www|shop)\.skisilverstar\.com/);
       expect(f.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -46,13 +42,13 @@ describe("resort facts: published, quoted, dated", () => {
 
   it("opening weekend is offered only from a published opening day", () => {
     const withFacts = dateChoices(TODAY, facts);
-    // Alpine opening Fri 27 Nov → opening weekend is Sat 28 Nov.
-    expect(withFacts[0]).toMatchObject({ key: "opening", date: "2026-11-28" });
-    expect(withFacts[0].because).toContain("November 27, 2026");
+    // Alpine opening Fri 4 Dec → opening weekend is Sat 5 Dec.
+    expect(withFacts[0]).toMatchObject({ key: "opening", date: "2026-12-05" });
+    expect(withFacts[0].because).toContain("December 4, 2026");
     const none = dateChoices(TODAY, resortFacts("whistler-blackcomb"));
     expect(none.map((c) => c.key)).toEqual(["this-weekend", "next-weekend"]);
     // Once opening day is past, it stops being offered.
-    expect(dateChoices("2026-12-01", facts).map((c) => c.key)).not.toContain(
+    expect(dateChoices("2026-12-08", facts).map((c) => c.key)).not.toContain(
       "opening",
     );
   });
@@ -69,15 +65,39 @@ describe("resort facts: published, quoted, dated", () => {
 
   it("says whether a date is inside the published season, and how old the fact is", () => {
     expect(seasonOn(facts, "2026-11-20")).toBe("before");
-    expect(seasonOn(facts, "2026-11-28")).toBe("open");
+    expect(seasonOn(facts, "2026-11-28")).toBe("before");
+    expect(seasonOn(facts, "2026-12-05")).toBe("open");
     expect(seasonOn(facts, "2027-05-01")).toBe("after");
     expect(seasonOn(undefined, "2026-11-28")).toBe("unknown");
     expect(checkedWords("2026-11-08", TODAY)).toBe("checked today");
     expect(checkedWords("2026-11-05", TODAY)).toBe("checked 3 days ago");
     expect(isStaleFact("2026-11-08", "2026-12-01")).toBe(true);
-    expect(liftHoursOn(facts, "2026-12-01")?.value.from).toBe("09:00");
+    expect(liftHoursOn(facts, "2026-12-05")?.value.from).toBe("09:00");
     expect(liftHoursOn(facts, "2027-02-10")).toBeUndefined();
     expect(liftHoursOn(facts, "2026-11-14")).toBeUndefined(); // before opening
+  });
+
+  it("a live reading that moved the opening day wins over the published one", () => {
+    // Atlas read the resort's report after the published date moved.
+    expect(openingDay(facts, "2027-01-08")).toEqual({
+      value: "2027-01-08",
+      from: "live",
+      publishedWas: "2026-12-04",
+    });
+    expect(openingDay(facts, "2026-12-04")).toEqual({
+      value: "2026-12-04",
+      from: "published",
+    });
+    expect(openingDay(facts, undefined)).toEqual({
+      value: "2026-12-04",
+      from: "published",
+    });
+    // Not a date: never read as one.
+    expect(openingDay(facts, "early December")).toEqual({
+      value: "2026-12-04",
+      from: "published",
+    });
+    expect(openingDay(undefined, "2026-12-04")).toBeUndefined();
   });
 });
 
@@ -88,7 +108,7 @@ describe("the ask: one sentence, read by rules", () => {
   it("reads the mission's sentence exactly", () => {
     const ask = readAsk(SENTENCE, TODAY);
     expect(ask.mountain?.id).toBe("silverstar");
-    expect(ask.date).toMatchObject({ key: "opening", date: "2026-11-28" });
+    expect(ask.date).toMatchObject({ key: "opening", date: "2026-12-05" });
     expect(ask.crew).toEqual({ ski: 2, snowboard: 1, apres: 1 });
     expect(ask.total).toBe(4);
     expect(askLine(ask)).toEqual([
@@ -182,7 +202,7 @@ function crewDay(): SnowDay {
   add("dee", "Dee", "apres");
   const r = applyAction(
     d,
-    { type: "when", date: "2026-11-28", meetTime: "07:30" },
+    { type: "when", date: "2026-12-05", meetTime: "07:30" },
     NOW,
   );
   return r.ok ? r.day : d;

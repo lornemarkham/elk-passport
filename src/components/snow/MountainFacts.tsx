@@ -7,6 +7,7 @@ import {
   dateChoices,
   isStaleFact,
   liftHoursOn,
+  openingDay,
   seasonOn,
   type ResortFacts,
 } from "@/domain/snow/resorts";
@@ -25,16 +26,20 @@ export const dayWords = (ymd: string) =>
 /**
  * **What the resort has published — quoted, linked and dated.** Opening
  * dates are the resort's plan with its own caveat; status is what its page
- * said when Passport last read it, never "now".
+ * said when Passport last read it, never "now". When Atlas's live reading
+ * names a different opening day, that day leads and the move is said.
  */
 export function ResortFactsCard({
   mountain,
   facts,
   today,
+  liveOpening,
 }: {
   mountain?: Mountain;
   facts?: ResortFacts;
   today: string;
+  /** `YYYY-MM-DD` from the live mountain reading, when Atlas answered. */
+  liveOpening?: string;
 }) {
   if (!mountain)
     return (
@@ -64,6 +69,7 @@ export function ResortFactsCard({
   const status = facts.statusWhenChecked;
   const hours = facts.liftHours;
   const old = s && isStaleFact(s.opens.checked, today);
+  const opening = openingDay(facts, liveOpening);
   return (
     <div className="space-y-3 text-sm" data-testid="resort-facts">
       <div className="flex flex-wrap gap-2">
@@ -83,8 +89,14 @@ export function ResortFactsCard({
             {s.label}
           </p>
           <p className="text-lg font-extrabold" data-testid="opening-day">
-            Opening day {dayWords(s.opens.value)}
+            Opening day {dayWords(opening?.value ?? s.opens.value)}
           </p>
+          {opening?.from === "live" && (
+            <p className="text-xs font-semibold" data-testid="opening-moved">
+              From today&apos;s mountain report. {mountain.name} had published{" "}
+              {dayWords(opening.publishedWas)}; the date has moved since.
+            </p>
+          )}
           <p className={styles.muted}>
             “{s.opens.quote}”
             {s.also?.map((a) => ` · “${a.date.quote}”`).join("")}

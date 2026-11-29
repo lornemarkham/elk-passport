@@ -183,6 +183,7 @@ export default async function SilverStarPage() {
               mountain={mountain}
               facts={facts}
               today={today()}
+              liveOpening={mt.today?.season?.alpineOpening}
             />
           </Card>
           {facts && (

@@ -93,26 +93,28 @@ export const RESORTS: readonly ResortFacts[] = [
     },
     season: {
       label: "Winter 2026/27",
+      // Re-read 2026-11-29 (M1225): SilverStar moved Alpine opening from
+      // November 27 to December 4 and Nordic from November 20 to 25.
       opens: {
-        value: "2026-11-27",
-        quote: "Alpine Opening Day: November 27, 2026",
+        value: "2026-12-04",
+        quote: "Alpine Opening Day: December 4, 2026",
         source: `${SS}/the-mountain/hours-of-operation/`,
-        checked: "2026-11-08",
+        checked: "2026-11-29",
       },
       closes: {
         value: "2027-04-04",
         quote: "Alpine Closing Day: April 4, 2027",
         source: `${SS}/the-mountain/hours-of-operation/`,
-        checked: "2026-11-08",
+        checked: "2026-11-29",
       },
       also: [
         {
           label: "Nordic opening day",
           date: {
-            value: "2026-11-20",
-            quote: "Nordic Opening Day: November 20, 2026",
+            value: "2026-11-25",
+            quote: "Nordic Opening Day: November 25, 2026",
             source: `${SS}/the-mountain/hours-of-operation/`,
-            checked: "2026-11-08",
+            checked: "2026-11-29",
           },
         },
       ],
@@ -123,15 +125,10 @@ export const RESORTS: readonly ResortFacts[] = [
       value: { from: "09:00", to: "16:00", until: "2027-01-31" },
       quote: "Opening Day to January 31: 9:00am - 4:00pm",
       source: `${SS}/the-mountain/hours-of-operation/`,
-      checked: "2026-11-08",
+      checked: "2026-11-29",
     },
-    statusWhenChecked: {
-      value: "Currently Closed",
-      quote:
-        "Currently Closed. We are currently preparing for the winter season! See our tentative opening dates below.",
-      source: `${SS}/the-mountain/hours-of-operation/`,
-      checked: "2026-11-08",
-    },
+    // The "Currently Closed" line was gone from the hours page on
+    // 2026-11-29; today's lifts come from Atlas's live reading instead.
     listsOnSite: {
       dining: [
         "The Red Antler",
@@ -329,6 +326,25 @@ export function seasonOn(
   if (date < s.opens.value) return "before";
   if (s.closes && date > s.closes.value) return "after";
   return "open";
+}
+
+/**
+ * **The opening day to show.** The published one, unless Atlas's live reading
+ * of the resort's report names a different `YYYY-MM-DD`: then the live date
+ * wins and the published one is kept so the page can say it moved.
+ */
+export function openingDay(
+  facts: ResortFacts | undefined,
+  live: string | undefined,
+):
+  | { value: string; from: "published" }
+  | { value: string; from: "live"; publishedWas: string }
+  | undefined {
+  const published = facts?.season?.opens.value;
+  if (!published) return undefined;
+  if (live && /^\d{4}-\d{2}-\d{2}$/.test(live) && live !== published)
+    return { value: live, from: "live", publishedWas: published };
+  return { value: published, from: "published" };
 }
 
 /** The lift hours that apply on a date, when the resort published them. */

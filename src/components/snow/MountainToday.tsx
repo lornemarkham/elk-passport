@@ -20,6 +20,15 @@ const ChipLink = ({ href, children }: { href: string; children: string }) => (
 );
 
 const cm = (n: number | undefined) => (n === undefined ? "—" : `${n} cm`);
+/** "2026-12-04" → "Fri, Dec 4"; anything that isn't a date stays as Atlas wrote it. */
+const ymdWords = (v: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(v)
+    ? new Date(`${v}T12:00:00`).toLocaleDateString("en-CA", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      })
+    : v;
 
 /**
  * **The mountain today, from Atlas.** Snow, lifts, trails, the forecast, the
@@ -79,7 +88,7 @@ export function MountainTodaySection({
           </p>
           {today.season?.alpineOpening && (
             <p className="text-sm opacity-80">
-              Alpine opening {today.season.alpineOpening}
+              Alpine opening {ymdWords(today.season.alpineOpening)}
               {today.season.label?.includes("tentative") ? " (tentative)" : ""}
               {today.season.nightSkiing
                 ? ` · night skiing ${today.season.nightSkiing}`
