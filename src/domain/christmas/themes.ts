@@ -115,8 +115,8 @@ export const THEMES: readonly ChristmasTheme[] = [
   },
   {
     id: "food",
-    label: "Festive food",
-    line: "Christmas dinners, egg nog, gingerbread and festive bars.",
+    label: "Food & Drink",
+    line: "Restaurants, pubs and cafés — and the Christmas dinners, egg nog and festive menus among them.",
     emoji: "🍪",
     called:
       /\b(dinners?|brunch|lunch|feast|tea|cookies?|baking|menus?|bar|nog|gingerbread|cider|wine|treats|yule log|tourti\w+|chocolate|caf[ée]s?|coffee|restaurants?|bistro|bakery|bakeries|pub|winery|brewery|eatery|kitchen|dining|tasting)\b/i,

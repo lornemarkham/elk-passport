@@ -141,12 +141,14 @@ export function DiningCard({ dining }: { readonly dining: Dining }) {
 export function DiningRow({
   stops,
   heading,
+  kicker = "Make an evening of it",
   line,
   allHref,
   total,
 }: {
   readonly stops: readonly Dining[];
   readonly heading: string;
+  readonly kicker?: string;
   readonly line: string;
   readonly allHref: string;
   readonly total: number;
@@ -155,7 +157,7 @@ export function DiningRow({
     <div data-testid="shelf-evening" className="scroll-mt-24">
       <DiscoveryRow
         id="evening"
-        kicker="Make an evening of it"
+        kicker={kicker}
         title={heading}
         line={line}
         viewAll={{ href: allHref, label: `View all ${total} restaurants` }}

@@ -27,7 +27,7 @@ import {
   writeAsk,
   type Ask,
 } from "@/domain/christmas/discover";
-import { featuredAt, inNorthOkanagan } from "@/domain/christmas/featured";
+import { featuredFor } from "@/domain/christmas/featured";
 import { newYearInView } from "@/domain/christmas/finder";
 import {
   daysUntil,
@@ -135,8 +135,7 @@ export default async function ChristmasPage({
   const place = writeAsk({ at: ask.at, km: ask.km });
   const q = place ? `?${place}` : "";
   const now = new Date();
-  const northOkanagan = inNorthOkanagan(ask.at);
-  const featuredToday = northOkanagan && featuredAt(now).tonight.length > 0;
+  const featuredToday = featuredFor(now, ask).tonight.length > 0;
   const newYearNear = newYearInView({ themes: [] }, today);
   const dated = Boolean(ask.from || ask.to);
   // A mood sets Explore's categories — the same filter as its chips — and
@@ -234,7 +233,7 @@ export default async function ChristmasPage({
                 <HappeningToday
                   now={now}
                   townName={townName}
-                  local={northOkanagan}
+                  ask={ask}
                   also={
                     <Suspense fallback={null}>
                       <AlsoToday
@@ -247,7 +246,7 @@ export default async function ChristmasPage({
                 />
 
                 {/* 3. Don't miss this Christmas — the Bethlehem Star first. */}
-                {northOkanagan && <DontMiss now={now} />}
+                <DontMiss now={now} ask={ask} />
 
                 {/* 4. Coming up — an undated look around only. */}
                 {!dated && (

@@ -3,8 +3,9 @@ import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { BethlehemStar } from "./BethlehemStar";
 import { FeaturedActions } from "./FeaturedActions";
 import {
-  featuredAt,
+  featuredFor,
   isOnNow,
+  type FeaturedAsk,
   type FeaturedEvent,
 } from "@/domain/christmas/featured";
 
@@ -233,16 +234,16 @@ function Showcase({
 export function HappeningToday({
   now,
   townName,
-  local = true,
+  ask,
   also,
 }: {
   readonly now: Date;
   readonly townName: string;
-  /** Whether the featured events are near this town at all. */
-  readonly local?: boolean;
+  /** The visitor's place, days, distance and categories (M1184). */
+  readonly ask: FeaturedAsk;
   readonly also?: ReactNode;
 }) {
-  const [head, ...rest] = local ? featuredAt(now).tonight : [];
+  const [head, ...rest] = featuredFor(now, ask).tonight;
   if (!head && !also) return null;
   return (
     <section
@@ -288,8 +289,14 @@ export const TODAY_H2 =
  * today SilverStar's Light Up — each with the organiser's picture where there
  * is one. Ended events leave on their own.
  */
-export function DontMiss({ now }: { readonly now: Date }) {
-  const { soon, star } = featuredAt(now);
+export function DontMiss({
+  now,
+  ask,
+}: {
+  readonly now: Date;
+  readonly ask: FeaturedAsk;
+}) {
+  const { soon, star } = featuredFor(now, ask);
   if (soon.length === 0 && !star) return null;
   return (
     <section
@@ -303,7 +310,7 @@ export function DontMiss({ now }: { readonly now: Date }) {
       >
         Don&apos;t miss this Christmas
       </h2>
-      <BethlehemStar now={now} />
+      {star && <BethlehemStar star={star} />}
       {soon.length > 0 && (
         <div data-testid="featured-soon" className="space-y-4">
           {soon.map((e) => (

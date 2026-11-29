@@ -63,6 +63,7 @@ export function Finder({
   outage,
   lights,
   evening,
+  eveningFor = "day",
   withComingUp = false,
 }: {
   readonly data: FinderData;
@@ -80,6 +81,8 @@ export function Finder({
   readonly lights?: ReactNode;
   /** Dinner open that evening (a single day asked), rendered by the server. */
   readonly evening?: ReactNode;
+  /** "day": dinner for one chosen day; "food": shown when Food & Drink is chosen. */
+  readonly eveningFor?: "day" | "food";
   /**
    * The page shows Today and Coming up above (an undated look, M1154): what
    * they show, for the same categories, is left out here so nothing is said
@@ -135,14 +138,21 @@ export function Finder({
     days,
     today,
   );
+  const showEvening =
+    eveningFor === "food"
+      ? themes.includes("food")
+      : themes.length === 0 || themes.includes("food");
   // Community lights count as Holiday lights, so they are something too.
   const empty =
-    view.empty && !(leftOut && data.near.length) && !(showLights && pinsOn > 0);
+    view.empty &&
+    !(leftOut && data.near.length) &&
+    !(showLights && pinsOn > 0) &&
+    !(eveningFor === "food" && showEvening && evening);
   const host = empty ? hostFor(data, themes, days, today) : undefined;
   const asked = themes.length
     ? themes.map((t) => themeById(t).label).join(" or ")
     : "Christmas events";
-  const showEvening = themes.length === 0 || themes.includes("food");
+
   // A card says the chosen category it belongs to, when there is one.
   const chosenOf = (f: Find) =>
     themes.find((t) => f.reading.themes.includes(t));

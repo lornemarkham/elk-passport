@@ -16,7 +16,7 @@ import {
   lightsNear,
   slimDining,
 } from "@/domain/christmas/nearby";
-import { inNorthOkanagan, matchesFeatured } from "@/domain/christmas/featured";
+import { matchesShownFeatured } from "@/domain/christmas/featured";
 import { areaById } from "@/domain/christmas/lights/areas";
 import { isLightDisplay } from "@/domain/christmas/lights/model";
 import { MapPreview } from "@/components/christmas/lights/MapPreview";
@@ -47,10 +47,11 @@ const answerFor = cache(async (key: string, today: string) => {
   const corpus = await christmasFinds(ask, today);
   // The featured events are said once, above; the feed keeps its own copy of
   // them out so nobody sees a card twice.
-  const finds = inNorthOkanagan(ask.at)
-    ? corpus.finds.filter((f) => !matchesFeatured(f.experience.title))
-    : corpus.finds;
-  const data = finderData(finds, ask, { today, now: new Date() });
+  const now = new Date();
+  const finds = corpus.finds.filter(
+    (f) => !matchesShownFeatured(f.experience.title, now, ask),
+  );
+  const data = finderData(finds, ask, { today, now });
   // A visitor who chose days gets those days in Explore, not a second list.
   const coming = !(ask.from || ask.to);
   return { corpus, data, coming };
@@ -74,8 +75,8 @@ function place(ask: Ask) {
 }
 
 /** "View all restaurants": every one, as a grid, for the day asked. */
-const diningHref = (ask: Ask, day: string) =>
-  `/christmas/dining?at=${ask.at}&km=${ask.km}&day=${day}`;
+const diningHref = (ask: Ask, day?: string) =>
+  `/christmas/dining?at=${ask.at}&km=${ask.km}${day ? `&day=${day}` : ""}`;
 
 /** "View all" for a row: that day in Explore, as the complete grid. */
 function viewAllHref(ask: Ask, days: Partial<Ask>): string {
@@ -183,9 +184,9 @@ export async function Explore({
   const when = whenLabel(ask, today);
   const tonight = oneDay === today;
   const pins = lightsNear(lights.pins, origin, ask.km, days);
-  const evening = oneDay
-    ? diningNear(corpus.experiences, origin, ask.km, oneDay)
-    : [];
+  // Food & Drink: ordinary restaurants, pubs and cafés within the distance
+  // (M1184), apart from the festive finds above them.
+  const evening = diningNear(corpus.experiences, origin, ask.km, oneDay);
   const age = youngest(ask);
 
   return (
@@ -200,17 +201,25 @@ export async function Explore({
       withComingUp={coming}
       pinsOn={pins.on.length}
       outage={Boolean(corpus.outage)}
+      eveningFor={oneDay ? "day" : "food"}
       evening={
         evening.length > 0 ? (
           <DiningRow
             stops={slimDining(evening.slice(0, DINING_ROW))}
             heading={
-              tonight
-                ? "Dinner before or after tonight"
-                : `Dinner before or after ${/^(Tomorrow|This weekend)$/.test(when) ? when.toLowerCase() : when}`
+              !oneDay
+                ? `Restaurants, pubs & cafés near ${townName}`
+                : tonight
+                  ? "Dinner before or after tonight"
+                  : `Dinner before or after ${/^(Tomorrow|This weekend)$/.test(when) ? when.toLowerCase() : when}`
             }
-            line="Restaurants near the day's plans. Hours are their own published hours where Atlas holds them — otherwise it says so. Book ahead."
-            allHref={diningHref(ask, oneDay!)}
+            kicker={oneDay ? "Make an evening of it" : "Food & Drink"}
+            line={
+              oneDay
+                ? "Restaurants near the day's plans. Hours are their own published hours where Atlas holds them — otherwise it says so. Book ahead."
+                : "Everyday places to eat and drink within your distance. Festive offerings Atlas has verified are listed above, separately. Hours are their own where Atlas holds them."
+            }
+            allHref={diningHref(ask, oneDay)}
             total={evening.length}
           />
         ) : undefined
@@ -241,6 +250,8 @@ export async function FilterBar({
     ? { from: ask.from ?? ask.to!, to: ask.to ?? ask.from! }
     : undefined;
   const pins = lightsNear(lights.pins, origin, ask.km, days);
+  const oneDay = days && days.from === days.to ? days.from : undefined;
+  const venues = diningNear(corpus.experiences, origin, ask.km, oneDay);
   return (
     <Categories
       data={data}
@@ -248,6 +259,7 @@ export async function FilterBar({
       when={whenLabel(ask, today)}
       townName={townName}
       pinsOn={pins.on.length}
+      venues={venues.length}
       outage={Boolean(corpus.outage)}
     />
   );
@@ -281,7 +293,8 @@ export async function ChristmasLights({
       (p) =>
         p.status === "approved" &&
         isLightDisplay(p.kind) &&
-        distanceKm(origin, { latitude: p.at.lat, longitude: p.at.lng }) <= 15,
+        distanceKm(origin, { latitude: p.at.lat, longitude: p.at.lng }) <=
+          ask.km,
     )
     .map((p) => p.at);
   const displays = [
@@ -290,16 +303,41 @@ export async function ChristmasLights({
   ].slice(0, 4);
   // A drive starts from its own town's centre; offer the ones a visitor
   // here would make, not one an hour away.
-  const drives = suggestedDrives(lights.pins, today)
+  // Drives within the chosen distance are the answer; the ones a little past
+  // it are offered apart, never mixed in (M1184).
+  const driveKm = (id: string) => {
+    const at = areaById(id)?.at;
+    return at
+      ? distanceKm(origin, { latitude: at.lat, longitude: at.lng })
+      : Infinity;
+  };
+  const allDrives = suggestedDrives(lights.pins, today);
+  const drives = allDrives.filter((d) => driveKm(d.id) <= ask.km).slice(0, 3);
+  const farDrives = allDrives
     .filter((d) => {
-      const at = areaById(d.id)?.at;
-      return (
-        at !== undefined &&
-        distanceKm(origin, { latitude: at.lat, longitude: at.lng }) <=
-          Math.max(ask.km, 30)
-      );
+      const km = driveKm(d.id);
+      return km > ask.km && km <= Math.max(ask.km, 30);
     })
-    .slice(0, 3);
+    .slice(0, 2);
+  const driveRow = (d: (typeof allDrives)[number]) => (
+    <li key={d.id}>
+      <Link
+        href={d.tourHref}
+        className="flex min-h-14 items-center justify-between gap-3 py-2"
+        data-testid="lights-drive"
+      >
+        <span>
+          <span className="block font-bold">{d.title}</span>
+          <span className="text-sm text-[var(--gh-ink-soft)]">
+            {d.stops.length} stops · about {driveLength(d)} ·{" "}
+            {d.night === today ? "tonight" : shortDay(d.night)}
+            <span className="block">({driveBreakdown(d)})</span>
+          </span>
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+      </Link>
+    </li>
+  );
 
   return (
     <section
@@ -354,30 +392,24 @@ export async function ChristmasLights({
           </p>
           {drives.length > 0 ? (
             <ul className="mt-2 divide-y divide-black/5">
-              {drives.map((d) => (
-                <li key={d.id}>
-                  <Link
-                    href={d.tourHref}
-                    className="flex min-h-14 items-center justify-between gap-3 py-2"
-                    data-testid="lights-drive"
-                  >
-                    <span>
-                      <span className="block font-bold">{d.title}</span>
-                      <span className="text-sm text-[var(--gh-ink-soft)]">
-                        {d.stops.length} stops · about {driveLength(d)} ·{" "}
-                        {d.night === today ? "tonight" : shortDay(d.night)}
-                        <span className="block">({driveBreakdown(d)})</span>
-                      </span>
-                    </span>
-                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
-                  </Link>
-                </li>
-              ))}
+              {drives.map(driveRow)}
             </ul>
           ) : (
             <p className="mt-2 text-base text-[var(--gh-ink-soft)]">
-              Drives appear once locals confirm displays lit this season.
+              {farDrives.length > 0
+                ? `No ready-made drive within ${ask.km} km of ${townName}.`
+                : "Drives appear once locals confirm displays lit this season."}
             </p>
+          )}
+          {farDrives.length > 0 && (
+            <div data-testid="lights-drives-far" className="mt-3">
+              <p className="text-xs font-bold tracking-[0.14em] text-[var(--gh-ink-soft)] uppercase">
+                A little further afield — beyond {ask.km} km
+              </p>
+              <ul className="divide-y divide-black/5">
+                {farDrives.map(driveRow)}
+              </ul>
+            </div>
           )}
           <Link
             href="/christmas/lights/tour"

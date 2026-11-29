@@ -16,6 +16,10 @@
  * of the same event, so nobody sees a card twice.
  */
 
+import type { ThemeId } from "./themes";
+import { townById } from "@/domain/discovery/towns";
+import { distanceKm } from "@/lib/environment/geo";
+
 export interface FeaturedEvent {
   readonly id: string;
   readonly title: string;
@@ -40,6 +44,11 @@ export interface FeaturedEvent {
     /** The organiser's own site, or a news report about it. */
     readonly kind: "official" | "press";
   };
+  /** Where it is, for "within how far of the town you chose". */
+  readonly lat: number;
+  readonly lng: number;
+  /** The Christmas categories it belongs to, for the category filter. */
+  readonly themes: readonly ThemeId[];
   /** Words that identify the same event in the Atlas feed. */
   readonly match: readonly string[];
   readonly image?: {
@@ -75,6 +84,9 @@ export const FROSTIVAL: FeaturedEvent = {
     href: "https://www.downtownvernon.com/",
     kind: "official",
   },
+  lat: 50.2672,
+  lng: -119.2722,
+  themes: ["festivals", "markets", "lights", "santa"],
   match: ["frostival"],
   image: {
     src: "https://www.tourismvernon.com/sites/default/files/styles/scale_1920/public/2026-10/Frostival%202025%20Image%202.jpg",
@@ -105,6 +117,9 @@ export const HOSPICE_LIGHT_UP: FeaturedEvent = {
     href: "https://vernonmorningstar.com/2026/11/23/lights-reflect-those-lost-at-north-okanagan-hospice/",
     kind: "press",
   },
+  lat: 50.2612,
+  lng: -119.2712,
+  themes: ["lights", "festivals"],
   match: ["lanterns of legacy", "nohs holiday light"],
 };
 
@@ -130,6 +145,9 @@ export const BETHLEHEM_STAR: FeaturedEvent = {
     href: "https://www.emmanuelvernon.ca/ministries/bethlehem-star",
     kind: "official",
   },
+  lat: 50.2541,
+  lng: -119.2763,
+  themes: ["markets", "shows"],
   match: ["bethlehem star"],
   image: {
     // The church's 2026 artwork (emmanuelvernon.ca), cropped to the picture:
@@ -164,6 +182,9 @@ export const SILVERSTAR_LIGHT_UP: FeaturedEvent = {
     href: "https://www.skisilverstar.com/events-activities/all-events/christmas-light-up/",
     kind: "official",
   },
+  lat: 50.3584,
+  lng: -119.0644,
+  themes: ["festivals", "markets", "lights", "santa", "winter"],
   match: ["silverstar annual light up", "silver star annual light up"],
   image: {
     src: "https://silverstarstays.com/wp-content/uploads/2026/09/light-up-2025-2.webp",
@@ -199,6 +220,9 @@ export const NONA_LIGHTS: FeaturedEvent = {
     href: "https://www.vernon.ca/node/875921",
     kind: "official",
   },
+  lat: 50.267,
+  lng: -119.272,
+  themes: ["lights"],
   match: ["nona lights", "john christmas light tour"],
 };
 
@@ -277,3 +301,72 @@ export const matchesFeatured = (title: string): boolean => {
 export const isOnNow = (e: FeaturedEvent, now: Date): boolean =>
   Date.parse(e.startsAt) <= now.getTime() &&
   Date.parse(e.endsAt) > now.getTime();
+
+const dayRange = (e: FeaturedEvent) => ({
+  from: dayOf(e.startsAt),
+  to: dayOf(e.endsAt),
+});
+
+/** The slice of an ask that decides whether a featured event is relevant. */
+export interface FeaturedAsk {
+  readonly at?: string | undefined;
+  readonly km: number;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+  readonly themes: readonly ThemeId[];
+  readonly budget?: "any" | "free" | undefined;
+}
+
+/**
+ * **Does this featured event answer the ask?** (M1184.) Featured events are
+ * not exempt from the filters: one outside the chosen distance of the chosen
+ * town, on other days than the ones asked about, or in none of the chosen
+ * categories, is not shown. An unplaced ask (no known town) filters nothing
+ * by distance, as the feed does.
+ */
+export function featuredMatches(e: FeaturedEvent, ask: FeaturedAsk): boolean {
+  const town = townById(ask.at);
+  if (
+    town &&
+    distanceKm(
+      { latitude: town.latitude, longitude: town.longitude },
+      { latitude: e.lat, longitude: e.lng },
+    ) > ask.km
+  )
+    return false;
+  if (ask.from || ask.to) {
+    const { from, to } = dayRange(e);
+    const start = ask.from ?? ask.to!;
+    const end = ask.to ?? ask.from!;
+    if (!(from <= end && to >= start)) return false;
+  }
+  if (ask.themes.length > 0 && !ask.themes.some((t) => e.themes.includes(t)))
+    return false;
+  if (ask.budget === "free" && !/^free/i.test(e.cost)) return false;
+  return true;
+}
+
+/** `featuredAt`, kept to what answers the ask. Empty lists hide their bands. */
+export function featuredFor(now: Date, ask: FeaturedAsk): FeaturedNow {
+  const f = featuredAt(now);
+  const keep = (l: readonly FeaturedEvent[]) =>
+    l.filter((e) => featuredMatches(e, ask));
+  return {
+    tonight: keep(f.tonight),
+    soon: keep(f.soon),
+    star: f.star && featuredMatches(f.star, ask) ? f.star : undefined,
+  };
+}
+
+/** Is `title` one of the featured events that is shown for this ask? */
+export const matchesShownFeatured = (
+  title: string,
+  now: Date,
+  ask: FeaturedAsk,
+): boolean => {
+  const f = featuredFor(now, ask);
+  const t = title.toLowerCase();
+  return [...f.tonight, ...f.soon, ...(f.star ? [f.star] : [])].some((e) =>
+    e.match.some((m) => t.includes(m)),
+  );
+};

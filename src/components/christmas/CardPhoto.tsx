@@ -26,6 +26,7 @@ export function CardPhoto({
   showLabel = true,
   fill = false,
   reserve = false,
+  fullPhoto = false,
 }: {
   readonly experience: Experience | undefined;
   readonly className?: string;
@@ -33,8 +34,12 @@ export function CardPhoto({
   readonly showLabel?: boolean;
   readonly fill?: boolean;
   readonly reserve?: boolean;
+  /** Offer the whole photograph in its own tab (the big feature card). */
+  readonly fullPhoto?: boolean;
 }) {
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
+  // A tall poster is shown whole, on the card's dark ground, not cropped.
+  const [tall, setTall] = useState(false);
   const picture = experience
     ? christmasCardPictures(experience).find((p) => !broken.has(p.src))
     : undefined;
@@ -79,8 +84,27 @@ export function CardPhoto({
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         onError={() => setBroken((prev) => new Set(prev).add(picture.src))}
-        className="h-full w-full object-cover"
+        onLoad={(e) =>
+          setTall(
+            e.currentTarget.naturalHeight > e.currentTarget.naturalWidth * 1.1,
+          )
+        }
+        className={cn(
+          "h-full w-full",
+          tall ? "object-contain" : "object-cover",
+        )}
       />
+      {fullPhoto && (
+        <a
+          href={picture.src}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="photo-full"
+          className="absolute top-2 right-2 z-10 inline-flex min-h-9 items-center rounded-full bg-black/70 px-3 text-xs font-semibold text-white hover:bg-black/85"
+        >
+          View full photo
+        </a>
+      )}
       {picture.label && showLabel && (
         <p
           data-testid="picture-label"

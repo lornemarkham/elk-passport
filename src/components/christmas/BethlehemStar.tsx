@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, MapPin, Phone } from "lucide-react";
-import { featuredAt } from "@/domain/christmas/featured";
+import type { FeaturedEvent } from "@/domain/christmas/featured";
 import { FeaturedActions } from "./FeaturedActions";
 import { eventHref } from "@/domain/christmas/eventPage";
 
@@ -17,9 +17,8 @@ const DAYS: readonly (readonly [string, string])[] = [
  * and contact were read from the church's site (emmanuelvernon.ca) on
  * 2026-11-27. The showcase ends with its last evening.
  */
-export function BethlehemStar({ now }: { readonly now: Date }) {
-  const { star } = featuredAt(now);
-  if (!star?.image) return null;
+export function BethlehemStar({ star }: { readonly star: FeaturedEvent }) {
+  if (!star.image) return null;
   const detail = eventHref(star.id);
   return (
     <article

@@ -32,6 +32,7 @@ export function Categories({
   when,
   townName,
   pinsOn,
+  venues,
   outage,
 }: {
   readonly data: FinderData;
@@ -41,11 +42,16 @@ export function Categories({
   readonly townName: string;
   /** Community displays lit for the days: they count as Holiday lights. */
   readonly pinsOn: number;
+  /** Ordinary restaurants, pubs and cafés in reach: they count as Food & Drink. */
+  readonly venues: number;
   readonly outage: boolean;
 }) {
   const { themes, toggle, clear } = useThemes();
   const dated = Boolean(ask.from || ask.to);
-  const { open, closed } = availability(data, pinsOn ? { lights: pinsOn } : {});
+  const { open, closed } = availability(data, {
+    ...(pinsOn ? { lights: pinsOn } : {}),
+    ...(venues ? { food: venues } : {}),
+  });
   const linkFor = (next: Partial<Ask>) =>
     discoverHref({ ...ask, themes, ...next });
   return (

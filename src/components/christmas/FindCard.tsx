@@ -121,7 +121,7 @@ export function FindCard({
         "group relative flex flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_6px_22px_rgba(8,35,25,0.08)] ring-1 ring-black/5 transition-shadow hover:shadow-[0_10px_30px_rgba(8,35,25,0.14)]",
         compact ? "w-[17.5rem] shrink-0 snap-start" : "",
         feature &&
-          "rounded-[28px] md:grid md:min-h-[24rem] md:has-[img]:grid-cols-[1.45fr_1fr]",
+          "rounded-[28px] md:grid md:min-h-[18rem] md:has-[img]:grid-cols-[1.45fr_1fr]",
       )}
       data-testid={feature ? "find-feature" : "find-card"}
       data-find={e.id}
@@ -130,9 +130,10 @@ export function FindCard({
         experience={e}
         className={cn(
           "aspect-[16/9] w-full",
-          feature && "aspect-[4/3] sm:aspect-[16/9] md:aspect-auto md:h-full",
+          feature &&
+            "aspect-[4/3] sm:aspect-[16/9] md:aspect-auto md:h-full md:max-h-[26rem]",
         )}
-        {...(feature ? { priority: true } : {})}
+        {...(feature ? { priority: true, fullPhoto: true } : {})}
         {...(reserveFrame ? { reserve: true } : {})}
       />
       <div

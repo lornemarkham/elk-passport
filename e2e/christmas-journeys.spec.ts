@@ -88,7 +88,7 @@ test("C — several interests at once, changed without losing the place or the d
     )
     .toEqual([...want].sort());
   // Every card shown is one of them.
-  const labels = /Christmas markets|Holiday lights|Festive food/;
+  const labels = /Christmas markets|Holiday lights|Food & Drink/;
   // Every card shown as a result is one of them (a host's "also near you",
   // when nothing matches, is said apart as something else).
   for (const card of await page
