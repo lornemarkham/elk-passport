@@ -6,7 +6,6 @@ import {
   isActiveGame,
   type Court,
   type Session,
-  type Skill,
 } from "./model";
 import { ORG, T0, as, club, night } from "./testkit";
 
@@ -25,11 +24,7 @@ function rng(seed: number) {
 
 function run(players: number, courtCount: number, minutes = 150, seed = 3) {
   const random = rng(seed);
-  const skills: Skill[] = Array.from(
-    { length: players },
-    () => (1 + Math.floor(random() * 5)) as Skill,
-  );
-  const c = club(skills);
+  const c = club(players);
   c.rules.capacity = Math.max(c.rules.capacity, players);
   const base = c.courts;
   const courts: Court[] = [];
@@ -43,7 +38,7 @@ function run(players: number, courtCount: number, minutes = 150, seed = 3) {
   }
   c.courts = courts;
   let s: Session = night();
-  const ids = skills.map((_, i) => `p${i + 1}`);
+  const ids = Array.from({ length: players }, (_, i) => `p${i + 1}`);
   const errors: string[] = [];
   const step = (actor: typeof ORG, cmd: SessionCommand, now: number) => {
     const out = applySession(c, s, actor, cmd, now);
@@ -104,12 +99,6 @@ function run(players: number, courtCount: number, minutes = 150, seed = 3) {
   const sorted = [...played].sort((a, b) => a - b);
   const finished = s.games.filter((g) => g.status === "finished").length;
   const maxWait = Math.max(0, ...waits);
-  const mixed = s.games
-    .filter((g) => g.status === "finished")
-    .filter((g) => {
-      const sk = filled(g.slots).map((id) => c.players[id]!.skill);
-      return Math.max(...sk) - Math.min(...sk) >= 3;
-    }).length;
   return {
     players,
     courtCount,
@@ -121,7 +110,6 @@ function run(players: number, courtCount: number, minutes = 150, seed = 3) {
     spread: sorted.at(-1)! - sorted[0]!,
     maxWait,
     noGame: played.filter((p) => p === 0).length,
-    mixed,
     refusals: [...new Set(errors)].slice(0, 4),
   };
 }
