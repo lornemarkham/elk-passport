@@ -730,6 +730,34 @@ share counts extend the §5 note above, still not Passport telemetry; the
 brief's "VERIFIED EVIDENCE" heading is said as "Evidence … not independently
 verified". The §1 conflict is unchanged.
 
+### Say It: discovery by voice, words or taps, in Labs (2026-11-28)
+
+From the owner's _PASSPORT LAB — CREATIVE CONVERSATIONAL DISCOVERY_ brief
+(mission 1183), recorded in [`product/say-it/README.md`](product/say-it/README.md),
+with the shared engine **proposed** in
+[ADR 027](architecture/decisions/027-one-conversation-engine-for-every-experience.md):
+`/labs/talk` (Labs → **Say It**, Experimental) lets a person speak, type or tap
+their way to real places, keep talking to refine them ("the second one",
+"save that", "something closer", "dinner first"), save, compare, get
+directions and build a timed evening. It is §3's _human-first, AI-heavy_ in
+one page — not a chatbot: replies are a sentence, and the screen (cards,
+map, plan) is the answer.
+
+- **One action set for every way in.** Words and taps become the same
+  validated actions (SEARCH · FILTER · SAVE · REMOVE · COMPARE · EXPLORE ·
+  BUILD PLAN · MODIFY PLAN · GET DIRECTIONS). Any experience may adopt the
+  engine; none has yet.
+- **AI reads; Atlas decides** (ADR 005) still holds: the words are read
+  deterministically, a configured model may only choose among the actions
+  and the cards on screen, every place is an Atlas record and every plan is
+  the Day Builder's.
+- **Voice is the phone's own** (browser speech recognition and speech
+  output); server transcription is a keyed fallback.
+- **Named, not resolved:** the brief asks for immersive photography and
+  video; immersive, cinematic media is Inspiration (§13, fenced). The Lab
+  uses Atlas's own photographs as Discovery does and shows no video. This
+  answers no question in §15.
+
 ### The adventure comes alive (2026-11-07)
 
 From the owner's _Make the adventure come alive_ brief, recorded in
@@ -1163,6 +1191,16 @@ head-to-head challenges, and the mountain votes champions in. Its fictional
 activity lives only in `/snow/sesh-wars/demo`, on the visitor's own phone,
 never beside real riders.
 
+_SilverStar is Snow's flagship mountain 2026-11-28_ (owner brief "SESH WARS — SILVERSTAR SHOWCASE", mission 1188;
+`docs/product/snow/SILVERSTAR.md`): `/snow/silverstar` is the front door for the
+mountain a crew most likely skis. It starts a snow day there, quotes the
+resort's own published season with its date and never shows it as live,
+lists what Atlas holds around the mountain in Atlas's own words (the gaps
+said, not filled), names the local favourite on Main Street, takes a crew to
+Sesh Wars at SilverStar and to Christmas in Silver Star village. One
+composition; it answers no open question below, and Sesh Wars' open questions
+in `docs/product/snow/SESH-WARS.md` §9 are unchanged.
+
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
 
@@ -1305,6 +1343,23 @@ From the owner's _One search, one intelligent experience_ brief, recorded in
   said, _Happening today_, _Get outside_ and the rest draw only from what fits
   it — a stated drive, the sky asked for, what was refused — and a section
   with nothing that fits is not shown rather than filled.
+
+### The homepage names what is in season, in one row (2026-11-29)
+
+From the owner's _GoHaveADay — Seasonal experience discovery_ brief (mission
+1187):
+
+- **One compact strip of plain links** under the questions — no banner, no
+  popup, nothing that pushes the first answers off the first screen. It
+  replaces the lone "I Am October" link. `SeasonalShowcase`, fed by `SEASONS`
+  in `src/lib/seasons.ts`; Christmas, Winter, Valentine's, Spring, Summer and
+  Halloween are named there.
+- **The active season is chosen, never computed** (`ACTIVE_SEASON`), the same
+  rule as the Seasonal Archive above: a person confirms the content is
+  current. Today: Go Have a Christmas · Snow Day · Sesh Wars · Winter
+  adventures (Discovery already answering "winter").
+- Audit of ordinary search: [`product/search-audit-m1187.md`](product/search-audit-m1187.md).
+  This answers no question in §15.
 
 ### Every activity is findable (decided 2026-10-16)
 

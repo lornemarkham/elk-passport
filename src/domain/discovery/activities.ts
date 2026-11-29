@@ -137,6 +137,7 @@ export const ACTIVITY_GROUPS: readonly ActivityGroup[] = [
 ];
 
 export type ActivityKey =
+  | "winter-fun"
   | "hiking"
   | "swimming"
   | "cycling"
@@ -411,6 +412,35 @@ export const ACTIVITIES: readonly Activity[] = [
     tags: ["kids", "outdoor"],
     groups: ["family"],
     related: ["water-parks"],
+  },
+  // **"Winter" as a person says it** (M1187): not one sport but the season's
+  // outdoor things to do, so it is evidenced by any of the winter activities'
+  // own Atlas words. Without it "winter", "snow" and "winter adventures" read
+  // as nothing and fell through to an unrelated start-of-the-feed answer.
+  {
+    key: "winter-fun",
+    label: "Winter adventures",
+    words: [
+      "winter",
+      "winter fun",
+      "winter activities",
+      "winter adventure",
+      "winter adventures",
+      "winter things to do",
+      "snow",
+      "snowy",
+      "snow day",
+      "snow fun",
+      "in the snow",
+    ],
+    affordance:
+      /\b((downhill |night |cat |heli-?)?skiing|ski lessons|ski and snowboard lessons|snowboard(ing)?|snow-?shoe(s|ing)?|cross-?country skiing|nordic skiing|sledding|sledging|tobogganing|dog sled(s|ding)?|sleigh ride|(ice |public |free public |family )?skat(e|ing)|shinny)\b/,
+    subtype:
+      /\b(ski (resort|hill|area)|cat skiing|skiing|snowboard|snow-?shoe|nordic (centre|center|club)|sledding|sledging|tobogganing|rink|ice (arena|centre|center)|(ice )?skating)\b/,
+    not: /\b(water ski|waterski|skateboard|lessons only|skate park|skatepark|skate plaza|skate and water parks)\b/,
+    tags: ["winter", "outdoor", "adventure"],
+    groups: ["winter"],
+    related: ["skiing", "skating", "snowshoeing", "sledding"],
   },
   {
     key: "skating",
@@ -873,7 +903,7 @@ export const ACTIVITIES: readonly Activity[] = [
   {
     key: "eat",
     label: "Eat & drink",
-    words: ["eat", "food", "ice cream", "bakery", "a bite", "something to eat"],
+    words: ["eat", "food", "ice cream", "a bite", "something to eat"],
     subtype:
       /\b(restaurant|caf[eé]s?|coffee|espresso|tea ?(room|house|shop)|bakery|bistro|food truck|pub|bar|lounge|tavern|taproom|brew ?pub|gastropub|nightclub|night club|speakeasy|ice cream|eatery|diner|pizzeria|steakhouse|brasserie|trattoria|izakaya|ramen|sushi|noodle|dim sum|grill|kitchen|food hall|dining event|food festival)\b/,
     not: /\b(crawl|wine bar)\b/,
@@ -900,6 +930,11 @@ export const ACTIVITIES: readonly Activity[] = [
       "espresso",
       "latte",
       "tea",
+      "bakery",
+      "bakeries",
+      "pastry",
+      "pastries",
+      "baked goods",
     ],
     subtype: /\b(caf[eé]s?|coffee|espresso|tea ?(room|house|shop)|bakery)\b/,
     tags: ["everyday", "gentle", "indoor"],
@@ -925,6 +960,24 @@ export const ACTIVITIES: readonly Activity[] = [
       "somewhere to eat",
       "place to eat",
       "eat out",
+      "pizza",
+      "sushi",
+      "ramen",
+      "burger",
+      "burgers",
+      "tacos",
+      "steak",
+      "steakhouse",
+      "thai food",
+      "indian food",
+      "chinese food",
+      "italian food",
+      "mexican food",
+      "japanese food",
+      "seafood",
+      "bbq",
+      "late night food",
+      "supper",
     ],
     subtype:
       /\b(restaurant|bistro|eatery|diner|pizzeria|steakhouse|brasserie|trattoria|izakaya|ramen|sushi|noodle|dim sum|grill|kitchen|food hall)\b/,

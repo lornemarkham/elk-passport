@@ -241,7 +241,7 @@ const UNUSUAL =
 
 /** Nothing in mind, and saying so — a mood, not a constraint. */
 const SURPRISE =
-  /\b(bored|boring|surprise me|surprise us|anything|whatever|no idea|don'?t know what|something fun|fun|inspire me|ideas?)\b/;
+  /\b(bored|boring|surprise me|surprise us|anything|whatever|no idea|don'?t know what|something fun|fun|inspire me|ideas?|things? to do|stuff to do|what to do|what is there to do|what's there to do|places to go)\b/;
 
 const ADVENTURE =
   /\b(adventur\w*|thrill\w*|adrenaline|exciting|daring|epic|wild|extreme|active)\b/;
@@ -533,10 +533,14 @@ export function readAsk(said: string, context: ReadContext): DiscoveryAsk {
     !different &&
     (UNUSUAL.test(text) ||
       (brief.appetite === "odd" && !/\bsurprise\b/.test(text)));
-  const adventure = ADVENTURE.test(text);
+  // "Winter adventures" names a season's activities, not a thirst for thrills.
+  const adventure = ADVENTURE.test(
+    text.replace(/\bwinter adventures?\b/g, " "),
+  );
   const pair = company !== "child" && PAIR.test(text);
   const asksOn = ON.test(text);
-  const surprise = SURPRISE.test(text);
+  const surprise =
+    SURPRISE.test(text) || /^\s*(?:all |any )?activities\W*$/.test(text);
   // **The most specific question wins the lens**; everything else it said
   // still applies — the hours still draw the circle, the day still filters.
   const lens: AskLens | undefined = drive

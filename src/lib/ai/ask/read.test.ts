@@ -367,3 +367,32 @@ describe("a visitor downtown", () => {
     expect(read("Coffee in downtown Kelowna").townId).toBe("kelowna");
   });
 });
+
+/**
+ * **Ordinary words for ordinary things** (M1187): what a visitor types into the
+ * homepage without entering any Experience. These all read as nothing before.
+ */
+describe("ordinary discovery vocabulary", () => {
+  it.each(["winter", "snow", "winter adventures", "Winter activities"])(
+    "'%s' is winter adventures, not a thirst for thrills",
+    (said) => {
+      const ask = read(said);
+      expect(ask.doing).toBe("winter-fun");
+      expect(ask.lens).toBeUndefined();
+    },
+  );
+
+  it.each(["pizza", "sushi tonight", "Italian food", "burgers"])(
+    "'%s' is a restaurant",
+    (said) => expect(read(said).doing).toBe("restaurants"),
+  );
+
+  it("a bakery is found with the cafés", () => {
+    expect(read("bakery").doing).toBe("coffee");
+  });
+
+  it.each(["things to do", "what to do", "activities"])(
+    "'%s' is a request for ideas, not something unread",
+    (said) => expect(read(said).lens).toBe("surprise"),
+  );
+});
