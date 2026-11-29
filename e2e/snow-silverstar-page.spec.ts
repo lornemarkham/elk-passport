@@ -82,6 +82,13 @@ for (const [label, viewport] of [
     await expect(page.getByTestId("silverstar-terrain")).toContainText(
       "55 blue",
     );
+    // One opening day on the page: the live reading's, in words, and the
+    // published season card agrees with it (M1225).
+    await expect(c).toContainText("Alpine opening Fri, Dec 4 (tentative)");
+    await expect(page.getByTestId("opening-day")).toHaveText(
+      "Opening day Fri, Dec 4",
+    );
+    await expect(page.getByTestId("opening-moved")).toHaveCount(0);
     await expect(
       page.getByTestId("silverstar-venues").getByRole("listitem"),
     ).not.toHaveCount(0);

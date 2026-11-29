@@ -9,7 +9,8 @@ import path from "node:path";
  * Atlas (2026-11-08) behind `scripts/critic/atlas-mock.mjs` and
  * `E2E_ATLAS=1` (see docs/product/snow/ALIVE.md §6). The resort facts are
  * the ones published on skisilverstar.com and recorded with their check
- * date; the clock is pinned to that date so "opening weekend" is ahead.
+ * date (re-read 2026-11-29); the clock is pinned to that date so "opening
+ * weekend" is ahead.
  */
 
 const SHOTS = path.join(
@@ -41,7 +42,7 @@ for (const [label, viewport, touch] of [
       page,
     }) => {
       test.setTimeout(120_000);
-      await page.clock.setFixedTime(new Date("2026-11-08T10:00:00-08:00"));
+      await page.clock.setFixedTime(new Date("2026-11-29T10:00:00-08:00"));
 
       // 1–4: one sentence → mountain, date, crew.
       await page.goto("/snow/new");
@@ -59,6 +60,8 @@ for (const [label, viewport, touch] of [
       await expect(page.getByTestId("day-title")).toHaveText(
         "SilverStar opening weekend",
       );
+      // Six days out, a day opens on Get ready; the plan is one tab over.
+      await page.getByRole("tab", { name: "Plan" }).click();
       await expect(page.getByTestId("hero-mountain")).toHaveText("SilverStar");
       await expect(page.getByTestId("card-crew")).toContainText(
         "4 in · 2 skiing, 1 boarding, 1 not skiing",
@@ -67,7 +70,7 @@ for (const [label, viewport, touch] of [
       // 2: official opening information, quoted, sourced, dated.
       const mountain = await card(page, "mountain");
       await expect(mountain.getByTestId("resort-facts")).toContainText(
-        "Alpine Opening Day: November 27, 2026",
+        "Alpine Opening Day: December 4, 2026",
       );
       await expect(mountain.getByTestId("resort-facts")).toContainText(
         "checked today",
@@ -81,9 +84,8 @@ for (const [label, viewport, touch] of [
         "href",
         /skisilverstar\.com\/the-mountain\/hours-of-operation/,
       );
-      await expect(mountain.getByTestId("status-when-checked")).toContainText(
-        "Not live",
-      );
+      // SilverStar no longer publishes a status line there; none is shown.
+      await expect(mountain.getByTestId("status-when-checked")).toHaveCount(0);
 
       // 3: the date, chosen visually.
       const date = await card(page, "date");
@@ -92,7 +94,7 @@ for (const [label, viewport, touch] of [
         "true",
       );
       await expect(date.getByTestId("date-opening")).toContainText(
-        "Sat, Nov 28",
+        "Sat, Dec 5",
       );
       await expect(date.getByTestId("date-season")).toContainText(
         "Inside SilverStar's published season",
@@ -219,6 +221,8 @@ for (const [label, viewport, touch] of [
       await expect(page.getByTestId("day-title")).toHaveText(
         "SilverStar opening weekend",
       );
+      // Six days out, a day opens on Get ready; the plan is one tab over.
+      await page.getByRole("tab", { name: "Plan" }).click();
       await expect(page.getByTestId("stop-lunch")).toContainText("12:00 pm");
       await expect(page.getByTestId("stop-apres")).toContainText(apresName);
       await expect(page.getByTestId("card-crew")).toContainText("4 in");
@@ -262,13 +266,14 @@ test("Atlas down: the mountain still plans, and says why there are no places", a
   await page.route("**/snow/api/nearby**", (r) =>
     r.fulfill({ status: 502, body: "{}" }),
   );
-  await page.clock.setFixedTime(new Date("2026-11-08T10:00:00-08:00"));
+  await page.clock.setFixedTime(new Date("2026-11-29T10:00:00-08:00"));
   await page.goto("/snow/new");
   await page
     .getByLabel("Tell Passport about the day (optional)")
     .fill("SilverStar opening weekend, 2 skiers");
   await page.getByLabel("Your name").fill("Ana");
   await page.getByRole("button", { name: "Make us an awesome day" }).click();
+  await page.getByRole("tab", { name: "Plan" }).click();
   await expect(page.getByTestId("nearby-unavailable")).toContainText(
     "Atlas isn't answering",
   );
