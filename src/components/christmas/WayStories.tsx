@@ -46,6 +46,7 @@ export function WayStories({
   hrefFor,
   compact = false,
   cta = "Explore",
+  placeholder = false,
 }: {
   readonly ways: readonly Way[];
   readonly hrefFor: (way: Way) => string;
@@ -56,7 +57,14 @@ export function WayStories({
   readonly compact?: boolean;
   /** What a tile says it does ("Explore", "Show me"). */
   readonly cta?: string;
+  /**
+   * A Suspense fallback: the same tiles, without test ids, so a page that is
+   * still streaming never holds two of everything for a test (or a screen
+   * reader's landmark list) to trip over.
+   */
+  readonly placeholder?: boolean;
 }) {
+  const id = (v: string) => (placeholder ? {} : { "data-testid": v });
   return (
     <ul
       className={
@@ -64,7 +72,7 @@ export function WayStories({
           ? "grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-6"
           : "grid grid-cols-2 gap-2.5 sm:gap-4 lg:auto-rows-[15rem] lg:grid-cols-6"
       }
-      data-testid="way-stories"
+      {...id("way-stories")}
     >
       {ways.map((way, n) => {
         const photo = WAY_PHOTOS[way.id];
@@ -90,7 +98,7 @@ export function WayStories({
                       background: `radial-gradient(120% 90% at 85% 10%, color-mix(in srgb, ${way.art.glow} 28%, transparent), transparent 55%), linear-gradient(150deg, ${way.art.from}, ${way.art.to})`,
                     }
               }
-              data-testid={`way-${way.id}`}
+              {...id(`way-${way.id}`)}
               {...(way.id === "lights" ? { "data-cta": "lights" } : {})}
             >
               {photo && (

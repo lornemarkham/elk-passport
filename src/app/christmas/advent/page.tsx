@@ -82,6 +82,17 @@ export default async function AdventPage({
     today,
     now: new Date(),
   });
+  const moviesWho: Record<string, string> = {
+    family: "family",
+    couple: "date",
+    friends: "grownups",
+    solo: "grownups",
+  };
+  const moviesHref = `/christmas/movies?${new URLSearchParams({
+    ...(prefs.who ? { who: moviesWho[prefs.who] ?? "family" } : {}),
+    stream: "1",
+    at,
+  })}#movie-night`;
   const lightsTown = (TOWNS as readonly string[]).includes(at);
   const toGo = daysBetween(today, dayOf(1).date);
 
@@ -151,6 +162,7 @@ export default async function AdventPage({
               said={hasSaid(prefs)}
               townName={townName}
               lightsHref={`/christmas/lights${lightsTown ? `?at=${at}` : ""}`}
+              moviesHref={moviesHref}
               plannerBase={`/christmas/itinerary?at=${encodeURIComponent(at)}`}
               outage={Boolean(corpus.outage)}
             />

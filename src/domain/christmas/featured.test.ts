@@ -126,3 +126,74 @@ describe("featuredFor — featured events obey the filters (M1184)", () => {
     expect([...food.soon, food.star]).toEqual([undefined]);
   });
 });
+
+describe("featured events across locations, distances and filters (M1232)", () => {
+  const now = new Date("2026-11-29T10:00:00-08:00");
+  const STAR = "bethlehem-star-2026";
+  const LIGHT_UP = "silverstar-light-up-2026";
+  const towns = ["vernon", "silverstar", "kelowna", "coldstream"];
+  const kms = [2, 5, 10, 25, 50, 100];
+  const themeSets = [[], ["food"], ["markets"], ["lights"], ["shows"]] as const;
+  const days = [
+    {},
+    { from: "2026-12-04", to: "2026-12-04" },
+    { from: "2026-12-05", to: "2026-12-05" },
+    { from: "2026-12-06", to: "2026-12-06" },
+    { from: "2026-12-12", to: "2026-12-13" },
+  ];
+
+  it("a featured event is shown only where distance, days and category all allow it", () => {
+    for (const at of towns)
+      for (const km of kms)
+        for (const themes of themeSets)
+          for (const d of days) {
+            const f = featuredFor(now, { at, km, themes, ...d });
+            for (const e of [
+              ...f.tonight,
+              ...f.soon,
+              ...(f.star ? [f.star] : []),
+            ]) {
+              const why = `${e.id} at ${at} ${km} km ${themes} ${JSON.stringify(d)}`;
+              if (themes.length)
+                expect(
+                  e.themes.some((t) => themes.includes(t)),
+                  why,
+                ).toBe(true);
+              if ("from" in d) {
+                expect(e.startsAt.slice(0, 10) <= d.to!, why).toBe(true);
+                expect(e.endsAt.slice(0, 10) >= d.from!, why).toBe(true);
+              }
+            }
+          }
+  });
+
+  it("SilverStar Light Up: 2 km from the village yes, 2 km from Vernon no, a Food filter never", () => {
+    const has = (ask: Parameters<typeof featuredFor>[1]) =>
+      featuredFor(now, ask).soon.some((e) => e.id === LIGHT_UP);
+    expect(has({ at: "silverstar", km: 2, themes: [] })).toBe(true);
+    expect(has({ at: "vernon", km: 2, themes: [] })).toBe(false);
+    expect(has({ at: "vernon", km: 25, themes: [] })).toBe(true);
+    expect(has({ at: "silverstar", km: 2, themes: ["food"] })).toBe(false);
+    expect(has({ at: "vernon", km: 25, themes: ["lights"] })).toBe(true);
+    expect(
+      has({
+        at: "silverstar",
+        km: 2,
+        themes: [],
+        from: "2026-12-12",
+        to: "2026-12-12",
+      }),
+    ).toBe(false);
+  });
+
+  it("Bethlehem Star: in Vernon yes, from SilverStar only past its distance, never for Food", () => {
+    const star = (ask: Parameters<typeof featuredFor>[1]) =>
+      featuredFor(now, ask).star?.id;
+    expect(star({ at: "vernon", km: 2, themes: [] })).toBe(STAR);
+    expect(star({ at: "silverstar", km: 10, themes: [] })).toBeUndefined();
+    expect(star({ at: "silverstar", km: 25, themes: [] })).toBe(STAR);
+    expect(star({ at: "kelowna", km: 25, themes: [] })).toBeUndefined();
+    expect(star({ at: "vernon", km: 25, themes: ["food"] })).toBeUndefined();
+    expect(star({ at: "vernon", km: 25, themes: ["markets"] })).toBe(STAR);
+  });
+});

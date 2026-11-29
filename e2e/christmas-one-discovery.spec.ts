@@ -28,12 +28,15 @@ test("the bands read in the owner's order, with the place first and no hero", as
   });
   await expect(h1).toBeVisible();
   // Compact: the controls are on the first screen with room to spare.
+  await expect(page.getByTestId("discover-controls")).toBeVisible();
   const controls = (await page.getByTestId("discover-controls").boundingBox())!;
   expect(controls.y + controls.height).toBeLessThan(600);
   await expect(page.getByTestId("explore")).toBeAttached();
   await expect(page.getByTestId("christmas-lights")).toBeAttached();
   const order = [
     "discover",
+    // Christmas movies, in plain sight straight under the filters (M1232).
+    "movies-band",
     ...((await page.getByTestId("happening-today").count())
       ? ["happening-today"]
       : []),
