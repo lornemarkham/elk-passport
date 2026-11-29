@@ -29,11 +29,17 @@ export function StopsMap({
   missing,
   tone,
   className = "h-[260px] sm:h-[340px]",
+  line = true,
+  caption,
 }: {
   readonly pins: readonly StopPin[];
   readonly missing: number;
   readonly tone: string;
   readonly className?: string;
+  /** The dotted order line. Off for pins that are choices, not a sequence. */
+  readonly line?: boolean;
+  /** Replaces the plan's caption, for pins that are not a plan. */
+  readonly caption?: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
@@ -57,7 +63,7 @@ export function StopsMap({
         box.current
           ?.querySelector(".maplibregl-compact-show")
           ?.classList.remove("maplibregl-compact-show");
-        if (pins.length > 1) {
+        if (line && pins.length > 1) {
           m.addSource("order", {
             type: "geojson",
             data: {
@@ -113,9 +119,13 @@ export function StopsMap({
         aria-label={`Map of the day: ${pins.map((p) => `${p.n}, ${p.name}`).join("; ")}`}
       />
       <figcaption className="mt-2 text-sm text-[var(--gh-ink-soft)]">
-        Numbers follow the plan; the dotted line is the order, not a route.
-        {missing > 0 &&
-          ` ${missing} ${missing === 1 ? "stop has" : "stops have"} no location Atlas can place, so ${missing === 1 ? "it isn't" : "they aren't"} on the map.`}
+        {caption ?? (
+          <>
+            Numbers follow the plan; the dotted line is the order, not a route.
+            {missing > 0 &&
+              ` ${missing} ${missing === 1 ? "stop has" : "stops have"} no location Atlas can place, so ${missing === 1 ? "it isn't" : "they aren't"} on the map.`}
+          </>
+        )}
       </figcaption>
     </figure>
   );

@@ -730,6 +730,34 @@ share counts extend the §5 note above, still not Passport telemetry; the
 brief's "VERIFIED EVIDENCE" heading is said as "Evidence … not independently
 verified". The §1 conflict is unchanged.
 
+### Say It: discovery by voice, words or taps, in Labs (2026-11-28)
+
+From the owner's _PASSPORT LAB — CREATIVE CONVERSATIONAL DISCOVERY_ brief
+(mission 1183), recorded in [`product/say-it/README.md`](product/say-it/README.md),
+with the shared engine **proposed** in
+[ADR 027](architecture/decisions/027-one-conversation-engine-for-every-experience.md):
+`/labs/talk` (Labs → **Say It**, Experimental) lets a person speak, type or tap
+their way to real places, keep talking to refine them ("the second one",
+"save that", "something closer", "dinner first"), save, compare, get
+directions and build a timed evening. It is §3's _human-first, AI-heavy_ in
+one page — not a chatbot: replies are a sentence, and the screen (cards,
+map, plan) is the answer.
+
+- **One action set for every way in.** Words and taps become the same
+  validated actions (SEARCH · FILTER · SAVE · REMOVE · COMPARE · EXPLORE ·
+  BUILD PLAN · MODIFY PLAN · GET DIRECTIONS). Any experience may adopt the
+  engine; none has yet.
+- **AI reads; Atlas decides** (ADR 005) still holds: the words are read
+  deterministically, a configured model may only choose among the actions
+  and the cards on screen, every place is an Atlas record and every plan is
+  the Day Builder's.
+- **Voice is the phone's own** (browser speech recognition and speech
+  output); server transcription is a keyed fallback.
+- **Named, not resolved:** the brief asks for immersive photography and
+  video; immersive, cinematic media is Inspiration (§13, fenced). The Lab
+  uses Atlas's own photographs as Discovery does and shows no video. This
+  answers no question in §15.
+
 ### The adventure comes alive (2026-11-07)
 
 From the owner's _Make the adventure come alive_ brief, recorded in

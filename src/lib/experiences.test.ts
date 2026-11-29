@@ -31,6 +31,7 @@ describe("experience registry", () => {
 
   it("moves Conference, October and Badminton to Labs without changing a URL", () => {
     expect(LAB_EXPERIENCES.map((e) => [e.label, e.href])).toEqual([
+      ["Say It", "/labs/talk"],
       ["People's Pulse", "/labs/pulse"],
       ["Conference", "/conferences"],
       ["October", "/october"],

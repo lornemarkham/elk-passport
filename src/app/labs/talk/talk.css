@@ -1,0 +1,92 @@
+/* Passport Lab · Say it (M1183). Motion is quiet and never carries meaning:
+   everything here is readable with it switched off. */
+@keyframes talk-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes talk-breathe {
+  from {
+    transform: scale(1.08) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.18) translate3d(-2%, -1.5%, 0);
+  }
+}
+@keyframes talk-aurora {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+@keyframes talk-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 18px rgba(220, 38, 38, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+  }
+}
+@keyframes talk-sheet {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.talk-in {
+  animation: talk-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.talk-backdrop {
+  filter: blur(26px) saturate(1.2);
+  animation: talk-breathe 24s ease-in-out infinite alternate;
+}
+.talk-aurora {
+  background: linear-gradient(120deg, #1d2b4a, #3b1f3a, #4a2a12, #12322b);
+  background-size: 300% 300%;
+  animation: talk-aurora 30s ease-in-out infinite alternate;
+  opacity: 0.6;
+}
+.talk-drift {
+  transition: transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+article:hover .talk-drift {
+  transform: scale(1.04);
+}
+.talk-listening {
+  animation: talk-pulse 1.4s ease-out infinite;
+}
+.talk-sheet {
+  animation: talk-sheet 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.talk-rail {
+  scrollbar-width: none;
+}
+.talk-rail::-webkit-scrollbar {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .talk-in,
+  .talk-backdrop,
+  .talk-aurora,
+  .talk-listening,
+  .talk-sheet {
+    animation: none;
+  }
+  .talk-drift {
+    transition: none;
+  }
+}

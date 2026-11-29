@@ -63,7 +63,7 @@ const SILVER_STAR: DiscoveryTown = {
   latitude: 50.35839,
   longitude: -119.06441,
   area: "Okanagan",
-  aliases: ["silver star mountain", "silverstar mountain resort"],
+  aliases: ["silver star mountain", "silverstar mountain resort", "silverstar"],
 };
 
 /**

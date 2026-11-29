@@ -90,6 +90,17 @@ export interface LabsExperience extends PassportExperience {
  */
 export const LAB_EXPERIENCES: readonly LabsExperience[] = [
   {
+    href: "/labs/talk",
+    label: "Say It",
+    testId: "talk",
+    status: "Experimental",
+    description:
+      "Talk to Go Have a Day: say what kind of night you want — out loud, typed or tapped — see real places, save them, and build the evening, then keep talking to change it.",
+    statusNote:
+      "New (M1183). Every place is a real Atlas record and every plan is the Day Builder's. Voice uses your browser's own speech recognition; a session lives in this tab.",
+    preview: "/labs/previews/talk.jpg",
+  },
+  {
     href: "/labs/pulse",
     label: "People's Pulse",
     testId: "pulse",
