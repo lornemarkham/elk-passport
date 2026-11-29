@@ -1,23 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Check, Info } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Info } from "lucide-react";
 import { FindCard } from "./FindCard";
-import { MoreFilters } from "./MoreFilters";
+import { CARD_GRID, DiscoveryRow } from "./DiscoveryRow";
+import { useThemes } from "./discoveryState";
 import { HOME_KEY } from "./home";
 import { AtlasDown } from "./parts";
 import { discoverHref, type Ask, type Find } from "@/domain/christmas/discover";
 import {
-  availability,
+  comingUp,
   hostFor,
+  shownIn,
   viewOf,
   type FinderData,
 } from "@/domain/christmas/finder";
-import { isThemeId, themeById, type ThemeId } from "@/domain/christmas/themes";
+import { themeById } from "@/domain/christmas/themes";
 import { shortDay } from "@/domain/christmas/when";
-import { cn } from "@/lib/utils";
 
 /** Cards a section shows before "Show more" — a phone is not a database. */
 const FIRST = 6;
@@ -29,23 +30,23 @@ const said = (when: string) =>
     ? when.toLowerCase()
     : when;
 
-/** What `?theme=` says, read the same way the server reads it. */
-function themesIn(params: URLSearchParams): ThemeId[] {
-  return [...new Set((params.get("theme") ?? "").split(",").filter(isThemeId))];
-}
+/** Cards a row carries before "View all" opens the grid. */
+const ROW = 12;
 
 /**
  * **Christmas discovery, in the visitor's hand** (owner brief M1128, "One
- * Beautiful Experience"). The server has answered where, when and how far
- * for every category at once (`finderData`); this filters it. Categories
- * are several at once — markets _and_ lights _and_ festive food — and a tap
- * changes the results at once: the address is updated in place, so the page
- * can still be shared, and nothing goes back to the server.
+ * Beautiful Experience"; M1175, "one connected discovery experience"). The
+ * server has answered where, when and how far for every category at once
+ * (`finderData`); this filters it by the categories chosen at the top of
+ * the page (`Categories`, `useThemes`) — the same choice that narrows
+ * Happening today and Coming up, so the page is one discovery, not several.
  *
- * A category is offered only with something in it, said with how many.
- * One with none for these days is said apart, with the next day it _is_
- * confirmed — a choice, never a silent change of date. When nothing
- * matches, the page answers as a host would (`hostFor`).
+ * Undated, the shelves are the standard rows (`DiscoveryRow`): three across
+ * on a desktop, swipeable on a phone, each with "View all" opening it as the
+ * standard grid; what Today and Coming up already showed is left out. A
+ * dated look is the complete answer for those days, as a grid with "Show
+ * more". When nothing matches, the page answers as a host would
+ * (`hostFor`).
  *
  * How the list was made — the radius, what was set aside and why — is one
  * tap away under _How we chose these_, never on every screen.
@@ -63,7 +64,7 @@ export function Finder({
   lights,
   evening,
   warm,
-  exclude,
+  withComingUp = false,
 }: {
   readonly data: FinderData;
   readonly ask: Ask;
@@ -83,19 +84,26 @@ export function Finder({
   /** A warm stop near the lights, rendered by the server. */
   readonly warm?: ReactNode;
   /**
-   * Finds the page already showed above under Coming up (M1154): left out
-   * of the unfiltered list so nothing is said twice, and back the moment
-   * somebody chooses a category.
+   * The page shows Today and Coming up above (an undated look, M1154): what
+   * they show, for the same categories, is left out here so nothing is said
+   * twice (M1175: one discovery state), and this weekend is theirs to say.
    */
-  readonly exclude?: readonly string[];
+  readonly withComingUp?: boolean;
 }) {
   const params = useSearchParams();
-  const pathname = usePathname();
-  const themes = useMemo(
-    () => themesIn(new URLSearchParams(params.toString())),
-    [params],
-  );
+  const { themes, clear } = useThemes();
+  const themeKey = themes.join(",");
   const [shown, setShown] = useState(FIRST);
+  // "View all" on a row opens it as the complete grid, here.
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const openAll = (id: string) => setOpen((o) => new Set(o).add(id));
+  // New categories start every shelf afresh (React's reset-on-change).
+  const [seenKey, setSeenKey] = useState(themeKey);
+  if (seenKey !== themeKey) {
+    setSeenKey(themeKey);
+    setShown(FIRST);
+    setOpen(new Set());
+  }
   // Shelves far down the page are drawn once the page is in the hand, so a
   // phone's first answer is the spotlight and what's near, not every row.
   const [later, setLater] = useState(false);
@@ -116,28 +124,9 @@ export function Finder({
     }
   }, [params]);
 
-  const choose = (next: readonly ThemeId[]) => {
-    const q = new URLSearchParams(params.toString());
-    if (next.length) q.set("theme", next.join(","));
-    else q.delete("theme");
-    q.delete("all");
-    setShown(FIRST);
-    // In place: no server trip, no scroll, and Back still leaves the page.
-    window.history.replaceState(
-      null,
-      "",
-      `${pathname}${q.size ? `?${q}` : ""}${window.location.hash}`,
-    );
-  };
-  const toggle = (t: ThemeId) =>
-    choose(themes.includes(t) ? themes.filter((x) => x !== t) : [...themes, t]);
-
-  const { open, closed } = availability(data, pinsOn ? { lights: pinsOn } : {});
   const showLights = themes.length === 0 || themes.includes("lights");
-  const leftOut =
-    exclude && exclude.length > 0 && themes.length === 0
-      ? new Set(exclude)
-      : undefined;
+  const above = withComingUp ? shownIn(comingUp(data, today, themes)) : [];
+  const leftOut = above.length > 0 ? new Set(above) : undefined;
   const view = viewOf(
     leftOut
       ? {
@@ -177,62 +166,6 @@ export function Finder({
 
   return (
     <div className="space-y-8 sm:space-y-12" data-testid="finder">
-      {/* ------------------------------------------------ the categories */}
-      <div className="space-y-3">
-        <div
-          role="group"
-          aria-label="What would you like to find? Choose as many as you like"
-          className="-mx-4 flex snap-x [scrollbar-width:thin] gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-          data-testid="categories"
-        >
-          <Chip
-            on={themes.length === 0}
-            onClick={() => choose([])}
-            testId="chip-all"
-            label="Everything"
-            count={data.total + pinsOn}
-          />
-          {open.map((a) => (
-            <Chip
-              key={a.id}
-              on={themes.includes(a.id)}
-              onClick={() => toggle(a.id)}
-              testId={`chip-${a.id}`}
-              label={a.label}
-              emoji={a.emoji}
-              count={a.count}
-            />
-          ))}
-          {/* A category somebody chose that has nothing here stays
-              visible, chosen, so it can be un-chosen. */}
-          {themes
-            .filter((t) => !open.some((a) => a.id === t))
-            .map((t) => (
-              <Chip
-                key={t}
-                on
-                onClick={() => toggle(t)}
-                testId={`chip-${t}`}
-                label={themeById(t).label}
-                emoji={themeById(t).emoji}
-                count={0}
-              />
-            ))}
-        </div>
-        {closed.length > 0 && !outage && (
-          <Later
-            closed={closed.filter((a) => !themes.includes(a.id))}
-            dated={dated}
-            when={when}
-            townName={townName}
-            km={ask.km}
-            linkFor={linkFor}
-            onPick={toggle}
-          />
-        )}
-        <MoreFilters ask={{ ...ask, themes }} />
-      </div>
-
       {outage && <AtlasDown />}
 
       {/* -------------------------------------------- nothing for this ask */}
@@ -296,7 +229,7 @@ export function Finder({
               <h3 className="text-sm font-bold tracking-[0.12em] text-[#b3242f] uppercase">
                 {dated ? `Also on ${said(when)}, nearby` : "Also near you"}
               </h3>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className={`mt-3 ${CARD_GRID}`}>
                 {host.sameDay.map(card)}
               </div>
             </div>
@@ -307,7 +240,7 @@ export function Finder({
               <h3 className="text-sm font-bold tracking-[0.12em] text-[#b3242f] uppercase">
                 A little further, {said(when)}
               </h3>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className={`mt-3 ${CARD_GRID}`}>
                 {host.further.map(card)}
               </div>
             </div>
@@ -331,7 +264,7 @@ export function Finder({
             {themes.length > 0 && (
               <button
                 type="button"
-                onClick={() => choose([])}
+                onClick={clear}
                 className="inline-flex min-h-12 items-center rounded-full border-2 border-black/10 bg-white px-5 font-bold hover:border-black/30"
               >
                 Everything
@@ -362,64 +295,80 @@ export function Finder({
         </section>
       )}
 
-      {view.weekend.length > 0 && !leftOut && (
-        <Section
+      {view.weekend.length > 0 && !withComingUp && (
+        <Shelf
           id="weekend"
           kicker="This weekend"
           title="Something wonderful this weekend"
-        >
-          <Row cols="lg:grid-cols-4">{view.weekend.map(card)}</Row>
-        </Section>
+          finds={view.weekend}
+          card={card}
+          open
+        />
       )}
 
-      {view.around.length > 0 && (
-        <Section
-          id="near"
-          kicker={`Around ${townName}`}
-          title={
-            dated ? `What's on ${said(when)}` : "More Christmas around you"
-          }
-          count={view.around.length}
-        >
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {view.around.slice(0, shown).map(card)}
-          </div>
-          {view.around.length > shown && (
-            <button
-              type="button"
-              onClick={() => setShown((n) => n + MORE)}
-              className="mt-5 inline-flex min-h-12 items-center rounded-full border-2 border-black/10 bg-white px-5 font-semibold hover:border-black/30"
-              data-testid="more-near"
-            >
-              Show {Math.min(MORE, view.around.length - shown)} more
-            </button>
-          )}
-        </Section>
-      )}
+      {view.around.length > 0 &&
+        (dated || open.has("near") ? (
+          <Section
+            id="near"
+            kicker={`Around ${townName}`}
+            title={
+              dated ? `What's on ${said(when)}` : "More Christmas around you"
+            }
+            count={view.around.length}
+          >
+            <div className={CARD_GRID}>
+              {view.around.slice(0, Math.max(shown, ROW)).map(card)}
+            </div>
+            {view.around.length > Math.max(shown, ROW) && (
+              <button
+                type="button"
+                onClick={() => setShown((n) => Math.max(n, ROW) + MORE)}
+                className="mt-5 inline-flex min-h-12 items-center rounded-full border-2 border-black/10 bg-white px-5 font-semibold hover:border-black/30"
+                data-testid="more-near"
+              >
+                Show {Math.min(MORE, view.around.length - Math.max(shown, ROW))}{" "}
+                more
+              </button>
+            )}
+          </Section>
+        ) : (
+          <Shelf
+            id="near"
+            kicker={`Around ${townName}`}
+            title="More Christmas around you"
+            finds={view.around}
+            card={card}
+            onAll={() => openAll("near")}
+          />
+        ))}
 
       {showEvening && evening}
       {showLights && lights}
 
       {later && view.seasonal.length > 0 && (
-        <Section
+        <Shelf
           id="seasonal"
           kicker="Any day this season"
           title="Seasonal favourites"
           line="Rinks, hills and places that are part of the season. Their days aren't listed, so check before you go."
-        >
-          <Row>{view.seasonal.slice(0, FIRST).map(card)}</Row>
-        </Section>
+          finds={view.seasonal}
+          card={card}
+          open={open.has("seasonal")}
+          onAll={() => openAll("seasonal")}
+        />
       )}
 
       {later && view.drive.length > 0 && (
-        <Section
+        <Shelf
           id="drive"
           kicker="Worth the drive"
           title="A little further afield"
           line={`Big Christmas outings beyond ${ask.km} km of ${townName}.`}
-        >
-          <Row>{view.drive.map(card)}</Row>
-        </Section>
+          finds={view.drive}
+          card={card}
+          open={open.has("drive")}
+          onAll={() => openAll("drive")}
+        />
       )}
 
       {later && view.maybe.length > 0 && (
@@ -442,7 +391,7 @@ export function Finder({
             Nearby, but their listings don&apos;t confirm these days. Check
             before you go.
           </p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={`mt-4 ${CARD_GRID}`}>
             {view.maybe.slice(0, MORE).map(card)}
           </div>
         </details>
@@ -455,7 +404,7 @@ export function Finder({
           title="Location not confirmed"
           line={`These listings don't say where they are, so they could be anywhere — not necessarily near ${townName}. Check before you go.`}
         >
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={CARD_GRID}>
             {data.unplacedFinds
               .filter(
                 (f) =>
@@ -475,162 +424,59 @@ export function Finder({
 }
 
 /**
- * A shelf: a swipeable row on a phone (one card and the edge of the next,
- * so it reads as more to see), a grid on anything wider.
+ * **A shelf of events as one row** (M1175): the standard row — three across
+ * on a desktop, swipeable on a phone — with "View all" opening the whole
+ * shelf as the standard grid. `open` shows it as the grid from the start.
  */
-export function Row({
-  children,
-  cols = "lg:grid-cols-3",
-  testId,
+function Shelf({
+  id,
+  kicker,
+  title,
+  line,
+  finds,
+  card,
+  open = false,
+  onAll,
 }: {
-  readonly children: ReactNode;
-  readonly cols?: string;
-  readonly testId?: string;
+  readonly id: string;
+  readonly kicker: string;
+  readonly title: string;
+  readonly line?: string;
+  readonly finds: readonly Find[];
+  readonly card: (f: Find) => ReactNode;
+  readonly open?: boolean;
+  readonly onAll?: () => void;
 }) {
+  if (open)
+    return (
+      <Section
+        id={id}
+        kicker={kicker}
+        title={title}
+        {...(line ? { line } : {})}
+      >
+        <div className={CARD_GRID}>{finds.map(card)}</div>
+      </Section>
+    );
+  const more = finds.length > 6;
   return (
     <div
-      className={cn(
-        "-mx-4 flex snap-x snap-mandatory [scrollbar-width:none] gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:w-[84%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto",
-        cols,
-      )}
-      {...(testId ? { "data-testid": testId } : {})}
+      id={`shelf-${id}`}
+      data-testid={`shelf-${id}`}
+      className="scroll-mt-24"
     >
-      {children}
-    </div>
-  );
-}
-
-function Chip({
-  on,
-  onClick,
-  label,
-  emoji,
-  count,
-  testId,
-}: {
-  readonly on: boolean;
-  readonly onClick: () => void;
-  readonly label: string;
-  readonly emoji?: string;
-  readonly count: number;
-  readonly testId: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        "inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold whitespace-nowrap transition-colors motion-reduce:transition-none",
-        on
-          ? "border-[#0f3b2b] bg-[#0f3b2b] text-white"
-          : "border-black/10 bg-white hover:border-black/30",
-      )}
-      data-testid={testId}
-    >
-      {on ? (
-        <Check className="h-4 w-4" aria-hidden />
-      ) : emoji ? (
-        <span aria-hidden>{emoji}</span>
-      ) : null}
-      {label}
-      <span
-        className={cn(
-          "rounded-full px-1.5 text-xs font-bold tabular-nums",
-          on ? "bg-white/20" : "bg-black/5 text-[var(--gh-ink-soft)]",
-        )}
-        aria-label={`${count} ${count === 1 ? "thing" : "things"}`}
+      <DiscoveryRow
+        id={id}
+        kicker={kicker}
+        title={title}
+        {...(line ? { line } : {})}
+        count={finds.length}
+        {...(more && onAll
+          ? { viewAll: { onClick: onAll, label: `View all ${finds.length}` } }
+          : {})}
       >
-        {count}
-      </span>
-    </button>
-  );
-}
-
-/**
- * **Categories with nothing for these days**, said apart — never offered as
- * if they held something. Each says the next day it is confirmed in the
- * radius, as a choice; one with none on any day says how far the nearest is.
- */
-function Later({
-  closed,
-  dated,
-  when,
-  townName,
-  km,
-  linkFor,
-  onPick,
-}: {
-  readonly closed: ReturnType<typeof availability>["closed"];
-  readonly dated: boolean;
-  readonly when: string;
-  readonly townName: string;
-  readonly km: number;
-  readonly linkFor: (next: Partial<Ask>) => string;
-  readonly onPick: (t: ThemeId) => void;
-}) {
-  const coming = closed.filter((a) => a.next);
-  const far = closed.filter((a) => !a.next && a.nearestKm !== undefined);
-  const none = closed.filter((a) => !a.next && a.nearestKm === undefined);
-  if (closed.length === 0) return null;
-  return (
-    <div className="text-sm text-[var(--gh-ink-soft)]" data-testid="later">
-      {coming.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <span className="font-semibold text-[var(--gh-ink)]">
-            Not on {said(when)}:
-          </span>
-          {coming.map((a) => (
-            <Link
-              key={a.id}
-              href={linkFor({
-                when: undefined,
-                from: a.next!,
-                to: a.next!,
-                themes: [a.id],
-              })}
-              scroll={false}
-              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/70 px-3 ring-1 ring-black/10 hover:ring-black/30"
-              data-testid={`later-${a.id}`}
-            >
-              <span aria-hidden>{a.emoji}</span>
-              {a.label}
-              <span className="font-semibold text-[#0f3b2b]">
-                · next {shortDay(a.next!)}
-              </span>
-            </Link>
-          ))}
-        </p>
-      )}
-      {far.length > 0 && (
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <span className="font-semibold text-[var(--gh-ink)]">
-            Further than {km} km:
-          </span>
-          {far.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => onPick(a.id)}
-              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/70 px-3 ring-1 ring-black/10 hover:ring-black/30"
-              data-testid={`later-${a.id}`}
-            >
-              <span aria-hidden>{a.emoji}</span>
-              {a.label}
-              <span className="font-semibold">· {a.nearestKm} km</span>
-            </button>
-          ))}
-        </p>
-      )}
-      {none.length > 0 && (
-        <p className="mt-1.5" data-testid="later-none">
-          {dated
-            ? "Nothing confirmed nearby on any day yet"
-            : `Nothing listed near ${townName} yet`}
-          {": "}
-          {none.map((a) => a.label).join(", ")}.
-        </p>
-      )}
+        {finds.slice(0, ROW).map(card)}
+      </DiscoveryRow>
     </div>
   );
 }

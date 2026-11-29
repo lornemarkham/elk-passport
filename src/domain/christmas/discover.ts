@@ -1,5 +1,6 @@
 import type { Experience } from "@/domain/experience/types";
 import { christmasPictures, hasChristmasPicture } from "./pictures";
+import { inSeason } from "./inseason";
 import { townById, type DiscoveryTown } from "@/domain/discovery/towns";
 import { distanceTo } from "@/domain/discovery/proximity";
 import { excludesAge } from "@/domain/discovery/suitability";
@@ -275,8 +276,11 @@ export function directionsOf(e: Experience): string | undefined {
 export function findsIn(
   experiences: readonly Experience[],
   today: string,
+  now?: Date,
 ): Find[] {
-  return experiences.flatMap((experience) => {
+  return experiences.flatMap((listed) => {
+    // Summer-only words stay off a winter card (M1175, `inSeason`).
+    const experience = inSeason(listed);
     const reading = readChristmas(experience);
     if (!reading) return [];
     const { price, free } = priceOf(experience);
@@ -284,7 +288,7 @@ export function findsIn(
       {
         experience,
         reading,
-        when: readWhen(experience, today),
+        when: readWhen(experience, today, now),
         ...(price ? { price } : {}),
         free,
         ...(experience.visitDuration?.minutes

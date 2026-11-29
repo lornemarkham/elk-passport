@@ -19,6 +19,13 @@ Coming up → moods that set Explore's filters → Explore → Christmas lights 
 Make it your own, nothing said twice; the bar is Discover · Advent · Lights
 Map · My Christmas: [ONE-DISCOVERY-M1154.md](ONE-DISCOVERY-M1154.md).
 
+**One row standard and one filter state (2026-11-28, M1175):** every event
+card is the standard card in three-across rows that scroll sideways, the
+controls (where, when, how far, categories, ages and free) are at the top and
+narrow every section, the bar counts My Christmas, and unknown times, inferred
+date runs and off-season words or pictures are said honestly:
+[LAYOUT-FLOW-M1175.md](LAYOUT-FLOW-M1175.md).
+
 **One Beautiful Experience (2026-11-26, M1128):** `/christmas` is one page —
 the fire, six ways as photographs, then discovery with one where/when/how-far
 control and several categories at once, filtered in the hand; dead ends

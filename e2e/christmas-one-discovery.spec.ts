@@ -72,17 +72,22 @@ test("while it runs, the Bethlehem Star has its own showcase under Don't miss", 
   );
 });
 
-test("a mood sets Explore's categories and lands on Explore; Everything clears them", async ({
+test("a mood sets the page's categories in place; Everything clears them", async ({
   page,
 }) => {
   test.skip(!WITH_ATLAS, "needs the Atlas stand-in (E2E_ATLAS=1)");
   await page.goto("/christmas?at=vernon");
+  await expect(page.getByTestId("chip-all")).toBeVisible();
   await page.getByTestId("way-events").click();
-  await expect(page).toHaveURL(/theme=.*#explore$/);
+  // M1175: one discovery state — the mood sets the categories at the top,
+  // in place, and the page brings the visitor to them.
+  await expect(page).toHaveURL(/theme=/);
   await expect(page.getByTestId("chip-markets")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
+  await expect(page.getByTestId("active-filters")).toBeVisible();
+  await expect(page.getByTestId("filters")).toBeInViewport();
   await page.getByTestId("chip-all").click();
   await expect(page).not.toHaveURL(/theme=/);
   // A night in has no listings to filter: it opens its own page.

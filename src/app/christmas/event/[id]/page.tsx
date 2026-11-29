@@ -140,7 +140,7 @@ export default async function ChristmasEventPage({ params }: Props) {
   const title = e?.title ?? subject?.name ?? "Christmas event";
   const reading = e ? readChristmas(e) : null;
   const theme = reading?.themes[0] ? themeById(reading.themes[0]) : undefined;
-  const when = e ? readWhen(e, today) : undefined;
+  const when = e ? readWhen(e, today, new Date()) : undefined;
   const dateLine =
     when?.line ??
     formatEventWhen(subject?.startTime, subject?.endTime) ??

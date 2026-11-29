@@ -1,5 +1,9 @@
 import type { Experience } from "@/domain/experience/types";
-import { formatEventWhen, statedDay } from "@/domain/experience/eventTime";
+import {
+  formatEventWhen,
+  statedDay,
+  ZONE,
+} from "@/domain/experience/eventTime";
 
 /**
  * **When a Christmas find happens, and how sure Passport may sound.**
@@ -38,7 +42,7 @@ export type Confidence = "dated" | "check" | "unconfirmed" | "past";
  * ended), `upcoming` (starts later), `finished` (over). Undated finds have
  * none — Passport does not say when it does not know.
  */
-export type Phase = "now" | "upcoming" | "finished";
+export type Phase = "now" | "later" | "upcoming" | "finished";
 
 export interface WhenReading {
   readonly confidence: Confidence;
@@ -50,6 +54,12 @@ export interface WhenReading {
   readonly line?: string;
   /** Why the confidence is what it is, in a sentence. */
   readonly because: string;
+  /**
+   * Atlas holds one span of several days and no fact that it runs every one
+   * of them — a touring show listed "Dec 13 – Dec 22" across three towns.
+   * The card says so (M1175) rather than implying every day, here.
+   */
+  readonly span?: true;
 }
 
 /** Labels for the confidence chip. Short; the `because` says the rest. */
@@ -63,12 +73,96 @@ export const CONFIDENCE_LABEL: Readonly<Record<Confidence, string>> = {
 /** What the badge says for a dated find: running now, or coming up. */
 export const PHASE_LABEL: Readonly<Record<Phase, string>> = {
   now: "On now",
+  later: "Later today",
   upcoming: "Upcoming",
   finished: "Finished",
 };
 
 const phaseOf = (from: string, to: string, today: string): Phase =>
   to < today ? "finished" : from > today ? "upcoming" : "now";
+
+const clockOf = new Intl.DateTimeFormat("en-CA", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: ZONE,
+});
+const localClock = (at: string) => clockOf.format(new Date(at));
+const dayLabel = new Intl.DateTimeFormat("en-CA", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const yearLabel = new Intl.DateTimeFormat("en-CA", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+/** "Sat, Nov 28" this season; with its year when it is another one. */
+const labelOf = (day: string, today: string) => {
+  const year = Number(day.slice(0, 4)) - Number(today.slice(0, 4));
+  return (year === 0 || year === 1 ? dayLabel : yearLabel).format(
+    new Date(`${day}T12:00:00Z`),
+  );
+};
+
+/**
+ * **A whole day stamped on as times** (M1175: concerts read "12:00 a.m. –
+ * 11:59 p.m."). A listing that starts at local midnight and ends at 11:59
+ * p.m., or the next midnight, or not at all, stated no time: the clock is a
+ * placeholder, not a schedule. Its days stand; its hours are unknown.
+ */
+export function clockIsPlaceholder(experience: Experience): boolean {
+  const { startTime, endTime, timePrecision } = experience;
+  if (!startTime || timePrecision === "day") return false;
+  if (localClock(startTime) !== "00:00") return false;
+  if (!endTime || endTime === startTime) return true;
+  const end = localClock(endTime);
+  const hours = (Date.parse(endTime) - Date.parse(startTime)) / 3_600_000;
+  return (end === "23:59" || end === "00:00") && hours <= 24;
+}
+
+/**
+ * The card's line for a listing whose time is not known: its own day, or
+ * days, and "time not listed" — never a time nobody stated.
+ */
+function clocklessLine(from: string, to: string, today: string): string {
+  return from === to
+    ? `${labelOf(from, today)} · Time not listed`
+    : `${labelOf(from, today)} – ${labelOf(to, today)} · Times not listed`;
+}
+
+/**
+ * **"On now" only once it has started** (M1175: an evening concert said "On
+ * now" at four in the afternoon). A listing with a stated start later today
+ * is _later today_; a whole-day or dated-only listing is on all day.
+ */
+function phaseAt(
+  experience: Experience,
+  from: string,
+  to: string,
+  today: string,
+  now: Date | undefined,
+  clockKnown: boolean,
+): Phase {
+  const phase = phaseOf(from, to, today);
+  if (
+    phase === "now" &&
+    from === today &&
+    now &&
+    clockKnown &&
+    experience.startTime &&
+    Date.parse(experience.startTime) > now.getTime()
+  )
+    return "later";
+  return phase;
+}
+
+/** "13 days, no fact says otherwise": Atlas inferred the span, nobody stated it. */
+const INFERRED_SPAN = /^(\d+) days, no fact says otherwise/;
 
 /** Organiser facts that read as when it is on — quoted, never parsed. */
 const WHEN_LABEL =
@@ -98,20 +192,33 @@ function namesOnlyEarlierYears(text: string, today: string): boolean {
  * Read one find against today (`YYYY-MM-DD`, Pacific — the caller's
  * `todayIn()`).
  */
-export function readWhen(experience: Experience, today: string): WhenReading {
+export function readWhen(
+  experience: Experience,
+  today: string,
+  now?: Date,
+): WhenReading {
   const published = publishedWhen(experience);
   if (experience.kind === "Event" && experience.startTime) {
+    const placeholder = clockIsPlaceholder(experience);
     const from = statedDay(experience.startTime, experience.timePrecision);
-    const to =
-      statedDay(
-        experience.endTime ?? experience.startTime,
-        experience.timePrecision,
-      ) || from;
-    const line = formatEventWhen(
-      experience.startTime,
-      experience.endTime,
-      experience.timePrecision,
-    );
+    // A placeholder "11:59 p.m." belongs to the day it started on.
+    const to = placeholder
+      ? from
+      : statedDay(
+          experience.endTime ?? experience.startTime,
+          experience.timePrecision,
+        ) || from;
+    const dateOnly = experience.timePrecision === "day";
+    const line =
+      placeholder || (dateOnly && from && to)
+        ? clocklessLine(from, to, today)
+        : formatEventWhen(
+            experience.startTime,
+            experience.endTime,
+            experience.timePrecision,
+          );
+    const clockKnown = !placeholder && !dateOnly;
+    const inferred = INFERRED_SPAN.exec(experience.occurrence?.because ?? "");
     if (to && to < today) {
       return {
         confidence: "past",
@@ -155,9 +262,22 @@ export function readWhen(experience: Experience, today: string): WhenReading {
           "This is listed across a very long window, not particular days — check the organiser's page for when it's actually on.",
       };
     }
+    if (inferred && Number(inferred[1]) >= 3 && from !== to)
+      return {
+        confidence: "dated",
+        phase: phaseAt(experience, from, to, today, now, clockKnown),
+        from,
+        to,
+        ...(line ? { line } : {}),
+        span: true,
+        because:
+          "Listed as one run of dates. It may not be on every day, or here on every day — check the organiser's dates for this venue.",
+      };
     return {
       confidence: "dated",
-      ...(from && to ? { phase: phaseOf(from, to, today) } : {}),
+      ...(from && to
+        ? { phase: phaseAt(experience, from, to, today, now, clockKnown) }
+        : {}),
       from,
       to,
       ...(line ? { line } : {}),

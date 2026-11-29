@@ -9,6 +9,10 @@ import { KeepScroll } from "@/components/christmas/KeepScroll";
 import { DontMiss, HappeningToday } from "@/components/christmas/FeaturedToday";
 import { PlanHero } from "@/components/christmas/PlanHero";
 import { DiscoverControls } from "@/components/christmas/DiscoverControls";
+import {
+  ActiveFilters,
+  ThemeLinks,
+} from "@/components/christmas/ActiveFilters";
 import { adventureSession } from "@/lib/adventures/server";
 import { PicksProvider } from "@/components/christmas/Picks";
 import { RowSkeleton } from "@/components/christmas/ways";
@@ -39,6 +43,7 @@ import {
   ChristmasLights,
   ComingUp,
   Explore,
+  FilterBar,
 } from "./_parts/discovery";
 import { rememberedKm, whereAreWe } from "./_server/where";
 
@@ -186,6 +191,20 @@ export default async function ChristmasPage({
                       {...(ask.at ? { at: ask.at } : {})}
                     />
                   </Suspense>
+                  {/* The categories, ages and free: one discovery state
+                      for every section below (M1175). */}
+                  <div className="mt-3">
+                    <Suspense
+                      fallback={
+                        <div
+                          className="h-11 w-full max-w-3xl animate-pulse rounded-full bg-white/10 motion-reduce:animate-none"
+                          aria-hidden
+                        />
+                      }
+                    >
+                      <FilterBar ask={ask} today={today} />
+                    </Suspense>
+                  </div>
                   {newYearNear && (
                     <p className="mt-2 text-sm text-white/85">
                       New Year&apos;s Eve is nearly here —{" "}
@@ -207,6 +226,9 @@ export default async function ChristmasPage({
               </header>
 
               <PendingContent className="mx-auto max-w-7xl space-y-10 px-4 pt-6 sm:space-y-14 sm:px-6 sm:pt-8">
+                <Suspense fallback={null}>
+                  <ActiveFilters />
+                </Suspense>
                 {/* 2. Happening today — the featured events (M1152) by the
                     clock, then Atlas's own events confirmed for today. */}
                 <HappeningToday
@@ -244,12 +266,25 @@ export default async function ChristmasPage({
                     What are you in the mood for?
                   </h2>
                   <div className="mt-4">
-                    <WayStories
-                      ways={WAYS}
-                      hrefFor={moodHref}
-                      compact
-                      cta="Show me"
-                    />
+                    <Suspense
+                      fallback={
+                        <WayStories
+                          ways={WAYS}
+                          hrefFor={moodHref}
+                          compact
+                          cta="Show me"
+                        />
+                      }
+                    >
+                      <ThemeLinks>
+                        <WayStories
+                          ways={WAYS}
+                          hrefFor={moodHref}
+                          compact
+                          cta="Show me"
+                        />
+                      </ThemeLinks>
+                    </Suspense>
                   </div>
                   <p
                     className="mt-3 text-sm text-[var(--gh-ink-soft)]"
@@ -283,7 +318,7 @@ export default async function ChristmasPage({
                       Explore Christmas
                     </h2>
                     <a
-                      href="#discover"
+                      href="#filters"
                       className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
                       data-testid="explore-change"
                     >

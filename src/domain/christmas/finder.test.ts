@@ -260,3 +260,27 @@ describe("coming up says each find once, by when (M1154)", () => {
     expect(all).not.toContain("nye");
   });
 });
+
+describe("one discovery state narrows coming up too (M1175)", () => {
+  const data = finderData(finds, ask({}), { today: TODAY, now: NOW });
+  const idsOf = (l: readonly { experience: { id: string } }[]) =>
+    l.map((f) => f.experience.id);
+
+  it("keeps only the chosen categories in every row", () => {
+    const c = comingUp(data, TODAY, ["markets"]);
+    expect([...c.today, ...c.tomorrow]).toEqual([]);
+    expect(idsOf(c.weekend)).toEqual(["market"]);
+    expect(idsOf(c.soon)).toEqual(["market-dec"]);
+  });
+
+  it("is the same answer as no categories when none are chosen", () => {
+    expect(shownIn(comingUp(data, TODAY, []))).toEqual(
+      shownIn(comingUp(data, TODAY)),
+    );
+  });
+
+  it("lets Explore leave out exactly what the narrowed rows showed", () => {
+    const c = comingUp(data, TODAY, ["markets"]);
+    expect(shownIn(c)).toEqual(["market", "market-dec"]);
+  });
+});

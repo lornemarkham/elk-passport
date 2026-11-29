@@ -54,7 +54,8 @@ test("Christmas says what each kind holds near here, and reaches movies from a w
   await page.goto("/christmas?at=vernon#discover");
   const chips = page.getByTestId("categories");
   await expect(chips.getByTestId("chip-all")).toContainText(/\d+/);
-  const said = await page.getByTestId("finder").innerText();
+  // M1175: the kinds are said once, at the top, for the whole page.
+  const said = await page.getByTestId("filters").innerText();
   for (const label of ["Christmas markets", "Holiday lights", "Santa"])
     expect(said).toContain(label);
   await page.getByTestId("way-cozy").click();
