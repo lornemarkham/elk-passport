@@ -43,7 +43,7 @@ import {
   type Choice,
   type Way,
 } from "@/domain/christmas/ways";
-import { christmasFinds } from "../../_server/corpus";
+import { christmasPageFinds } from "../../_server/corpus";
 import { adventureSession } from "@/lib/adventures/server";
 import { whereAreWe } from "../../_server/where";
 
@@ -363,7 +363,7 @@ async function WayFinds({
   readonly townName: string;
   readonly lightsHref: string;
 }) {
-  const corpus = await christmasFinds(ask, today);
+  const corpus = await christmasPageFinds(ask, today);
   const answered = answer(corpus.finds, ask, { today, now: new Date() });
   const shown = strongest(
     answered,
