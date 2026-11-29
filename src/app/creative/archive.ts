@@ -390,6 +390,24 @@ export const CREATIVE_ARCHIVE: readonly CreativeWork[] = [
   },
 
   {
+    id: "say-it",
+    name: "Say It — conversational discovery",
+    description:
+      "Talk to Go Have a Day: speak, type or tap what kind of night you want, see real places, keep talking to refine them, save, compare and build the evening.",
+    category: "Experiences",
+    status: "experimental",
+    originalRoute: "/labs/talk",
+    sources: [
+      "src/app/labs/talk/page.tsx",
+      "src/lib/converse/respond.ts",
+      "docs/product/say-it/README.md",
+    ],
+    needs: ["atlas"],
+    notes:
+      "Built 2026-11-28 for the owner's brief PASSPORT LAB — CREATIVE CONVERSATIONAL DISCOVERY (M1183). One action engine for words, voice and taps (ADR 027, proposed).",
+  },
+
+  {
     id: "peoples-pulse",
     name: "People's Pulse",
     description:
