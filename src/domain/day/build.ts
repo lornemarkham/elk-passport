@@ -73,6 +73,7 @@ const outdoorsByAtlas = (e: Experience): boolean =>
     e.environment?.exposure?.value === "sheltered-outdoor");
 import { distanceKm } from "@/lib/environment/geo";
 import { activitiesIn, offers, unmetIn, type Unmet } from "./intent";
+import { wallMinutes } from "@/domain/experience/legalTime";
 
 /**
  * **A day, built out of things that actually exist.**
@@ -508,14 +509,7 @@ function sunsetMinutes(brief: DayBrief): number | undefined {
     new Date(`${brief.on}T20:00:00Z`),
   );
   if (!light) return undefined;
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Vancouver",
-    hourCycle: "h23",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(light.sunset);
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  return get("hour") * 60 + get("minute");
+  return wallMinutes(light.sunset, "America/Vancouver");
 }
 
 export function outingAfterDark(brief: DayBrief): boolean {

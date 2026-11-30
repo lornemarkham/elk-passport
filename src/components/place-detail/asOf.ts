@@ -1,4 +1,5 @@
 import type { PlaceTemporal } from "@/lib/data/types";
+import { legalDateString } from "@/domain/experience/legalTime";
 
 /**
  * "as of Sep 8, 2026" — the date Atlas observed a time-bound value it has
@@ -19,5 +20,5 @@ export function asOfDate(iso: string | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return `as of ${d.toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Vancouver" })}`;
+  return `as of ${legalDateString(d, "America/Vancouver", "en-CA", { month: "short", day: "numeric", year: "numeric" })}`;
 }

@@ -19,6 +19,7 @@
 import type { ThemeId } from "./themes";
 import { townById } from "@/domain/discovery/towns";
 import { distanceKm } from "@/lib/environment/geo";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 export interface FeaturedEvent {
   readonly id: string;
@@ -249,7 +250,7 @@ export const inNorthOkanagan = (town: string | undefined): boolean =>
 
 /** The Pacific calendar day of an instant — the day a Vernon visitor is in. */
 export const pacificDay = (now: Date): string =>
-  new Intl.DateTimeFormat("en-CA", {
+  legalFormatter("en-CA", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

@@ -13,6 +13,7 @@ import {
   type PinView,
 } from "@/domain/christmas/lights/model";
 import { send } from "./api";
+import { legalDateTimeString } from "@/domain/experience/legalTime";
 
 /**
  * What a submitter asked to change on a published display, each line beside
@@ -72,10 +73,9 @@ const btn =
   "min-h-12 rounded-full px-5 font-bold ring-1 ring-[#0f3b2b]/25 active:scale-[0.98]";
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-CA", {
+  legalDateTimeString(new Date(iso), "America/Vancouver", "en-CA", {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "America/Vancouver",
   });
 
 /**

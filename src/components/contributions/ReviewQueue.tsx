@@ -11,6 +11,7 @@ import {
   type ReviewView,
   type Status,
 } from "@/domain/contributions/model";
+import { legalDateTimeString } from "@/domain/experience/legalTime";
 
 /**
  * **The administrator's one queue** for every experience's suggestions:
@@ -33,10 +34,9 @@ const input =
   "w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm focus:border-black/40 focus:outline-none";
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-CA", {
+  legalDateTimeString(new Date(iso), "America/Vancouver", "en-CA", {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "America/Vancouver",
   });
 
 async function act(id: string, body: Record<string, unknown>) {

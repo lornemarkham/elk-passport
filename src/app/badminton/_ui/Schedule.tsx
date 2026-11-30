@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { localDate } from "@/lib/courtqueue/clock";
+import { localDate, ZONE } from "@/lib/courtqueue/clock";
 import { longDate } from "@/lib/courtqueue/countdown";
 import { registrationState } from "@/lib/courtqueue/schedule";
 import type {
@@ -11,6 +11,7 @@ import type {
 } from "@/lib/courtqueue/view";
 import { Btn, Card, Sheet, clock, cx } from "./bits";
 import { RegistrationNote, useNow } from "./Countdown";
+import { legalDateString } from "@/domain/experience/legalTime";
 
 type Night = SeasonView["nights"][number];
 
@@ -165,10 +166,9 @@ export function Schedule({
             {season.log.map((a, i) => (
               <li key={i}>
                 <span className="text-white/50">
-                  {new Date(a.at).toLocaleDateString("en-CA", {
+                  {legalDateString(new Date(a.at), ZONE, "en-CA", {
                     month: "short",
                     day: "numeric",
-                    timeZone: "America/Vancouver",
                   })}{" "}
                   {clock(a.at)}
                 </span>{" "}

@@ -1,4 +1,5 @@
 import type { ConferenceDetails } from "./types";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /**
  * **Before, during or after — in the conference's own time zone.**
@@ -14,7 +15,7 @@ export type Countdown =
   | { readonly phase: "after" };
 
 export function todayIn(timeZone: string, now: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  return legalFormatter("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",

@@ -1,5 +1,6 @@
 import { zonedToUtc } from "@/domain/conference-plans/time";
 import type { AgendaItem, ConferenceDetails } from "./types";
+import { legalOffset } from "@/domain/experience/legalTime";
 
 /**
  * **The agenda as a calendar file (RFC 5545), for Apple, Google and Outlook.**
@@ -134,24 +135,13 @@ const utcStamp = (d: Date) =>
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}/, "");
 
-const offsetFormats = new Map<string, Intl.DateTimeFormat>();
-
-/** The zone's offset from UTC at an instant, in minutes (Vancouver in October: -420). */
+/**
+ * The zone's offset from UTC at an instant, in minutes (Vancouver: -420), in
+ * *legal* time (`legalTime.ts`): BC keeps UTC−7 after 1 November 2026
+ * whatever tz database the runtime carries, so a server and a browser agree.
+ */
 export function offsetMinutes(timeZone: string, at: Date): number {
-  let f = offsetFormats.get(timeZone);
-  if (!f) {
-    f = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      timeZoneName: "longOffset",
-    });
-    offsetFormats.set(timeZone, f);
-  }
-  const name =
-    f.formatToParts(at).find((p) => p.type === "timeZoneName")?.value ?? "";
-  const m = /GMT([+-])(\d{2}):?(\d{2})?/.exec(name);
-  if (!m) return 0; // "GMT": UTC itself.
-  const min = Number(m[2]) * 60 + Number(m[3] ?? 0);
-  return m[1] === "-" ? -min : min;
+  return legalOffset(at, timeZone);
 }
 
 const offsetWords = (min: number) => {

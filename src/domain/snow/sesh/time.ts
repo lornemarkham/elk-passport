@@ -7,8 +7,10 @@
  *   week    the Monday that starts it, `W2026-11-09`
  *   season  `2026/27` — 1 August to 31 July, so a whole winter is one season
  */
+import { legalFormatter } from "@/domain/experience/legalTime";
+
 const ZONE = "America/Vancouver";
-const fmt = new Intl.DateTimeFormat("en-CA", {
+const fmt = legalFormatter("en-CA", {
   timeZone: ZONE,
   year: "numeric",
   month: "2-digit",

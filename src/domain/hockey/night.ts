@@ -29,6 +29,7 @@ import type {
   Starter,
   ToyFamily,
 } from "@/experience-lab/core/types";
+import { legalDateString } from "@/domain/experience/legalTime";
 
 /**
  * **Sycle Hockey Night, the real one.**
@@ -761,9 +762,8 @@ export function composeNight(
 }
 
 function weekday(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-CA", {
+  return legalDateString(new Date(iso), "America/Vancouver", "en-CA", {
     weekday: "long",
-    timeZone: "America/Vancouver",
   });
 }
 

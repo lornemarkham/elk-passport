@@ -5,6 +5,7 @@ import { formatEventWhen, ZONE } from "@/domain/experience/eventTime";
 import type { Experience } from "@/domain/experience/types";
 import { namesOf, type DiscoveryUnit } from "@/domain/discovery/discoveryUnits";
 import { statedDaysLine } from "@/components/october/shell/UnitCard";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /**
  * **Cards for deciding, not for auditing.**
@@ -266,7 +267,7 @@ export function CompactRow({
   // published. An em dash is the honest answer; the day is the card's own.
   const clock =
     head.startTime && head.timePrecision === "minute"
-      ? new Intl.DateTimeFormat("en-CA", {
+      ? legalFormatter("en-CA", {
           hour: "numeric",
           minute: "2-digit",
           timeZone: ZONE,

@@ -1,5 +1,6 @@
 import { zonedToUtc } from "@/domain/conference-plans/time";
 import { arrivalTime, type ArrivalRow, type ArrivalsBoard } from "./board";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /**
  * **The board, read as a person asks it: who's here, who's next, when does
@@ -50,7 +51,7 @@ export interface ArrivalsDigest {
 export const TOGETHER_MS = 45 * 60_000;
 
 const dayOf = (iso: string, timeZone: string) =>
-  new Intl.DateTimeFormat("en-CA", {
+  legalFormatter("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",

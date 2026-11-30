@@ -61,6 +61,7 @@ import { GOOD_DAY } from "@/lib/voice";
 
 import { readKeptDays, withKept, writeKeptDays } from "@/lib/go/keptDays";
 import type { TravelMode } from "@/lib/routing/journey";
+import { wallMinutes } from "@/domain/experience/legalTime";
 
 /** "make it a weekend", "two days instead", "overnight" — not "no weekend". */
 const WEEKEND =
@@ -1514,18 +1515,8 @@ function diff(before: readonly string[], day: DayPlanned): string | null {
   return parts.join(" ");
 }
 
-/** Minutes after midnight, where the subjects are. */
-const minutesNow = (): number => {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: ZONE,
-  }).formatToParts(new Date());
-  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
-  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
-  return hour * 60 + minute;
-};
+/** Minutes after midnight, where the subjects are (legal time, M1245). */
+const minutesNow = (): number => wallMinutes(new Date(), ZONE);
 
 const NONE: readonly string[] = [];
 

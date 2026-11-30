@@ -4,12 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarPlus } from "lucide-react";
 import { ZONE } from "@/domain/experience/eventTime";
+import { legalDateString } from "@/domain/experience/legalTime";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Today where the places are, as `YYYY-MM-DD`. */
-const todayHere = () =>
-  new Date().toLocaleDateString("en-CA", { timeZone: ZONE });
+const todayHere = () => legalDateString(new Date(), ZONE, "en-CA");
 
 /**
  * **Keep this day as an adventure** — for a day that did not come from one.

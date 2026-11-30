@@ -1,5 +1,6 @@
 import { SYCLE_HOCKEY_NIGHT, type NightDetails } from "./night";
 import type { ScheduledGame } from "./nhl";
+import { legalOffset } from "@/domain/experience/legalTime";
 
 /**
  * **Which game.** The one thing a host has to say to start a night.
@@ -58,34 +59,18 @@ export const OPPONENTS: readonly { name: string; emoji: string }[] = [
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Minutes east of UTC that a zone keeps at this instant (Vancouver: −420 or −480). */
+/**
+ * Minutes east of UTC that a zone keeps at this instant, in *legal* time
+ * (`legalTime.ts`): Vancouver is −420 from 8 March 2026 on, whatever tz
+ * database the runtime carries.
+ */
 function offsetAt(instant: Date, timeZone: string = ZONE): number {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-      .formatToParts(instant)
-      .map((p) => [p.type, p.value]),
-  );
-  const asUtc = Date.UTC(
-    Number(parts.year),
-    Number(parts.month) - 1,
-    Number(parts.day),
-    Number(parts.hour),
-    Number(parts.minute),
-  );
-  return Math.round((asUtc - instant.getTime()) / 60_000);
+  return legalOffset(instant, timeZone);
 }
 
 /**
  * A wall-clock time at the arena → the instant. `("2026-10-25", "19:00")` is
- * `2026-10-26T02:00:00.000Z`: PDT until 1 November, PST after.
+ * `2026-10-26T02:00:00.000Z`; BC stays on UTC−7 after 1 November 2026.
  */
 export function vancouverInstant(date: string, time: string): Date | null {
   if (!DATE.test(date) || !TIME.test(time)) return null;
@@ -127,7 +112,7 @@ export function wallClock(
 export function zoneOr(timeZone: string | undefined): string {
   if (!timeZone) return ZONE;
   try {
-    new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+    new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date()); // legal-time-ok
     return timeZone;
   } catch {
     return ZONE;

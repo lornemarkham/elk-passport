@@ -33,6 +33,7 @@ import {
 } from "@/domain/discovery/activities";
 import { driveSpan, WALKING_KM, type DiscoveryAsk } from "./read";
 import { memoizeByObject } from "@/lib/memoizeByObject";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /**
  * **An answer to a question, made only of things Atlas states.**
@@ -399,12 +400,12 @@ const outlasts = (experience: Experience, hours: number): boolean => {
   return range !== undefined && range[0] > hours * 60;
 };
 
-const CLOCK = new Intl.DateTimeFormat("en-CA", {
+const CLOCK = legalFormatter("en-CA", {
   hour: "numeric",
   minute: "2-digit",
   timeZone: ZONE,
 });
-const HOUR = new Intl.DateTimeFormat("en-CA", {
+const HOUR = legalFormatter("en-CA", {
   hour: "numeric",
   hourCycle: "h23",
   timeZone: ZONE,

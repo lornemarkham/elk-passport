@@ -21,6 +21,8 @@
  * sentence every single day has taught people to stop reading the sentence.
  */
 
+import { legalFormatter } from "@/domain/experience/legalTime";
+
 export type OctoberPhase =
   /** Before the month. The anticipation is the whole feeling. */
   | "eve"
@@ -51,7 +53,7 @@ export interface TemporalContext {
 
 /** The calendar parts of an instant, in one zone, without string parsing. */
 function partsIn(now: Date, timeZone: string) {
-  const f = new Intl.DateTimeFormat("en-CA", {
+  const f = legalFormatter("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",

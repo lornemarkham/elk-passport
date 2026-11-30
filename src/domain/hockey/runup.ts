@@ -22,6 +22,8 @@
  * has said something.
  */
 
+import { legalInstant } from "@/domain/experience/legalTime";
+
 export type RunupStage =
   "invite" | "rivalry" | "chirp" | "final" | "gameday" | "after";
 
@@ -29,18 +31,10 @@ const DAY_MS = 86_400_000;
 
 /** Calendar days from now to puck drop, in the arena's zone (0 = game day). */
 export function daysOut(now: Date, startsAt: string, timeZone: string): number {
-  const dayNumber = (d: Date) => {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(d);
-    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-    return Math.floor(
-      Date.UTC(get("year"), get("month") - 1, get("day")) / DAY_MS,
-    );
-  };
+  // The legal wall clock's day count (`legalTime.ts`), so a server and a
+  // browser with different tz databases agree on the day.
+  const dayNumber = (d: Date) =>
+    Math.floor(legalInstant(d, timeZone).getTime() / DAY_MS);
   return dayNumber(new Date(startsAt)) - dayNumber(now);
 }
 
