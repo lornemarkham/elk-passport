@@ -2,7 +2,12 @@ import { after } from "next/server";
 import { readAskWithModel } from "@/lib/ai/ask/model";
 import { parseAction, type Action } from "@/lib/converse/actions";
 import { forReader, pointsAtScreen } from "@/lib/converse/interpret";
-import { chooseWithModel, costOf, type ModelUse } from "@/lib/converse/model";
+import {
+  chooseWithModel,
+  costOf,
+  discoveryModel,
+  type ModelUse,
+} from "@/lib/converse/model";
 import {
   CONVERSE_MODEL,
   decideWithModel,
@@ -268,7 +273,7 @@ export async function POST(request: Request) {
           by = "model";
           modelReading = { ...reading.ask, said: search.said };
           uses.push({
-            model: process.env.OPENAI_DISCOVERY_MODEL ?? "gpt-4o-mini",
+            model: discoveryModel(),
             inputTokens: 900,
             outputTokens: 60,
           });
@@ -338,7 +343,7 @@ export async function POST(request: Request) {
     model: modelConfigured()
       ? dialogueUses.length
         ? CONVERSE_MODEL()
-        : (process.env.OPENAI_DISCOVERY_MODEL ?? "gpt-4o-mini")
+        : discoveryModel()
       : null,
     atlasMs,
     modelMs,

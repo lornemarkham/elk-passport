@@ -3,11 +3,12 @@ import OpenAI from "openai";
 import { z } from "zod";
 import type { Action } from "./actions";
 import type { Known } from "./interpret";
+import { converseProvider, promptFor } from "./provider";
 
 /**
  * **A model, where one is configured, choosing between the same actions.**
  *
- * Used only when `OPENAI_API_KEY` is set and only when the words alone found
+ * Used only when a provider is configured (`provider.ts`) and only when the words alone found
  * nothing but a search in a short sentence that points at the screen — "the
  * one with the board games", "ooh, that chocolate place". It is shown the
  * numbered titles on screen and may answer with one action kind and one of
@@ -35,15 +36,25 @@ export interface ModelUse {
   readonly outputTokens: number;
 }
 
+/** The model that reads ambiguous sentences: the provider's own, or the cloud default. */
+export function discoveryModel(): string {
+  const provider = converseProvider();
+  return provider?.kind === "local"
+    ? provider.model
+    : (process.env.OPENAI_DISCOVERY_MODEL ?? "gpt-4o-mini");
+}
+
 export async function chooseWithModel(
   said: string,
   shown: readonly { readonly id: string; readonly known: Known }[],
 ): Promise<{ action?: Action; use?: ModelUse }> {
-  if (!process.env.OPENAI_API_KEY || shown.length === 0) return {};
-  const model = process.env.OPENAI_DISCOVERY_MODEL ?? "gpt-4o-mini";
+  const provider = converseProvider();
+  if (!provider || shown.length === 0) return {};
+  const model = discoveryModel();
   try {
     const client = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
+      apiKey: provider.apiKey,
+      baseURL: provider.baseURL,
       timeout: 3_000,
       maxRetries: 0,
     });
@@ -62,7 +73,10 @@ export async function chooseWithModel(
         { role: "system", content: SYSTEM },
         {
           role: "user",
-          content: `List:\n${list}\nSentence: ${said.slice(0, 300)}`,
+          content: promptFor(
+            provider,
+            `List:\n${list}\nSentence: ${said.slice(0, 300)}`,
+          ),
         },
       ],
     });
@@ -100,6 +114,8 @@ export const TRANSCRIBE_USD_PER_MINUTE = 0.003;
 
 export function costOf(use: ModelUse | undefined): number {
   if (!use) return 0;
+  // A model on this machine costs nothing to run.
+  if (converseProvider()?.kind === "local") return 0;
   const p = PRICES[use.model] ?? PRICES["gpt-4o-mini"]!;
   return (use.inputTokens * p.in + use.outputTokens * p.out) / 1_000_000;
 }
