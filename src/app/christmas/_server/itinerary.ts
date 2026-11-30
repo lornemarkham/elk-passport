@@ -33,7 +33,11 @@ export async function planFor(params: Params): Promise<{
   const today = todayIn();
   const request = readRequest(say, today);
   const asked = typeof params.at === "string" ? params.at : undefined;
-  const where = await whereAreWe(townById(asked)?.id ?? request.at);
+  // A town the sentence names ("starting at SilverStar") is where the day
+  // starts: said in so many words, it outranks the town the page happened to
+  // be showing (M1291: planned from Vernon, 47.4 km of driving, from a
+  // sentence that began at Silver Star).
+  const where = await whereAreWe(request.at ?? townById(asked)?.id);
   const town = townById(where.at)!;
   // How far somebody said they will go (2 / 5 / 10 / 20 / 30 / 50, thirty by
   // default) is how far the plan reaches, unless the sentence itself says

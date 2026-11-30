@@ -5,6 +5,7 @@ import {
   type Activity,
 } from "@/domain/discovery/activities";
 import { distanceTo } from "@/domain/discovery/proximity";
+import { townById } from "@/domain/discovery/towns";
 import { subjectHref } from "@/domain/experience/destination";
 import { statedDay, ZONE } from "@/domain/experience/eventTime";
 import { cardPictures, type CardPicture } from "@/lib/media/cardPicture";
@@ -30,6 +31,7 @@ import {
   timeTour,
   type Stop as TourStop,
 } from "./lights/tour";
+import { servesFoodOrDrink } from "./eat";
 import { type Edits } from "./edits";
 export {
   clockText,
@@ -138,6 +140,8 @@ export interface ItineraryStop {
   readonly emoji: string;
   /** Asked for in so many words, or added by Passport. */
   readonly said: boolean;
+  /** The place the person named for this part, as they said it. */
+  readonly venue?: string;
   readonly status: "planned" | "unresolved";
   /** Minutes after midnight. */
   readonly time?: number;
@@ -191,6 +195,14 @@ export interface Itinerary {
   readonly homeBy?: string;
   /** An accessibility need that was said, with what Passport can and can't confirm. */
   readonly access?: string;
+  /** The way back to where the day started (home, by default). */
+  readonly returnTrip?: Travel & { readonly arrive: number };
+  /**
+   * What Passport did about what was asked, beyond the stops: the starting
+   * point it read, how a preference ("keep driving to a minimum") came out,
+   * and what it assumed. Said plainly; never a claim it can't back.
+   */
+  readonly notices: readonly string[];
   readonly planned: number;
   readonly unresolved: number;
 }
@@ -254,6 +266,8 @@ const WALK_REACH = 2.5;
 /** How far "the nearest one" may be offered from. */
 const FURTHEST = 80;
 const NEARBY_KM = 1.5;
+/** "Keep driving to a minimum": how far a part may be before it is the exception. */
+const CLOSE_REACH = 8;
 const LIGHTS_NAME =
   /\b(lights?|illuminations?|light[- ]?ups?|luminar\w*|glow)\b/i;
 const NOT_A_DISPLAY = /\b(yoga|class|workshop|sale|paint|fundraiser|craft)\b/i;
@@ -678,9 +692,9 @@ function candidatesFor(need: Need, ctx: Context): Pool {
   return { near, further, offDay, closed };
 }
 
-function score(c: Candidate, from: LatLng): number {
+function score(c: Candidate, from: LatLng, nearness = 1): number {
   const km = c.place.at ? haversine(from, c.place.at) : (c.place.km ?? 10);
-  const geo = Math.max(0, 10 - km / 2.5);
+  const geo = Math.max(0, 10 - km / 2.5) * nearness;
   const evidence =
     (c.place.pictures.length ? 1 : 0) +
     (c.place.hours && !/not listed|check before/.test(c.place.hours) ? 0.5 : 0);
@@ -695,7 +709,16 @@ function score(c: Candidate, from: LatLng): number {
 
 // ---------------------------------------------------------------- schedule
 
-function sortKey(need: Need, needs: readonly Need[]): number {
+function sortKey(need: Need, needs: readonly Need[], start?: number): number {
+  // Started in the afternoon, a hot chocolate comes before dinner, not after
+  // it: dinner is not at four o'clock.
+  if (
+    need === "coffee" &&
+    needs.includes("dinner") &&
+    start !== undefined &&
+    start < 16 * 60 + 30
+  )
+    return Math.min(start, NOMINAL.dinner.at - 1);
   if (need === "coffee" && needs.includes("lights") && needs.includes("dinner"))
     return 19 * 60 - 5; // a warm cup between dinner and the lights
   if (
@@ -768,6 +791,172 @@ function noteFor(need: Need, c: Candidate): string[] {
   return notes;
 }
 
+// ------------------------------------------------------------ named venues
+
+const MEALS: readonly Need[] = ["breakfast", "lunch", "dinner"];
+const FOOD: readonly Need[] = [...MEALS, "coffee", "drinks"];
+const NO_PLACE: Place = {
+  ref: "",
+  source: "atlas",
+  title: "",
+  what: "",
+  pictures: [],
+  href: "",
+  why: "",
+};
+
+const nameWords = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w && w !== "the");
+
+/**
+ * **A place somebody named** ("dinner at the Red Antler"): every Atlas
+ * venue whose name is theirs — the same name, or theirs with more words —
+ * nearest first. A name is looked for in the whole pool, not in the part's
+ * own ranking: the ranking may not like it ("a pub, for a romantic
+ * dinner"), but the person asked for it.
+ */
+function venuesNamed(name: string, ctx: Context): Experience[] {
+  const want = nameWords(name);
+  if (want.length === 0) return [];
+  const key = titleKey(name);
+  const origin = ctx.sources.origin;
+  const away = (e: Experience) =>
+    distanceTo(e, origin) ??
+    (pointOf(e)
+      ? haversine(pointOf(e)!, { lat: origin.latitude, lng: origin.longitude })
+      : Infinity);
+  return ctx.sources.experiences
+    .filter((e) => {
+      if (e.kind === "Event") return false;
+      if (titleKey(e.title) === key) return true;
+      const have = nameWords(e.title);
+      return want.length >= 2 && want.every((w) => have.includes(w));
+    })
+    .sort((a, b) => away(a) - away(b));
+}
+
+/**
+ * The named venue as a candidate for its part — or why it can't be: closed
+ * that day by its own hours, closed for the season, or an event not on that
+ * day. Its suitability is *said*, never used to swap it: a pub asked for as
+ * a date's dinner stays, with what Atlas lists it as.
+ */
+function venueCandidate(
+  e: Experience,
+  need: Need,
+  ctx: Context,
+):
+  | { readonly c: Candidate; readonly notes: string[] }
+  | { readonly no: string } {
+  const { sources, day } = ctx;
+  const weekday = dayLabel(day).split(",")[0];
+  let hours: string | undefined;
+  let closes: number | undefined;
+  let fixed: number | undefined;
+  let whenLine: string | undefined;
+  const notes: string[] = [`You asked for ${e.title} by name.`];
+  if (e.kind === "Event") {
+    const when = readWhen(e, sources.today);
+    const on = onDay(when, day);
+    if (!on)
+      return {
+        no: `${e.title} isn't listed for ${dayLabel(day)}${when.line ? ` (${when.line})` : ""}.`,
+      };
+    whenLine = when.line;
+    if (when.from === when.to && e.timePrecision === "minute")
+      fixed = eventMinutes(e.startTime);
+    if (on === "check")
+      hours = "Dates are listed, not the hours — check before you go";
+  } else {
+    const h = hoursOn(e, day);
+    if (h.closed)
+      return { no: `${e.title} is closed ${weekday}, by its own hours.` };
+    const shut = usefulFacts(e).find((f) =>
+      /closed (for|until) the (season|spring|summer|winter)|season(al)? closure/i.test(
+        f.value,
+      ),
+    );
+    if (shut)
+      return { no: `${e.title} is closed for the season, by its own listing.` };
+    closes = h.closes;
+    hours = h.hours;
+    if (h.closes === undefined)
+      notes.push(
+        `Atlas lists no opening hours for ${e.title}, so ${weekday} is unconfirmed — call before you go.`,
+      );
+  }
+  const what = (e.subtype ?? e.kind).replace(/[_-]+/g, " ").toLowerCase();
+  if (FOOD.includes(need)) {
+    if (!servesFoodOrDrink(e))
+      notes.push(
+        `Atlas lists ${e.title} as a ${what}; it doesn't say it serves food or drink — check before you go.`,
+      );
+    else if (
+      need === "dinner" &&
+      /(caf[eé]|bakery|coffee|deli|gelato|ice cream)/i.test(what)
+    )
+      notes.push(
+        `Atlas lists ${e.title} as a ${what}; it doesn't say it serves dinner — ask when you book.`,
+      );
+    else if (
+      MEALS.includes(need) &&
+      (ctx.request.romantic || ctx.request.party === "couple") &&
+      COUNTER.test(`${e.title} ${e.subtype ?? ""}`)
+    )
+      notes.push(
+        `Atlas lists ${e.title} as a ${what} — relaxed rather than formal. It stays because you named it.`,
+      );
+  }
+  const place = atlasPlace(e, sources.origin, "You named it", {
+    ...(whenLine ? { when: whenLine } : {}),
+    ...(hours ? { hours } : {}),
+  });
+  return {
+    c: {
+      place,
+      intent: 4,
+      availability: closes !== undefined ? 3 : 1,
+      ...(fixed !== undefined ? { fixed } : {}),
+      ...(closes !== undefined ? { closes } : {}),
+      quality: 0,
+      ...(e.visitDuration?.basis === "explicit" && e.visitDuration.minutes
+        ? { minutes: Math.min(240, Math.max(30, e.visitDuration.minutes[1])) }
+        : {}),
+    },
+    notes,
+  };
+}
+
+/**
+ * The plan as a route: where it starts, every place in the order it is
+ * visited (a lights tour's displays one by one), and the way back. The map
+ * draws this and the totals are read from the same legs, so the two agree.
+ */
+export function routeOf(itinerary: Itinerary): readonly {
+  readonly label: string;
+  readonly at: LatLng;
+}[] {
+  const start: LatLng = {
+    lat: itinerary.from.latitude,
+    lng: itinerary.from.longitude,
+  };
+  const out: { label: string; at: LatLng }[] = [
+    { label: `Start: ${itinerary.from.name}`, at: start },
+  ];
+  for (const s of itinerary.stops) {
+    if (s.status !== "planned") continue;
+    for (const p of s.displays ?? (s.place ? [s.place] : []))
+      if (p.at) out.push({ label: p.title, at: p.at });
+  }
+  if (out.length > 1 && itinerary.returnTrip)
+    out.push({ label: `Back to ${itinerary.from.name}`, at: start });
+  return out;
+}
+
 export function planItinerary(
   request: Request,
   sources: Sources,
@@ -776,15 +965,28 @@ export function planItinerary(
   const day = edits.day ?? request.day ?? usefulDay(sources.today);
   const question =
     edits.day || request.day ? undefined : dayQuestion(sources.today);
-  const reach =
+  const wideReach =
     request.reachKm ??
     (request.mode === "walk" ? WALK_REACH : (sources.reachKm ?? DRIVE_REACH));
+  // "Keep driving to a minimum" tightens how far a part is looked for; where
+  // nothing is that close the part widens again, and says so.
+  const reach =
+    request.minimiseDriving && request.reachKm === undefined
+      ? Math.min(wideReach, CLOSE_REACH)
+      : wideReach;
+  const nearness = request.minimiseDriving ? 4 : 1;
   const readings = new Map<Experience, ChristmasReading | null>();
   for (const e of sources.experiences) readings.set(e, readChristmas(e));
   const ctx: Context = { sources, day, reach, request, readings };
+  const wideCtx: Context = { ...ctx, reach: wideReach };
 
   const drop = new Set(edits.drop ?? []);
-  const asked: { need: Need; said: boolean }[] = [];
+  const asked: {
+    need: Need;
+    said: boolean;
+    venue?: string;
+    loose?: boolean;
+  }[] = [];
   for (const n of [
     ...request.needs,
     ...(edits.add ?? []).map((need) => ({ need, said: true })),
@@ -792,8 +994,10 @@ export function planItinerary(
     if (!drop.has(n.need) && !asked.some((a) => a.need === n.need))
       asked.push(n);
   const needs = asked.map((a) => a.need);
+  const saidStart = edits.start ?? request.start;
   const ordered = [...asked].sort(
-    (a, b) => sortKey(a.need, needs) - sortKey(b.need, needs),
+    (a, b) =>
+      sortKey(a.need, needs, saidStart) - sortKey(b.need, needs, saidStart),
   );
 
   const originAt: LatLng = {
@@ -811,7 +1015,7 @@ export function planItinerary(
         : request.time === "morning"
           ? 10 * 60
           : first
-            ? sortKey(first.need, needs)
+            ? sortKey(first.need, needs, saidStart)
             : 13 * 60);
 
   let clock = startFrom;
@@ -820,8 +1024,13 @@ export function planItinerary(
   const chosenRefs = new Set<string>();
   const stops: ItineraryStop[] = [];
 
-  for (const { need, said } of ordered) {
-    const pool = candidatesFor(need, ctx);
+  const widened: string[] = [];
+  for (const { need, said, venue, loose } of ordered) {
+    let pool = candidatesFor(need, ctx);
+    if (pool.near.length === 0 && wideReach > reach) {
+      pool = candidatesFor(need, wideCtx);
+      if (pool.near.length > 0) widened.push(NEED_LABEL[need].toLowerCase());
+    }
     const base = {
       need,
       label:
@@ -832,6 +1041,7 @@ export function planItinerary(
             : NEED_LABEL[need],
       emoji: NEED_EMOJI[need],
       said,
+      ...(venue ? { venue } : {}),
     };
     const fresh = pool.near.filter((c) => !chosenRefs.has(c.place.ref));
     const override = edits.times?.[need];
@@ -841,12 +1051,71 @@ export function planItinerary(
         (c) =>
           c.closes === undefined || c.closes >= clock + 45 || need === "lights",
       )
-      .sort((a, b) => score(b, here) - score(a, here));
+      .sort((a, b) => score(b, here, nearness) - score(a, here, nearness));
     const picked = edits.pick?.[need];
     const pickedC = picked
       ? [...pool.near, ...pool.further].find((c) => c.place.ref === picked)
       : undefined;
-    const best = pickedC ?? ranked[0];
+
+    // A place named for this part: found by name, or the part says why not.
+    let named: ReturnType<typeof venueCandidate> | undefined;
+    let namedFail: string | undefined;
+    if (venue && !pickedC) {
+      const matches = venuesNamed(venue, ctx);
+      const found = matches[0];
+      if (found) {
+        named = venueCandidate(found, need, ctx);
+        if ("no" in named) {
+          namedFail = named.no;
+          named = undefined;
+        } else {
+          const others = distinctPlaces(
+            matches.slice(1).map((e) => atlasPlace(e, sources.origin, "")),
+            named.c.place,
+          );
+          if (others.length)
+            named.notes.push(
+              `${others.length + 1} places are called something like “${venue}”; this is the nearest (${named.c.place.km ?? "?"} km).`,
+            );
+        }
+      } else if (!loose)
+        namedFail = `Atlas lists no place called “${venue}” within ${sources.reachKm ?? wideReach} km of ${sources.origin.name}.`;
+    }
+    if (named && "c" in named && need !== "lights") {
+      const arrive = Math.max(
+        roundUp5(
+          clock +
+            (stops.length && named.c.place.at
+              ? leg(here, named.c.place.at, request.mode).minutes
+              : 0),
+        ),
+        need === "dinner" && edits.times?.dinner === undefined
+          ? NOMINAL.dinner.at - 30
+          : 0,
+      );
+      if (named.c.closes !== undefined && named.c.closes < arrive + 15) {
+        namedFail = `${named.c.place.title} closes at ${clockWords(named.c.closes)} by its own hours — before you'd get there at ${clockWords(arrive)}.`;
+        named = undefined;
+      }
+    }
+    if (namedFail) {
+      const offers = distinctPlaces(
+        ranked.map((c) => c.place),
+        NO_PLACE,
+      ).slice(0, 4);
+      const nearest = offers[0];
+      stops.push({
+        ...base,
+        status: "unresolved",
+        notes: [],
+        alternatives: offers,
+        nearby: [],
+        reason: `${namedFail} Passport won't put another place in its place.${nearest ? ` The nearest ${NEED_LABEL[need].toLowerCase()} it knows is ${nearest.title}, ${nearest.km} km away — offered, not chosen.` : ""}`,
+        ...(nearest ? { nearest } : {}),
+      });
+      continue;
+    }
+    const best = pickedC ?? (named && "c" in named ? named.c : ranked[0]);
 
     if (!best) {
       stops.push({
@@ -871,7 +1140,7 @@ export function planItinerary(
             best.place.at &&
             c.place.at &&
             haversine(best.place.at, c.place.at) <=
-              (request.mode === "walk" ? 2 : 10),
+              (request.mode === "walk" ? 2 : request.minimiseDriving ? 3 : 10),
         )
         .slice(0, request.tour ? 4 : 2);
       displays = [best, ...more];
@@ -913,8 +1182,29 @@ export function planItinerary(
     let time = roundUp5(clock + (stops.length ? (travel?.minutes ?? 10) : 0));
     if (override !== undefined) time = override;
     if (need === "lights") time = Math.max(time, DARK);
+    // Dinner is not at four o'clock because the day started then.
+    if (need === "dinner" && override === undefined)
+      time = Math.max(time, NOMINAL.dinner.at - 30);
     let timeIs: ItineraryStop["timeIs"];
-    const notes = noteFor(need, best);
+    const notes = [
+      ...(named && "notes" in named && best === named.c ? named.notes : []),
+      ...noteFor(need, best),
+    ];
+    if (
+      request.minimiseDriving &&
+      travel &&
+      stops.length > 0 &&
+      travel.km > CLOSE_REACH
+    )
+      notes.push(
+        `${travel.km} km from the stop before — you asked to keep driving short, and nothing nearer fits this part.`,
+      );
+    else if (
+      widened.includes(NEED_LABEL[need].toLowerCase()) &&
+      pool.near.includes(best) &&
+      travel
+    )
+      notes.push(`Nothing closer fits — ${travel.km} km from the last stop.`);
     if (best.fixed !== undefined && override === undefined) {
       if (best.fixed >= time - 10) {
         time = best.fixed;
@@ -991,12 +1281,57 @@ export function planItinerary(
       ? budgetLine(request.budget, withNearby)
       : undefined;
   const who = whoLine(request);
+
+  // The way back to where the day started — driving counted, time counted.
+  let returnTrip: Itinerary["returnTrip"];
+  if (end !== undefined && timed.some((s) => s.status === "planned")) {
+    const back = leg(here, originAt, request.mode);
+    km += back.km;
+    returnTrip = { ...back, arrive: end + back.minutes };
+  }
+  const home = returnTrip?.arrive ?? end;
   const homeBy =
     request.homeBy !== undefined
-      ? end !== undefined && end > request.homeBy
-        ? `You wanted to be home by ${clockWords(request.homeBy)} — this runs to ${clockWords(end)}. Remove a stop or start earlier.`
-        : `Home by ${clockWords(request.homeBy)} — this finishes about ${end !== undefined ? clockWords(end) : "then"}.`
+      ? home !== undefined && home > request.homeBy
+        ? `You wanted to be home by ${clockWords(request.homeBy)} — with the drive back to ${sources.origin.name}, this runs to ${clockWords(home)}. Remove a stop or start earlier.`
+        : `Home by ${clockWords(request.homeBy)} — this finishes about ${end !== undefined ? clockWords(end) : "then"}${returnTrip ? ` and you're back in ${sources.origin.name} about ${clockWords(returnTrip.arrive)}` : ""}.`
       : undefined;
+
+  const notices: string[] = [];
+  if (request.at && request.at !== sources.origin.id)
+    notices.push(
+      `You said you'd start at ${townById(request.at)?.name.replace(/,\s*BC$/, "") ?? request.at}; this plan is measured from ${sources.origin.name}.`,
+    );
+  else if (request.at)
+    notices.push(`Starting from ${sources.origin.name}, as you said.`);
+  if (request.homeBy !== undefined)
+    notices.push(
+      `“Home” is taken to be ${sources.origin.name}, where you start.`,
+    );
+  if (request.minimiseDriving && returnTrip) {
+    const longest = Math.max(
+      0,
+      ...withNearby.map((s) => s.travel?.km ?? 0),
+      returnTrip.km,
+    );
+    const total = Math.round(km * 10) / 10;
+    notices.push(
+      longest <= CLOSE_REACH
+        ? `Driving kept short: ${total} km in all, including the way back (longest drive ${longest} km).`
+        : `Driving isn't short here: ${total} km in all, including the way back — the longest drive is ${longest} km, to a place that fits what you asked for. Nothing nearer does.`,
+    );
+  }
+  const noHours = withNearby.filter(
+    (s) =>
+      s.status === "planned" &&
+      s.place?.source === "atlas" &&
+      s.need !== "lights" &&
+      /not listed/.test(s.place.hours ?? ""),
+  );
+  if (noHours.length)
+    notices.push(
+      `Atlas lists no opening hours for ${noHours.map((s) => s.place!.title).join(", ")} — whether ${noHours.length === 1 ? "it is" : "they are"} open at ${noHours.length === 1 ? "that time" : "those times"} is unconfirmed. Call before you go.`,
+    );
 
   const access =
     request.access !== undefined
@@ -1017,6 +1352,8 @@ export function planItinerary(
     ...(end !== undefined ? { end } : {}),
     totalMinutes: start !== undefined && end !== undefined ? end - start : 0,
     km: Math.round(km * 10) / 10,
+    ...(returnTrip ? { returnTrip } : {}),
+    notices,
     ...(who ? { who } : {}),
     ...(budget ? { budget } : {}),
     ...(homeBy ? { homeBy } : {}),

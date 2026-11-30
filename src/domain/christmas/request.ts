@@ -123,8 +123,19 @@ export type TimeOfDay = "morning" | "afternoon" | "evening";
 export interface Request {
   /** The words as said, trimmed. */
   readonly said: string;
-  /** Each part, in the order said; `said: false` is Passport's suggestion. */
-  readonly needs: readonly { readonly need: Need; readonly said: boolean }[];
+  /**
+   * Each part, in the order said; `said: false` is Passport's suggestion.
+   * `venue` is a place the person **named** for that part ("dinner at the Red
+   * Antler"): a requirement, never swapped for another place. `loose` marks a
+   * name typed in lower case ("at the red antler"): it is looked for, and
+   * read as a plain part when Atlas holds no such place.
+   */
+  readonly needs: readonly {
+    readonly need: Need;
+    readonly said: boolean;
+    readonly venue?: string;
+    readonly loose?: boolean;
+  }[];
   /** `YYYY-MM-DD`, when a day was said. */
   readonly day?: string;
   readonly time?: TimeOfDay;
@@ -150,6 +161,12 @@ export interface Request {
   readonly romantic: boolean;
   /** A tour of several displays was asked for, not one stop. */
   readonly tour: boolean;
+  /**
+   * A **preference**, not a requirement: "keep driving to a minimum", "stay
+   * close". It shapes the choice among places that satisfy what was
+   * required; it never drops a named venue or a named part.
+   */
+  readonly minimiseDriving: boolean;
 }
 
 const NUMBER: Readonly<Record<string, number>> = {
@@ -225,6 +242,51 @@ function suggested(read: {
   return ["market", "coffee", "lights"];
 }
 
+/** Words that end a venue's name when the next word is not capitalised. */
+const NAME_ENDS = new Set(
+  "and then with before after for on by at from so but followed plus or to if when we i keep home".split(
+    " ",
+  ),
+);
+
+/**
+ * The place named after a part: "dinner **at the Red Antler**", "hot
+ * chocolate at Bugaboos Bakery". Read from the words as said, up to a comma,
+ * a full stop or a word that starts the next thing. A time ("at 6"), a town
+ * Passport knows ("at Silver Star") and "home" are not venues.
+ */
+function venueAfter(
+  said: string,
+  need: Need,
+): { venue: string; loose: boolean } | undefined {
+  const lower = said.toLowerCase().replace(/[’']/g, "'");
+  const m = WORDS[need].exec(lower);
+  if (!m) return undefined;
+  const after = said.slice(m.index + m[0].length);
+  const lead = /^\s+(?:at|in|from)\s+(?:the\s+)?/i.exec(after);
+  if (!lead) return undefined;
+  const words: string[] = [];
+  for (const raw of after.slice(lead[0].length).split(/\s+/)) {
+    const word = raw.replace(/[,.;:!?]+$/, "");
+    if (
+      words.length > 0 &&
+      !/^[A-Z0-9]/.test(word) &&
+      NAME_ENDS.has(word.toLowerCase())
+    )
+      break;
+    if (word) words.push(word);
+    if (words.length >= 6 || /[,.;:!?]$/.test(raw)) break;
+  }
+  const venue = words.join(" ").trim();
+  if (venue.length < 3) return undefined;
+  if (/^\d{1,2}(:\d{2})?\s*(a\.?m\.?|p\.?m\.?)?$/i.test(venue))
+    return undefined;
+  if (townIn(venue.toLowerCase())) return undefined;
+  if (/^(home|work|night|dinner|lunch|breakfast|us)$/i.test(venue))
+    return undefined;
+  return { venue, loose: !/^[A-Z]/.test(venue) };
+}
+
 export function readRequest(input: string, today: string): Request {
   const said = input.replace(/\s+/g, " ").trim().slice(0, 240);
   let text = ` ${said.toLowerCase().replace(/[’']/g, "'")} `;
@@ -245,7 +307,16 @@ export function readRequest(input: string, today: string): Request {
         ),
     )
     .sort((a, b) => a.at - b.at)
-    .map((f) => ({ need: f.need, said: true }));
+    .map((f) => {
+      const named = venueAfter(said, f.need);
+      return {
+        need: f.need,
+        said: true,
+        ...(named
+          ? { venue: named.venue, ...(named.loose ? { loose: true } : {}) }
+          : {}),
+      };
+    });
 
   const romantic =
     /\b(romantic|romance|date night|anniversary|cosy|cozy)\b/.test(text);
@@ -314,6 +385,11 @@ export function readRequest(input: string, today: string): Request {
       text,
     );
 
+  const minimiseDriving =
+    /\b(keep (the )?driving (to a minimum|short|down|low)|minimi[sz]e (the )?(driving|travel)|(as )?(little|few) (driving|travel)( as possible)?|limit(ed)? driving|(stay|keep it|keep things) (close|nearby|local)|close by|nearby|short drives?)\b/.test(
+      text,
+    );
+
   const base = {
     romantic,
     ...(party ? { party } : {}),
@@ -339,6 +415,7 @@ export function readRequest(input: string, today: string): Request {
     ...(reachKm ? { reachKm } : {}),
     romantic,
     tour,
+    minimiseDriving,
   };
 }
 

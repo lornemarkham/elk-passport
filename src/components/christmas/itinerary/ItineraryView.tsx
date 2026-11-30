@@ -212,7 +212,7 @@ export function ItineraryView({
             <Fact
               icon={<Car className="h-4 w-4" />}
               label={itinerary.mode === "walk" ? "Walking" : "Driving"}
-              value={`${planned.length ? `${itinerary.km} km` : "—"} from ${itinerary.from.name}${itinerary.leaveAt !== undefined ? ` · leave ${clockText(itinerary.leaveAt)}` : ""}`}
+              value={`${planned.length ? `${itinerary.km} km${itinerary.returnTrip ? " there and back" : ""}` : "—"} from ${itinerary.from.name}${itinerary.leaveAt !== undefined ? ` · leave ${clockText(itinerary.leaveAt)}` : ""}`}
               testid="itinerary-distance"
             />
             <Fact
@@ -237,6 +237,16 @@ export function ItineraryView({
             >
               🏠 {itinerary.homeBy}
             </p>
+          )}
+          {itinerary.notices.length > 0 && (
+            <ul
+              className="mt-2 space-y-1 text-sm text-white/85"
+              data-testid="itinerary-notices"
+            >
+              {itinerary.notices.map((n) => (
+                <li key={n}>🧭 {n}</li>
+              ))}
+            </ul>
           )}
           {itinerary.access && (
             <p

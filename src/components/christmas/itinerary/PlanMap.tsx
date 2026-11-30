@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ComponentType } from "react";
-import type {
-  Itinerary,
-  ItineraryStop as Stop,
-} from "@/domain/christmas/itinerary";
+import { routeOf, type Itinerary } from "@/domain/christmas/itinerary";
 import type { MapMarker } from "../lights/LightsMap";
 import type { LatLng } from "@/domain/christmas/lights/model";
 
@@ -55,19 +52,27 @@ export function PlanMap({ itinerary }: { readonly itinerary: Itinerary }) {
     };
   }, []);
 
-  const stops = itinerary.stops.filter(
-    (s): s is Stop & { place: NonNullable<Stop["place"]> } =>
-      s.status === "planned" && Boolean(s.place?.at),
-  );
-  if (stops.length === 0) return null;
-  const markers: MapMarker[] = stops.map((s, i) => ({
-    id: s.need,
-    at: s.place.at!,
-    emoji: EMOJI[s.need] ?? "📍",
-    label: `${i + 1}. ${s.label}: ${s.place.title}`,
+  // The same route the itinerary's distance is read from: the start, every
+  // place in the order visited (a lights tour's displays one by one), the
+  // way back.
+  const points = routeOf(itinerary);
+  if (points.length < 2) return null;
+  const visits = points.slice(1, itinerary.returnTrip ? -1 : undefined);
+  const owner = itinerary.stops
+    .filter((s) => s.status === "planned")
+    .flatMap((s) =>
+      (s.displays ?? (s.place ? [s.place] : []))
+        .filter((p) => p.at)
+        .map(() => s),
+    );
+  const markers: MapMarker[] = visits.map((p, i) => ({
+    id: `${i}`,
+    at: p.at,
+    emoji: EMOJI[owner[i]?.need ?? ""] ?? "📍",
+    label: `${i + 1}. ${owner[i]?.label ?? ""}: ${p.label}`,
     n: i + 1,
   }));
-  const route = stops.map((s) => s.place.at!);
+  const route = points.map((p) => p.at);
   const center = {
     lat: route.reduce((n, p) => n + p.lat, 0) / route.length,
     lng: route.reduce((n, p) => n + p.lng, 0) / route.length,
@@ -82,7 +87,7 @@ export function PlanMap({ itinerary }: { readonly itinerary: Itinerary }) {
         <Map
           markers={markers}
           center={center}
-          zoom={12}
+          zoom={route.length > 2 && itinerary.km <= 15 ? 13 : 12}
           {...(route.length > 1 ? { route } : {})}
           className="h-[22rem]"
           label="Your plan on a map"
@@ -92,15 +97,23 @@ export function PlanMap({ itinerary }: { readonly itinerary: Itinerary }) {
         <div className="h-[22rem]" aria-hidden />
       )}
       <ol className="space-y-1 p-4 text-sm text-white/85">
-        {stops.map((s, i) => (
-          <li key={s.need} className="flex gap-2">
+        {visits.map((p, i) => (
+          <li key={`${i}-${p.label}`} className="flex gap-2">
             <span className="font-extrabold text-[#ffd98a]">{i + 1}</span>
             <span>
-              <span className="font-bold text-white">{s.place.title}</span> ·{" "}
-              {s.label}
+              <span className="font-bold text-white">{p.label}</span> ·{" "}
+              {owner[i]?.label}
             </span>
           </li>
         ))}
+        {itinerary.returnTrip && (
+          <li className="flex gap-2 text-white/70">
+            <span aria-hidden>🏠</span>
+            <span>
+              Back to {itinerary.from.name} · {itinerary.returnTrip.km} km
+            </span>
+          </li>
+        )}
       </ol>
     </div>
   );
