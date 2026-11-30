@@ -74,6 +74,12 @@ const DESTINATIONS: readonly {
       p === "/christmas/lights" || p.startsWith("/christmas/lights/"),
   },
   {
+    href: "/snow/silverstar/explore?from=christmas",
+    label: "Silver Star",
+    id: "silverstar",
+    match: () => false,
+  },
+  {
     href: "/christmas/list",
     label: "My Christmas",
     id: "list",

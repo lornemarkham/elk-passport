@@ -495,12 +495,13 @@ test.describe("launch QA repair", () => {
     await page.goto("/christmas");
     const nav = page.getByTestId("christmas-nav");
     // Owner brief M1154: Discover | Advent | Lights Map | My Christmas;
-    // M1232 adds Movies beside Discover.
+    // M1232 adds Movies beside Discover; M1266 adds Silver Star.
     for (const name of [
       "Discover",
       "Movies",
       "Advent",
       "Lights Map",
+      "Silver Star",
       "My Christmas",
     ])
       await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
@@ -509,6 +510,7 @@ test.describe("launch QA repair", () => {
       "Movies",
       "Advent",
       "Lights Map",
+      "Silver Star",
       "My Christmas",
       /Go Have a Day|←/,
     ]);

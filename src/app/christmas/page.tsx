@@ -9,6 +9,7 @@ import { KeepScroll } from "@/components/christmas/KeepScroll";
 import { DontMiss, HappeningToday } from "@/components/christmas/FeaturedToday";
 import { ResultsFirst } from "@/components/christmas/ThemeGate";
 import { MoviesBand } from "@/components/christmas/movies/MoviesBand";
+import { SilverStarBand } from "@/components/christmas/SilverStarBand";
 import { PlanHero } from "@/components/christmas/PlanHero";
 import { DiscoverControls } from "@/components/christmas/DiscoverControls";
 import {
@@ -233,6 +234,10 @@ export default async function ChristmasPage({
                 {/* 1b. Christmas movies — in view straight under the filters,
                     not a filtered result: a film is not "near" anywhere. */}
                 <MoviesBand at={ask.at} />
+
+                {/* 1c. Silver Star village guide: the mountain village is
+                    its own place to plan, and Christmas opens it directly. */}
+                <SilverStarBand here={ask.at === "silverstar"} />
 
                 {/* 2. Happening today — the featured events (M1152) by the
                     clock, then Atlas's own events confirmed for today. */}

@@ -1,7 +1,7 @@
 import "server-only";
 import { discoveryCandidates } from "@/lib/data/atlas-repo";
 import { candidateToExperience } from "@/domain/experience/atlasMapper";
-import { villageStops, type Stop } from "@/domain/silverstar/stops";
+import { otherStops, villageStops, type Stop } from "@/domain/silverstar/stops";
 import type { AtlasMountain } from "./mountain";
 
 /**
@@ -22,6 +22,8 @@ export interface VillageData {
   /** `unavailable` is Atlas not answering; `connected` with no stops is a gap. */
   readonly status: "connected" | "unavailable";
   readonly stops: readonly Stop[];
+  /** Atlas records in the village with no honest group, named not dropped. */
+  readonly other: readonly Stop[];
   /** The resort's own menu and page for a stop, by Atlas's name for it. */
   readonly resort: Readonly<Record<string, { page?: string; menus: string[] }>>;
   readonly maps: readonly Link[];
@@ -43,9 +45,11 @@ export async function villageData(
   pool?: Awaited<ReturnType<typeof discoveryCandidates>>,
 ): Promise<VillageData> {
   const read = pool ?? (await discoveryCandidates());
-  const stops = read.outage
+  const experiences = read.outage
     ? []
-    : villageStops(read.candidates.map(candidateToExperience));
+    : read.candidates.map(candidateToExperience);
+  const stops = villageStops(experiences);
+  const other = otherStops(experiences);
   const resort: Record<string, { page?: string; menus: string[] }> = {};
   for (const e of mt?.village?.entries ?? [])
     if (e.page || e.menus.length)
@@ -60,6 +64,7 @@ export async function villageData(
   return {
     status: read.outage ? "unavailable" : "connected",
     stops,
+    other,
     resort: byId,
     maps: (mt?.today?.maps ?? []).map((m) => ({ label: m.title, url: m.url })),
     services: (mt?.directory?.services ?? []).map((l) => ({

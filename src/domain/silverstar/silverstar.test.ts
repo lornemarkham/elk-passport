@@ -31,7 +31,7 @@ describe("village stops from Atlas", () => {
   it("keeps what is in the village and drops what Passport cannot place", () => {
     expect(stops.length).toBeGreaterThan(100);
     for (const s of stops) {
-      expect(s.km).toBeLessThanOrEqual(2.5);
+      expect(s.km).toBeLessThanOrEqual(3.5);
       expect(s.at).toBeDefined();
       expect(s.type).not.toBe("other");
     }

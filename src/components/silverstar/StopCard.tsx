@@ -93,6 +93,8 @@ export function StopCard({
         <span aria-hidden="true">{TYPE_EMOJI[stop.type]}</span>{" "}
         {TYPE_LABEL[stop.type]}
         {stop.subtype ? ` · ${stop.subtype}` : ""}
+        {" · "}
+        <span data-testid="nature-badge">{isEvent ? "Event" : "Place"}</span>
       </p>
       <h3 className="text-lg leading-tight font-black">{stop.title}</h3>
       <p className="text-sm font-semibold" data-testid="stop-when">

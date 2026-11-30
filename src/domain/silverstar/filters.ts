@@ -1,4 +1,10 @@
-import { type Cost, type Stop, type StopType, hasWhen } from "./stops";
+import {
+  type Cost,
+  type Nature,
+  type Stop,
+  type StopType,
+  hasWhen,
+} from "./stops";
 
 /**
  * **Filtering the village, without pretending to know.**
@@ -27,6 +33,8 @@ export interface Filters {
   readonly budget: Budget;
   /** Empty = every type. */
   readonly types: readonly StopType[];
+  /** Places that are there, or dated events: apart (M1266). */
+  readonly nature: Nature | "any";
 }
 
 export const NO_FILTERS: Filters = {
@@ -36,6 +44,7 @@ export const NO_FILTERS: Filters = {
   where: "any",
   budget: "any",
   types: [],
+  nature: "any",
 };
 
 export type Verdict = "match" | "fail" | "unsure";
@@ -127,7 +136,10 @@ export function applyFilters(stops: readonly Stop[], f: Filters): Result {
   const unconfirmed: Checked[] = [];
   let hidden = 0;
   for (const stop of stops) {
-    if (f.types.length && !f.types.includes(stop.type)) {
+    if (
+      (f.types.length && !f.types.includes(stop.type)) ||
+      (f.nature !== "any" && stop.nature !== f.nature)
+    ) {
       hidden++;
       continue;
     }
@@ -155,6 +167,7 @@ export const isFiltered = (f: Filters): boolean =>
   f.who !== "any" ||
   f.where !== "any" ||
   f.budget !== "any" ||
+  f.nature !== "any" ||
   f.types.length > 0;
 
 /** Everything Atlas states about when, kept for the weekly view. */

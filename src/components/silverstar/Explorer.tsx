@@ -85,6 +85,7 @@ const GROUPS: readonly (readonly [string, readonly StopType[]])[] = [
   ["Live music", ["music"]],
   ["Events", ["event", "art"]],
   ["Skiing & riding", ["skiing"]],
+  ["Lifts, huts & views", ["mountain"]],
   ["Spa", ["spa"]],
   ["Stay", ["stay"]],
   ["Shops", ["shop"]],
@@ -180,6 +181,23 @@ export function Explorer({
 
   const result = useMemo(() => applyFilters(stops, f), [stops, f]);
   const cover = useMemo(() => coverage(stops), [stops]);
+  // What is on today and tonight, counted on what Atlas dated: a number a
+  // visitor can trust before they press the button.
+  const onCount = useMemo(() => {
+    const n = (f: Filters) =>
+      applyFilters(stops, f).matches.filter((c) => c.stop.when.day).length;
+    return {
+      today: n({ ...NO_FILTERS, date: today }),
+      tonight: n({ ...NO_FILTERS, date: today, after: 17 * 60 }),
+    };
+  }, [stops, today]);
+  const natureCount = useMemo(
+    () => ({
+      venue: stops.filter((s) => s.nature === "venue").length,
+      event: stops.filter((s) => s.nature === "event").length,
+    }),
+    [stops],
+  );
   const counts = useMemo(() => {
     const c = new Map<StopType, number>();
     for (const s of stops) c.set(s.type, (c.get(s.type) ?? 0) + 1);
@@ -319,6 +337,32 @@ export function Explorer({
               aria-pressed={range === r}
               className={`${btn} ${range === r ? btnOn : ""}`}
               onClick={() => setRangeTo(r)}
+            >
+              {label}
+              {r === "today" || r === "tonight" ? ` (${onCount[r]})` : ""}
+            </button>
+          ))}
+        </div>
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="Places or events"
+          data-testid="nature"
+        >
+          {(
+            [
+              ["any", `Everything (${stops.length})`],
+              ["venue", `Places & venues (${natureCount.venue})`],
+              ["event", `Events & dated (${natureCount.event})`],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              data-testid={`nature-${v}`}
+              aria-pressed={f.nature === v}
+              className={`${btn} ${f.nature === v ? btnOn : ""}`}
+              onClick={() => setF({ ...f, nature: v })}
             >
               {label}
             </button>
@@ -528,6 +572,26 @@ export function Explorer({
       </div>
 
       <WeeklySchedules series={series} today={today} />
+
+      {data.other.length > 0 && (
+        <details data-testid="also-atlas" className="space-y-2">
+          <summary className="cursor-pointer text-lg font-bold">
+            Also in Atlas near the village ({data.other.length})
+          </summary>
+          <p className="text-sm opacity-85">
+            Records Atlas holds here that don&apos;t fit a group above. Listed
+            so nothing it holds is quietly left out.
+          </p>
+          <ul className="grid gap-1 text-sm sm:grid-cols-2">
+            {data.other.map((s) => (
+              <li key={s.id}>
+                <strong>{s.title}</strong>
+                {s.subtype ? ` · ${s.subtype}` : ""} · {s.km} km
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <MyDay
         plan={plan}

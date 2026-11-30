@@ -3,6 +3,7 @@ import { doesActivity } from "@/domain/discovery/activities";
 import { ZONE, statedDay } from "@/domain/experience/eventTime";
 import { wallMinutes } from "@/domain/experience/legalTime";
 import { priceOf } from "@/domain/christmas/discover";
+import { servesFoodOrDrink } from "@/domain/christmas/eat";
 import { cardPictures, type CardPicture } from "@/lib/media/cardPicture";
 import { distanceKm } from "@/lib/environment/geo";
 
@@ -19,8 +20,12 @@ import { distanceKm } from "@/lib/environment/geo";
  * it in) and `dateNight` (a suggestion from what it is, never an Atlas fact).
  */
 export const VILLAGE = { latitude: 50.359, longitude: -119.061 } as const;
-/** Everything inside this is "in the village" for a visitor on foot. */
-export const VILLAGE_KM = 2.5;
+/**
+ * Everything inside this is "in the village" for a visitor. 3.5 km, not 2.5
+ * (M1266): Paradise Lodge and Paradise Camp, where the snowcat dinners are,
+ * sit 2.9 km out and were silently left off the guide.
+ */
+export const VILLAGE_KM = 3.5;
 
 export const TYPES = [
   "tubing",
@@ -34,6 +39,7 @@ export const TYPES = [
   "stay",
   "shop",
   "skiing",
+  "mountain",
   "event",
   "other",
 ] as const;
@@ -51,6 +57,7 @@ export const TYPE_LABEL: Record<StopType, string> = {
   stay: "Places to stay",
   shop: "Shops",
   skiing: "Skiing & riding",
+  mountain: "Lifts, huts & views",
   event: "Events",
   other: "Other",
 };
@@ -67,9 +74,19 @@ export const TYPE_EMOJI: Record<StopType, string> = {
   stay: "🛏️",
   shop: "🛍️",
   skiing: "🎿",
+  mountain: "🚠",
   event: "🎟️",
   other: "📍",
 };
+
+/**
+ * What a stop *is*, apart from what it is about. A **venue** is somewhere that
+ * is there: a restaurant, a pub, the tubing park. An **event** is a dated
+ * happening that Atlas publishes (a Light Up night, a snowcat dinner). The two
+ * were mixed in one list; a visitor deciding where to eat needs the first, and
+ * one deciding what to do on Saturday needs the second.
+ */
+export type Nature = "venue" | "event";
 
 export type Setting = "indoor" | "outdoor" | "mixed" | "unknown";
 export type Kids = "suitable" | "not-suitable" | "unknown";
@@ -98,6 +115,7 @@ export interface Stop {
   readonly kind: string;
   readonly subtype?: string;
   readonly type: StopType;
+  readonly nature: Nature;
   readonly description: string;
   readonly km: number;
   readonly at?: { readonly lat: number; readonly lng: number };
@@ -134,7 +152,10 @@ const MUSIC = /\b(live music|concert|dj|karaoke|open mic|choir|live band)\b/i;
 const ART = /\b(paint|art|craft|workshop|pottery|gallery)\b/i;
 const SHOP = /\b(shop|gift|boutique|store|retail|grocery|gear)\b/i;
 const LODGING =
-  /\b(hotel|lodge|inn|chalet|accommodation|condo|resort|b&b|suites?)\b/i;
+  /\b(hotel|lodge|inn|chalet|accommodation|condo|resort|b&b|suites?|campground|camping)\b/i;
+const MOUNTAIN =
+  /\b(gondola|chairlift|chair lift|ticket office|warming hut|cabin|viewpoint|lookout)\b/i;
+const WELLNESS = /\b(massage|spa|sauna|hot tub)\b/i;
 
 /** Atlas's own words about what something is: affordances and its subtype. */
 const words = (e: Experience): string[] => [
@@ -155,7 +176,7 @@ export function typeOf(e: Experience): StopType {
   if (doesActivity(e, "skating") || /\bskat/i.test(text)) return "skating";
   if (doesActivity(e, "snowshoeing") || doesActivity(e, "cross-country-skiing"))
     return "snowshoe";
-  if (doesActivity(e, "spa")) return "spa";
+  if (doesActivity(e, "spa") || WELLNESS.test(text)) return "spa";
   if (
     LODGING.test(text) ||
     /accommodation|lodging|hotel/i.test(e.subtype ?? "")
@@ -169,12 +190,12 @@ export function typeOf(e: Experience): StopType {
   if (isEvent) return "event";
   if (doesActivity(e, "bars") || doesActivity(e, "breweries")) return "drinks";
   if (/\b(pub|bar|lounge|brewery)\b/i.test(text)) return "drinks";
-  if (doesActivity(e, "restaurants") || doesActivity(e, "coffee"))
-    return "dining";
-  if (/\b(restaurant|cafe|café|bistro|pizza|diner|eatery)\b/i.test(text))
-    return "dining";
+  // One reading of "somewhere to eat" for Christmas and the village (M1263):
+  // it knows the accented café that `\b` cannot see.
+  if (servesFoodOrDrink(e)) return "dining";
   if (doesActivity(e, "skiing") || doesActivity(e, "snowboarding"))
     return "skiing";
+  if (MOUNTAIN.test(text)) return "mountain";
   if (SHOP.test(text)) return "shop";
   if (ART.test(text)) return "art";
   return "other";
@@ -298,6 +319,7 @@ export function stopFrom(e: Experience, origin = VILLAGE): Stop | undefined {
     kind: String(e.kind),
     subtype: e.subtype,
     type,
+    nature: String(e.kind).toLowerCase() === "event" ? "event" : "venue",
     description: e.shortDescription,
     km: Math.round(km * 10) / 10,
     at: { lat, lng },
@@ -341,4 +363,22 @@ export function villageStops(
     out.push(s);
   }
   return out.sort((a, b) => a.km - b.km || a.title.localeCompare(b.title));
+}
+
+/**
+ * Atlas records inside the village that the guide has no honest group for (a
+ * creek, the fire hall). They are not hidden: the page lists them by name
+ * under "Also in Atlas", so nothing Atlas holds is dropped without being said.
+ */
+export function otherStops(
+  pool: readonly Experience[],
+  opts: { withinKm?: number; origin?: typeof VILLAGE } = {},
+): Stop[] {
+  const within = opts.withinKm ?? VILLAGE_KM;
+  const seen = new Set<string>();
+  return pool
+    .flatMap((e) => stopFrom(e, opts.origin) ?? [])
+    .filter((s) => s.type === "other" && s.km <= within)
+    .filter((s) => !seen.has(s.id) && seen.add(s.id))
+    .sort((a, b) => a.km - b.km || a.title.localeCompare(b.title));
 }

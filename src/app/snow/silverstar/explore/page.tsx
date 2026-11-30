@@ -21,10 +21,16 @@ export const dynamic = "force-dynamic";
 /** The village read can take longer than the live conditions on a cold start. */
 const VILLAGE_DEADLINE_MS = 9_000;
 
-export default async function SilverStarExplorePage() {
+export default async function SilverStarExplorePage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const fromChristmas = (await searchParams)?.from === "christmas";
   const none: VillageData = {
     status: "unavailable",
     stops: [],
+    other: [],
     resort: {},
     maps: [],
     services: [],
@@ -65,12 +71,18 @@ export default async function SilverStarExplorePage() {
             <span className="text-[var(--sn-glow)]">at SilverStar.</span>
           </h1>
           <p className="max-w-2xl text-lg text-[var(--sn-ice)]/85">
-            What&apos;s on today and tonight, where to eat and drink, tubing,
-            skating and live music, and a day you can build, arrive to last
-            stop. Everything comes from Atlas, and what Atlas doesn&apos;t say
-            is marked on the card.
+            What&apos;s on today and tonight, where to eat and drink, skiing and
+            night skiing, tubing, skating, live music and family things, and a
+            day you can build, arrive to last stop. Places that are there and
+            events on a date are told apart. Everything comes from Atlas, and
+            what Atlas doesn&apos;t say is marked on the card.
           </p>
           <div className="flex flex-wrap gap-3">
+            {fromChristmas && (
+              <SoftLink href="/christmas?at=silverstar">
+                ← Christmas around Silver Star
+              </SoftLink>
+            )}
             <SoftLink href="#my-day">Jump to my day</SoftLink>
             <SoftLink href="/snow/silverstar">The mountain today</SoftLink>
           </div>

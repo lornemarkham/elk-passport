@@ -41,6 +41,7 @@ export const ESTIMATE_MIN: Record<StopType, number> = {
   stay: 30,
   shop: 30,
   skiing: 180,
+  mountain: 30,
   event: 90,
   other: 60,
 };
