@@ -1,6 +1,6 @@
 import type { Experience } from "@/domain/experience/types";
 import { distanceKm } from "@/lib/environment/geo";
-import { activityByKey, activityEvidence } from "@/domain/discovery/activities";
+import { servesFoodOrDrink } from "./eat";
 import { distanceTo } from "@/domain/discovery/proximity";
 import { clockWords, statedCloseOn } from "@/domain/occasion/hours";
 import { isLightDisplay, onThatDay, type PinView } from "./lights/model";
@@ -125,8 +125,6 @@ export function diningNear(
   km: number,
   day: string | undefined,
 ): readonly Dining[] {
-  const restaurants = activityByKey("restaurants");
-  if (!restaurants) return [];
   const weekday = day
     ? new Intl.DateTimeFormat("en-CA", {
         weekday: "long",
@@ -135,7 +133,7 @@ export function diningNear(
     : undefined;
   const found: Dining[] = [];
   for (const e of experiences) {
-    if (activityEvidence(e, restaurants).length === 0) continue;
+    if (!servesFoodOrDrink(e)) continue;
     const d = distanceTo(e, origin);
     if (d === undefined || d > km) continue;
     if (

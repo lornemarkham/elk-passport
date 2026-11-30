@@ -142,6 +142,8 @@ export function Finder({
     eveningFor === "food"
       ? themes.includes("food")
       : themes.length === 0 || themes.includes("food");
+  const venuesFirst =
+    eveningFor === "food" && themes.includes("food") && Boolean(evening);
   // Community lights count as Holiday lights, so they are something too.
   const empty =
     view.empty &&
@@ -295,6 +297,10 @@ export function Finder({
         </section>
       )}
 
+      {/* Food & Drink chosen: the places to eat sit beside the festive finds,
+          not at the foot of the page (M1263). */}
+      {venuesFirst && evening}
+
       {/* ------------------------------------------------- the spotlight */}
       {view.spotlight && (
         <section aria-labelledby="spotlight-title" data-testid="spotlight">
@@ -363,7 +369,7 @@ export function Finder({
           />
         ))}
 
-      {showEvening && evening}
+      {showEvening && !venuesFirst && evening}
       {showLights && lights}
 
       {later && view.seasonal.length > 0 && (
