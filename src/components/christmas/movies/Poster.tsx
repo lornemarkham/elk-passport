@@ -1,12 +1,13 @@
 import { Star } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { ChristmasFilm } from "@/domain/christmas/movies";
+import { factsFor, trailerThumb } from "@/domain/christmas/movieFacts";
 import { artFor, posterFor } from "@/domain/christmas/posters";
 import styles from "./movies.module.css";
 
 /**
  * A film's poster, always 2:3. A real (public-domain) poster where Passport
- * has one; otherwise designed key art that carries the title and year, so a
+ * has one, else its trailer's own still; otherwise designed key art that carries the title and year, so a
  * card never shows a blank box or an unrelated stock photo.
  */
 export function Poster({
@@ -16,14 +17,18 @@ export function Poster({
   readonly film: ChristmasFilm;
   readonly priority?: boolean;
 }) {
-  const poster = posterFor(film.id);
+  const own = posterFor(film.id);
+  const { trailerId } = factsFor(film);
+  // No poster Passport may show: the trailer's own still, as FilmStill does.
+  const poster =
+    own ?? (trailerId ? { src: trailerThumb(trailerId) } : undefined);
   const art = artFor(film);
   return (
     <div className={styles.posterWrap}>
       <div
         className={styles.poster}
         data-testid="poster"
-        data-poster={poster ? "real" : "art"}
+        data-poster={own ? "real" : poster ? "still" : "art"}
       >
         {poster ? (
           // eslint-disable-next-line @next/next/no-img-element -- 480px static files, already sized

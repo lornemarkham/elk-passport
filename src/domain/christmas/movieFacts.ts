@@ -103,6 +103,7 @@ export const FACTS: Readonly<Record<string, FilmFacts>> = {
     synopsis:
       "Jack Skellington, king of Halloween Town, finds Christmas Town and decides to take it over. His idea of Christmas is a little off, and it takes a rag-doll girl and an unlikely rescue to set things right.",
     moods: ["Spooky-sweet", "Musical", "Stop-motion"],
+    trailerId: "wr6N_hZyBCk",
   },
   "wonderful-life": {
     synopsis:
