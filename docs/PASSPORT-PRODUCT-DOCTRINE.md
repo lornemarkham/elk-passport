@@ -1212,6 +1212,18 @@ Sesh Wars at SilverStar and to Christmas in Silver Star village. One
 composition; it answers no open question below, and Sesh Wars' open questions
 in `docs/product/snow/SESH-WARS.md` §9 are unchanged.
 
+_SilverStar's village guide 2026-11-29_ (mission 1255, `docs/product/silverstar/DESTINATION.md`):
+`/snow/silverstar/explore` is SHAPE for a destination, not a mountain. It reads
+what Atlas holds inside the village (restaurants and pubs, activities, dated
+events, places to stay), lets a visitor filter by day, time, who is coming,
+indoors or out, budget and kind of thing, and build a timed day by hand, arrive
+to last stop. Every filter answers match, fail or _Atlas doesn't say_, and the
+last is shown, never read as a yes; a time is labelled published, Atlas's visit
+length or Passport's estimate. Passport keeps no village database. The day is a
+plan on the visitor's phone and in a link; it is **not yet** an Adventure on the
+shared core, and whether it should become one is left open (see the guide's open
+question), not decided here.
+
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
 

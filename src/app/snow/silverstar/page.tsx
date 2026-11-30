@@ -107,6 +107,9 @@ export default async function SilverStarPage() {
             <GoButton href={`/snow/new?mountain=${mountain.id}`}>
               Start a snow day here
             </GoButton>
+            <SoftLink href="/snow/silverstar/explore">
+              🗓️ Plan your day in the village
+            </SoftLink>
             <SoftLink href="/snow/sesh-wars/m/silverstar">
               ⚔️ Sesh Wars at SilverStar
             </SoftLink>
