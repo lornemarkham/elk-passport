@@ -1,3 +1,4 @@
+import { legalFormat } from "./legalTime";
 /**
  * **How an event's date is written for a traveller.**
  *
@@ -11,24 +12,31 @@
  */
 export const ZONE = "America/Vancouver";
 
-const day = new Intl.DateTimeFormat("en-CA", {
+// Each formatter reads UTC fields off an instant `legalInstant` has already
+// shifted into the Okanagan's *legal* time (`legalTime.ts`): the runtime's own
+// tz database is not consulted, so a server and a browser with different
+// databases print the same day and hour (hydration error #418, M1245).
+const dayUtc = new Intl.DateTimeFormat("en-CA", {
   weekday: "short",
   month: "short",
   day: "numeric",
   year: "numeric",
-  timeZone: ZONE,
+  timeZone: "UTC",
 });
-const clock = new Intl.DateTimeFormat("en-CA", {
+const clockUtc = new Intl.DateTimeFormat("en-CA", {
   hour: "numeric",
   minute: "2-digit",
-  timeZone: ZONE,
+  timeZone: "UTC",
 });
-const ymd = new Intl.DateTimeFormat("en-CA", {
+const ymdUtc = new Intl.DateTimeFormat("en-CA", {
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
-  timeZone: ZONE,
+  timeZone: "UTC",
 });
+const day = { format: (at: Date) => legalFormat(dayUtc, at, ZONE) };
+const clock = { format: (at: Date) => legalFormat(clockUtc, at, ZONE) };
+const ymd = { format: (at: Date) => legalFormat(ymdUtc, at, ZONE) };
 /** The same label as `day`, read off the timestamp's own UTC components. */
 const statedDayLabel = new Intl.DateTimeFormat("en-CA", {
   weekday: "short",

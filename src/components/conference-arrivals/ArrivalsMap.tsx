@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { Map as MlMap, Marker, AllPaintProperties } from "maplibre-gl";
 import type { ArrivalRow } from "@/domain/conference-arrivals/board";
+import { withSameOriginWorker } from "@/lib/maps/worker";
 import { greatCirclePath, ringAround } from "@/domain/conference-arrivals/geo";
 import type { Airport } from "@/domain/conference-arrivals/matching";
 
@@ -101,6 +102,7 @@ export function ArrivalsMap({
     void (async () => {
       const ml = await import("maplibre-gl");
       if (gone || !box.current) return;
+      withSameOriginWorker(ml);
       lib.current = ml;
       const m = new ml.Map({
         container: box.current,

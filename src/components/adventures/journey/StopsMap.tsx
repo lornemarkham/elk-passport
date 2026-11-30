@@ -1,6 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
+import { withSameOriginWorker } from "@/lib/maps/worker";
 import { useEffect, useRef } from "react";
 import type { Map as MlMap } from "maplibre-gl";
 
@@ -50,9 +51,7 @@ export function StopsMap({
     let dead = false;
     void import("maplibre-gl").then((ml) => {
       if (dead || !box.current) return;
-      // MapLibre 6 can't find its worker inside Next's bundle ("Worker failed
-      // to load" in production); the lights map's same-origin copy serves it.
-      ml.setWorkerUrl(`/christmas/api/lights/map-worker?v=${ml.getVersion()}`);
+      withSameOriginWorker(ml);
       const m = new ml.Map({
         container: box.current,
         style: STYLE,

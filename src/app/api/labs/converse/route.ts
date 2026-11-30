@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { readAskWithModel } from "@/lib/ai/ask/model";
 import { parseAction, type Action } from "@/lib/converse/actions";
 import { forReader, pointsAtScreen } from "@/lib/converse/interpret";
@@ -48,6 +49,14 @@ import { crossSiteRefused, isSameOrigin } from "@/lib/server/sameOrigin";
  * Bounded like `/api/discovery/ask`: same origin, a per-client limit, and a
  * body small enough that a session cannot be used to ship anything else.
  * Nothing said is stored or logged.
+ *
+ * `POST { warm: true }` is the page opening: it starts the corpus read
+ * (`conversationPool`, Atlas's whole candidate set, 10–18 s cold) and answers
+ * `202` at once, so by the time somebody has read the starters and typed,
+ * their first turn joins a read already under way instead of starting one
+ * (M1228 measured the cold first turn; M1245). `after()` keeps the function
+ * alive until the read lands. No age is sent — nobody has said one — and no
+ * state is read or kept.
  */
 const limiter = rateLimiter({
   limits: [
@@ -80,12 +89,32 @@ export async function POST(request: Request) {
   if (!said && !action && body.action !== undefined)
     return Response.json({ error: "action" }, { status: 400 });
 
+  const now = new Date();
+  const today = zoneDay(now);
+
+  // **A warm-up is not a turn.** It costs no model, the corpus read behind it
+  // is shared by every caller (`cached` hands one in-flight read to all), and
+  // it must not spend the budget of the turns that follow it.
+  if (body.warm === true && !said && !action) {
+    const read = conversationPool(today, now).then(
+      () => undefined,
+      (error: unknown) => {
+        console.warn(
+          `[atlas] /api/labs/converse warm-up could not read the corpus: ${error instanceof Error ? error.message : "unknown error"}`,
+        );
+      },
+    );
+    keepAlive(read);
+    return Response.json(
+      { warming: true },
+      { status: 202, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const decision = limiter.take(clientKey(request.headers));
   if (!decision.ok) return tooManyRequests(decision.retryAfterSeconds);
 
   const started = performance.now();
-  const now = new Date();
-  const today = zoneDay(now);
   const nowMinutes = minutesIn(now);
   const state = parseState(body.state);
 
@@ -332,6 +361,19 @@ export async function POST(request: Request) {
 }
 
 /** Minutes after midnight in Vancouver, for plans that start now. */
+/**
+ * Let a background read finish after the response has gone. `after()` is
+ * Next's way to hold a serverless function open; outside a request scope (a
+ * unit test) it throws, and the promise simply runs on its own.
+ */
+function keepAlive(work: Promise<void>): void {
+  try {
+    after(work);
+  } catch {
+    void work;
+  }
+}
+
 function minutesIn(now: Date): number {
   const parts = new Intl.DateTimeFormat("en-CA", {
     hour: "2-digit",

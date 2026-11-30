@@ -1,4 +1,5 @@
 import { entityReadiness } from "@/lib/knowledge/passportReadiness";
+import { secureUrl } from "@/lib/media/secureUrl";
 import type { DiscoveryCandidate, Place } from "@/lib/data/types";
 import type { Experience } from "./types";
 
@@ -175,8 +176,12 @@ export function placeToExperience(place: Place): Experience {
  * publisher actually published, not rewriting it.
  */
 function unescapeUrl(url: string): string {
-  return url
-    .replace(/&amp;/g, "&")
-    .replace(/&#38;/g, "&")
-    .replace(/&quot;/g, '"');
+  // And over HTTPS (`secureUrl`): an `http:` picture on these HTTPS pages is
+  // blocked or upgraded by the browser anyway, with a mixed-content error.
+  return secureUrl(
+    url
+      .replace(/&amp;/g, "&")
+      .replace(/&#38;/g, "&")
+      .replace(/&quot;/g, '"'),
+  );
 }

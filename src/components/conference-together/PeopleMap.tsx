@@ -3,6 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 import type { Map as MlMap, Marker } from "maplibre-gl";
+import { withSameOriginWorker } from "@/lib/maps/worker";
 
 /**
  * **Where your people are, on a city map.** MapLibre on OpenFreeMap — the
@@ -108,6 +109,7 @@ export function PeopleMap({
     let dead = false;
     void import("maplibre-gl").then((ml) => {
       if (dead || !box.current) return;
+      withSameOriginWorker(ml);
       lib.current = ml;
       map.current = new ml.Map({
         container: box.current,

@@ -62,12 +62,21 @@ const NOW = new Date("2026-10-10T18:00:00.000Z");
 const TODAY = "2026-10-10";
 
 describe("what day it is", () => {
-  it("reads the local calendar day, not the UTC one", () => {
+  it("reads the Okanagan calendar day, not the UTC one", () => {
     // 2026-10-10 19:00 Pacific is already the 11th in UTC. A feed that called
     // that tomorrow would hide tonight's events from somebody at dinner.
     const evening = new Date("2026-10-11T02:00:00.000Z");
-    const local = `${evening.getFullYear()}-${`${evening.getMonth() + 1}`.padStart(2, "0")}-${`${evening.getDate()}`.padStart(2, "0")}`;
-    expect(dayOf(evening)).toBe(local);
+    expect(dayOf(evening)).toBe("2026-10-10");
+  });
+
+  it("reads the same day on a UTC server and in any reader's browser", () => {
+    // The server renders a card's "Tomorrow" from this instant, and the
+    // browser hydrates it from the same instant: the two must agree whatever
+    // zone each runs in, or React throws the cards away (#418).
+    const lateEvening = new Date("2026-11-30T01:30:00.000Z"); // 17:30 Pacific, Nov 29
+    expect(dayOf(lateEvening)).toBe("2026-11-29");
+    const morning = new Date("2026-11-30T15:00:00.000Z"); // 07:00 Pacific, Nov 30
+    expect(dayOf(morning)).toBe("2026-11-30");
   });
 });
 

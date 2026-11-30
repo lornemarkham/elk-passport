@@ -166,6 +166,24 @@ meter says `by: words`, `model: null`), so the model-grounded replies of M1202
 are not live — words only; the home page `/` logs mixed-content image warnings
 and a React hydration error (#418), which are outside this Lab.
 
+### Continued (M1245, 2026-11-30)
+
+- **The cold first turn starts earlier.** Opening the page now sends
+  `POST /api/labs/converse { warm: true }`, which starts Atlas's corpus read
+  and answers `202` at once (`after()` keeps the function alive until the read
+  lands). The first thing said joins a read already under way instead of
+  starting one, so the 10–18 s is spent while the person reads the starters
+  and types. The read itself is still Atlas's to make faster; a new child's
+  age is still a fresh per-age read.
+- **Every MapLibre map shares the worker fix** (`src/lib/maps/worker.ts`):
+  the Venue, People and Arrivals maps had the same "Worker failed to load"
+  fault as this Lab's map, and now call the same helper.
+- **The two home-page faults are fixed** outside this Lab: a picture's
+  `http://` address is asked for over HTTPS (`secureUrl`, in `sizedImage` and
+  the Atlas mapper), and `dayOf` reads the Okanagan calendar day in every
+  runtime, so the server and the browser agree on "Tomorrow" and React no
+  longer throws the cards away (#418).
+
 ## Honest limits
 
 - Atlas holds almost no prices or menus; "cheaper" can only prefer places

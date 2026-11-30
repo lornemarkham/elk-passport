@@ -58,6 +58,16 @@ describe("statedDay — the one rule", () => {
     expect(statedDay("2026-03-08T00:00:00.000Z", "day")).toBe("2026-03-08");
   });
 
+  it("reads a stated clock in the Okanagan's legal time, not the runtime's tz database", () => {
+    // From 1 November 2026 BC stays on UTC−7 (`legalTime.ts`). A server with
+    // tzdata 2026c and a browser still falling back to UTC−8 used to put this
+    // 07:00Z instant on different days — "This Tuesday" against "Tomorrow" on
+    // the same card, and a hydration error (#418). Both now read Dec 1.
+    expect(statedDay("2026-12-01T07:00:00.000Z", "minute")).toBe("2026-12-01");
+    expect(localDay("2026-12-01T07:00:00.000Z")).toBe("2026-12-01");
+    expect(statedDay("2026-12-01T06:59:00.000Z", "minute")).toBe("2026-11-30");
+  });
+
   it("says nothing when there is nothing to say", () => {
     expect(statedDay(undefined, "day")).toBe("");
     expect(statedDay("not a date", "day")).toBe("");

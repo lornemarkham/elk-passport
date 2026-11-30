@@ -1,6 +1,11 @@
 import type { Environment, HourlyConditions } from "@/domain/environment/types";
 import { daylightAt } from "@/domain/environment/daylight";
 import type { DateNight } from "./types";
+import {
+  legalOffset,
+  runtimeOffset,
+  wallMinutes,
+} from "@/domain/experience/legalTime";
 
 /**
  * **What the sky is doing on the day, said only as far as it is known.**
@@ -13,64 +18,11 @@ import type { DateNight } from "./types";
  */
 
 /**
- * **Legal time, not whatever tz database the runtime happens to carry.**
- *
- * British Columbia stopped changing its clocks: the spring-forward of
- * 8 March 2026 was the last, and from 1 November 2026 the province stays on
- * UTC−7 all year (tzdata 2026c records it). A server or a phone with an older
- * tz database still believes BC falls back to UTC−8 that night, and then
- * says Monday's sunset is 4:33 pm when the clock on the wall will say 5:33.
- * So the rule is written down here, once, and checked against the runtime's
- * own answer rather than trusting it.
+ * **Legal time** lives in `@/domain/experience/legalTime` now (M1245), so the
+ * Discovery cards read the same calendar day on the server and in the
+ * browser; the names are kept here for the callers that learnt them here.
  */
-const STAYS_PUT: Readonly<
-  Record<string, { readonly from: number; readonly offset: number }>
-> = {
-  // 2026-11-01 02:00 PDT, the moment BC would otherwise have fallen back.
-  "America/Vancouver": { from: Date.UTC(2026, 10, 1, 9), offset: -7 * 60 },
-};
-
-/** What the runtime's Intl says the zone's offset is, in minutes from UTC. */
-export function runtimeOffset(at: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(at);
-  const get = (type: string) =>
-    Number(parts.find((p) => p.type === type)?.value);
-  const shown = Date.UTC(
-    get("year"),
-    get("month") - 1,
-    get("day"),
-    get("hour") % 24,
-    get("minute"),
-  );
-  return Math.round(
-    (shown - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000,
-  );
-}
-
-/** The legal offset of `timeZone` at `at`, in minutes from UTC. */
-export function legalOffset(
-  at: Date,
-  timeZone: string,
-  runtime: (at: Date, timeZone: string) => number = runtimeOffset,
-): number {
-  const rule = STAYS_PUT[timeZone];
-  if (rule && at.getTime() >= rule.from) return rule.offset;
-  return runtime(at, timeZone);
-}
-
-/** Wall-clock minutes after local midnight at `at`. */
-export function wallMinutes(at: Date, timeZone: string): number {
-  const local = new Date(at.getTime() + legalOffset(at, timeZone) * 60_000);
-  return local.getUTCHours() * 60 + local.getUTCMinutes();
-}
+export { legalOffset, runtimeOffset, wallMinutes };
 
 /** The instant a local wall-clock hour falls on, in an IANA zone. */
 export function zonedInstant(on: string, hour: number, timeZone: string): Date {

@@ -1,6 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
+import { withSameOriginWorker } from "@/lib/maps/worker";
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, LocateFixed } from "lucide-react";
 import type { Map as MlMap, Marker } from "maplibre-gl";
@@ -102,10 +103,7 @@ export function LightsMap({
         if (!ml) return;
         if (dead || !box.current) return;
         lib.current = ml;
-        // MapLibre 6 can't find its worker inside Next's bundle; serve it ourselves.
-        ml.setWorkerUrl(
-          `/christmas/api/lights/map-worker?v=${ml.getVersion()}`,
-        );
+        withSameOriginWorker(ml);
         const m = new ml.Map({
           container: box.current,
           style: STYLE,

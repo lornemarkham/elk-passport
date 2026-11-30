@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ZONE } from "@/domain/experience/eventTime";
+import { localDay, ZONE } from "@/domain/experience/eventTime";
+import { legalFormat, wallMinutes } from "@/domain/experience/legalTime";
 import {
   useCallback,
   useEffect,
@@ -156,27 +157,26 @@ function withRows(ask: DiscoveryAsk, session: DiscoverySession): DiscoveryAsk {
   ) as unknown as DiscoveryAsk;
 }
 
+const WEEKDAY_UTC = new Intl.DateTimeFormat("en-CA", {
+  weekday: "long",
+  timeZone: "UTC",
+});
+
 /**
  * **The next few days, named the way a person would.**
  *
  * Built from the server's instant so the client never reads its own clock, and
- * in the Okanagan's own zone — a date read at UTC midnight is the previous
- * evening there, which is how Sunday gets offered as Saturday.
+ * in the Okanagan's own legal time (`localDay`, `legalFormat`) — a date read
+ * at UTC midnight is the previous evening there, which is how Sunday gets
+ * offered as Saturday; and the server and the browser must agree on it whatever
+ * tz database each carries, or the page hydrates against itself (#418).
  */
 function nextDays(now: Date): { value: string; label: string }[] {
   const out: { value: string; label: string }[] = [];
   for (let ahead = 0; ahead < 7; ahead += 1) {
     const at = new Date(now.getTime() + ahead * 86_400_000);
-    const value = new Intl.DateTimeFormat("en-CA", {
-      timeZone: ZONE,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(at);
-    const weekday = new Intl.DateTimeFormat("en-CA", {
-      timeZone: ZONE,
-      weekday: "long",
-    }).format(at);
+    const value = localDay(at);
+    const weekday = legalFormat(WEEKDAY_UTC, at, ZONE);
     out.push({
       value,
       label: ahead === 0 ? "today" : ahead === 1 ? "tomorrow" : weekday,
@@ -851,16 +851,7 @@ export function DiscoveryListView({
   const askToday = todayKey ?? dayOf(new Date());
   /** The hour where the subjects are, from the server's instant — for the starters. */
   const hourNow = useMemo(
-    () =>
-      now
-        ? Number(
-            new Intl.DateTimeFormat("en-CA", {
-              hour: "numeric",
-              hourCycle: "h23",
-              timeZone: ZONE,
-            }).format(new Date(now)),
-          )
-        : undefined,
+    () => (now ? Math.floor(wallMinutes(new Date(now), ZONE) / 60) : undefined),
     [now],
   );
   const [modelReadings, setModelReadings] = useState<

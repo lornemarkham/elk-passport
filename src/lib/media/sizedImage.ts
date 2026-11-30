@@ -17,7 +17,13 @@
  *
  * It does not choose a host to trust or fetch anything: the browser still
  * loads from the publisher, so credit and licence are unchanged.
+ *
+ * The one thing changed for every address, known host or not, is an `http:`
+ * scheme, which becomes `https:` (`secureUrl`): on these HTTPS pages the
+ * browser blocks or upgrades it anyway, logging a mixed-content error first.
  */
+
+import { secureUrl } from "./secureUrl";
 
 /** The renditions a card asks for. Wikimedia only serves a fixed set of widths. */
 export const CARD_WIDTHS: readonly number[] = [500, 960];
@@ -42,9 +48,10 @@ export interface SizedImage {
  * largest rendition requested, never an upscale of the original.
  */
 export function sizedImage(
-  url: string,
+  raw: string,
   widths: readonly number[] = CARD_WIDTHS,
 ): SizedImage {
+  const url = secureUrl(raw);
   const variants = widths
     .map((width) => ({ width, url: rewrite(url, width) }))
     .filter((v): v is { width: number; url: string } => v.url !== undefined);

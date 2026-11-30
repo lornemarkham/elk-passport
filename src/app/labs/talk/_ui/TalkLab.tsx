@@ -26,6 +26,8 @@ import {
  */
 const KEY = "gh.talk.session.v1";
 const SPEAK_KEY = "gh.talk.speak";
+/** The corpus warm-up has been sent for this page load (once is the point). */
+let warmed = false;
 
 interface Meter {
   readonly by: "words" | "model" | "tap";
@@ -99,6 +101,20 @@ export function TalkLab({
   const speech = useSpeech();
   const top = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+
+  // Opening the page starts Atlas reading its corpus (10–18 s cold, M1228),
+  // so the first thing said joins a read already under way. Nothing is shown
+  // or kept for it; a failure is the first turn's to report, honestly.
+  useEffect(() => {
+    if (!atlas || warmed) return;
+    warmed = true;
+    void fetch("/api/labs/converse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: {}, warm: true }),
+      keepalive: true,
+    }).catch(() => {});
+  }, [atlas]);
 
   // The session survives a reload of this tab, and nothing else.
   useEffect(() => {

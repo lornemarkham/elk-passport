@@ -1,5 +1,5 @@
 import type { Experience } from "@/domain/experience/types";
-import { ZONE } from "@/domain/experience/eventTime";
+import { localDay } from "@/domain/experience/eventTime";
 import { isOver } from "@/domain/discovery/compose";
 import { isIllustrative } from "@/domain/discovery/illustrations";
 
@@ -68,15 +68,9 @@ export function forDiscoveryPool(
   return kept;
 }
 
-/** Today in `ZONE`, `YYYY-MM-DD` — not the server's day, which is UTC. */
+/** Today in `ZONE`'s legal time, `YYYY-MM-DD` — not the server's day, which is UTC. */
 export function zoneDay(now: Date): string {
-  // `en-CA` formats a date as `YYYY-MM-DD`.
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  return localDay(now);
 }
 
 /** Named for Halloween, in the words a title uses. */

@@ -43,8 +43,9 @@ describe("sizedImage", () => {
   it("adds a width limit where Cloudinary has no transformation", () => {
     const url =
       "http://res.cloudinary.com/simpleview/image/upload/v1494261016/clients/kelowna/a.jpg";
+    // Asked for over https (`secureUrl`), the publisher's http notwithstanding.
     expect(sizedImage(url).src).toBe(
-      "http://res.cloudinary.com/simpleview/image/upload/c_limit,w_960/v1494261016/clients/kelowna/a.jpg",
+      "https://res.cloudinary.com/simpleview/image/upload/c_limit,w_960/v1494261016/clients/kelowna/a.jpg",
     );
   });
 
@@ -93,6 +94,20 @@ describe("sizedImage", () => {
     const small =
       "https://static.wixstatic.com/media/a~mv2.jpg/v1/crop/x_0,y_0,w_3456,h_3456/fill/w_406,h_406,al_c,q_80/a.jpg";
     expect(sizedImage(small)).toEqual({ src: small });
+  });
+
+  it("asks for https where a publisher still says http, and nothing else changes", () => {
+    const insecure =
+      "http://res.cloudinary.com/simpleview/image/upload/v1494261016/clients/kelowna/112_3_8915.jpg";
+    const image = sizedImage(insecure);
+    expect(image.src).toBe(
+      "https://res.cloudinary.com/simpleview/image/upload/c_limit,w_960/v1494261016/clients/kelowna/112_3_8915.jpg",
+    );
+    expect(image.srcSet).not.toContain("http://");
+    // An unknown host too: the address is otherwise exactly as it came.
+    expect(sizedImage("http://www.tourismvernon.com/a.jpg?itok=Zx")).toEqual({
+      src: "https://www.tourismvernon.com/a.jpg?itok=Zx",
+    });
   });
 
   it("returns an address it does not know exactly as it came", () => {

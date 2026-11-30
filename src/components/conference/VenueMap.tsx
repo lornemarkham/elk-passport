@@ -3,6 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 import type { Map as MlMap } from "maplibre-gl";
+import { withSameOriginWorker } from "@/lib/maps/worker";
 
 /**
  * **The venue on a quiet map.** OpenFreeMap's Positron style (no key, no
@@ -37,6 +38,7 @@ export function VenueMap({
     let dead = false;
     void import("maplibre-gl").then((ml) => {
       if (dead || !box.current) return;
+      withSameOriginWorker(ml);
       const m = new ml.Map({
         container: box.current,
         style: STYLE,

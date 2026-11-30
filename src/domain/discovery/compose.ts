@@ -1,5 +1,5 @@
 import type { Experience } from "@/domain/experience/types";
-import { statedDay } from "@/domain/experience/eventTime";
+import { localDay, statedDay } from "@/domain/experience/eventTime";
 import { INTENTS, intentOf, type IntentKey } from "./intents";
 import { ruledOutOn, weekdayOf } from "./recurrence";
 import { isIllustrative } from "./illustrations";
@@ -108,9 +108,13 @@ function interval(
 
 /** Today where the subjects are, as `YYYY-MM-DD`. */
 export function dayOf(now: Date): string {
-  const month = `${now.getMonth() + 1}`.padStart(2, "0");
-  const day = `${now.getDate()}`.padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+  // In the Okanagan's own legal time, wherever this runs (`localDay`). The
+  // server is in UTC and a reader's browser is wherever they are, with
+  // whatever tz database it has; reading each runtime's own calendar made the
+  // two disagree on "today", so the server said "This Tuesday" where the
+  // browser said "Tomorrow" and React threw the page's cards away and drew
+  // them again (hydration error #418, M1245).
+  return localDay(now);
 }
 
 function plusDays(day: string, days: number): string {

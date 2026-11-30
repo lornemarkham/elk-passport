@@ -51,3 +51,30 @@ describe("Atlas's presentationImage (ADR 106)", () => {
     expect(e.heroMedia).toBeUndefined();
   });
 });
+
+describe("a picture's address is asked for over HTTPS", () => {
+  it("upgrades an http hero and presentation image, and leaves https alone", () => {
+    const e = candidateToExperience(
+      candidate({
+        heroUrl: "http://res.cloudinary.com/simpleview/image/upload/v1/a.jpg",
+        presentationImage: {
+          url: "http://x.test/b.jpg?a=1&amp;b=2",
+          relationship: "subject",
+          depictsEntity: true,
+          confidence: "high",
+          source: { host: "x.test", evidence: "licensed:CC0" },
+          attribution: "Some Brewery.",
+          license: { name: "CC0", author: "A" },
+        },
+      }),
+    );
+    expect(e.heroMedia?.src).toBe(
+      "https://res.cloudinary.com/simpleview/image/upload/v1/a.jpg",
+    );
+    expect(e.presentationImage?.url).toBe("https://x.test/b.jpg?a=1&b=2");
+    const already = candidateToExperience(
+      candidate({ heroUrl: "https://x.test/c.jpg" }),
+    );
+    expect(already.heroMedia?.src).toBe("https://x.test/c.jpg");
+  });
+});
