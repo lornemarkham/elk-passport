@@ -1,8 +1,10 @@
 import type { ChristmasFilm, Kind } from "@/domain/christmas/movies";
 
 /**
- * **Posters and where to watch** for the Christmas movies page (owner brief
- * M1075).
+ * **Posters** for the Christmas movies pages (owner brief M1075, reworked in
+ * M1267: a film's picture is now its trailer's own still where it has one, see
+ * `FilmStill`; these posters are the public-domain classics' and are shown on
+ * their film page).
  *
  * ## Posters — only what Passport may show
  *
@@ -15,13 +17,10 @@ import type { ChristmasFilm, Kind } from "@/domain/christmas/movies";
  * honest about being a stand-in, and which a licensed poster replaces by
  * adding one entry to {@link POSTERS}.
  *
- * ## Where to watch in Canada — a door, not a claim
+ * ## Where to watch
  *
- * Passport has no reliable Canadian availability feed (the page used to say
- * so, and still does). What *is* reliable is a link: JustWatch's Canadian
- * search for the exact title shows what streams, rents or sells in Canada
- * today. The page never says "on Netflix" itself; when a licensed feed
- * exists, availability slots in beside this link rather than replacing it.
+ * Not here. See `streaming/`: availability is read, dated and Canadian, and
+ * the only link out is the one a visitor chooses on a film's page.
  */
 export interface Poster {
   readonly src: string;
@@ -92,11 +91,6 @@ export function artFor(film: ChristmasFilm): Art {
   let h = 0;
   for (const c of film.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return options[h % options.length]!;
-}
-
-/** The exact title and year, searched on JustWatch Canada. */
-export function whereToWatchUrl(film: ChristmasFilm): string {
-  return `https://www.justwatch.com/ca/search?q=${encodeURIComponent(`${film.title} ${film.year}`)}`;
 }
 
 export function trailerUrl(film: ChristmasFilm): string {

@@ -2,15 +2,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FILMS } from "./movies";
-import {
-  POSTERS,
-  artFor,
-  featuredFilm,
-  trailerUrl,
-  whereToWatchUrl,
-} from "./posters";
+import { POSTERS, artFor, featuredFilm, trailerUrl } from "./posters";
 
-describe("Christmas movie posters and where to watch", () => {
+describe("Christmas movie posters", () => {
   it("every poster entry names a film on the list and a file that exists", () => {
     for (const [id, p] of Object.entries(POSTERS)) {
       expect(FILMS.some((f) => f.id === id)).toBe(true);
@@ -20,12 +14,6 @@ describe("Christmas movie posters and where to watch", () => {
   });
   it("every film has key art, stable between calls", () => {
     for (const f of FILMS) expect(artFor(f)).toEqual(artFor(f));
-  });
-  it("where to watch is a Canadian JustWatch search for the exact title", () => {
-    const u = new URL(whereToWatchUrl(FILMS[0]!));
-    expect(u.hostname).toBe("www.justwatch.com");
-    expect(u.pathname).toBe("/ca/search");
-    expect(u.searchParams.get("q")).toContain(String(FILMS[0]!.year));
   });
   it("trailers stay linked, by id or by search", () => {
     for (const f of FILMS)

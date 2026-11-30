@@ -11,10 +11,12 @@ export function ShareLink({
   title,
   text,
   testId = "share",
+  tone = "light",
 }: {
   readonly title: string;
   readonly text: string;
   readonly testId?: string;
+  readonly tone?: "light" | "dark";
 }) {
   const [said, setSaid] = useState("");
   async function share() {
@@ -35,7 +37,7 @@ export function ShareLink({
       <button
         type="button"
         onClick={share}
-        className="inline-flex min-h-12 items-center gap-2 rounded-full px-5 font-bold text-[#b3242f] ring-2 ring-[#b3242f] hover:bg-[#b3242f]/5"
+        className={`inline-flex min-h-12 items-center gap-2 rounded-full px-5 font-bold ring-2 ${tone === "dark" ? "text-[#ffd98a] ring-[#ffd98a] hover:bg-white/10" : "text-[#b3242f] ring-[#b3242f] hover:bg-[#b3242f]/5"}`}
         data-testid={testId}
       >
         <Share2 className="h-5 w-5" aria-hidden />

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ThemeProvider } from "@/components/ghad/theme";
 import { ListPicks } from "@/components/christmas/ListPicks";
 import { MyAdventures } from "@/components/christmas/MyAdventures";
+import { SavedNights } from "@/components/christmas/movies/SavedNights";
 import { PicksProvider } from "@/components/christmas/Picks";
 import { Section } from "@/components/christmas/parts";
 import styles from "@/components/christmas/christmas.module.css";
@@ -73,6 +74,7 @@ export default async function MyChristmasListPage() {
               signedIn={Boolean(session)}
               readFailed={stuff?.status === "error"}
             />
+            <SavedNights />
             <Section eyebrow="Private" title="My Christmas plans">
               {session ? (
                 <MyAdventures adventures={mine} today={today} />
