@@ -1,5 +1,6 @@
 import type { Experience } from "@/domain/experience/types";
 import { localDay, statedDay } from "@/domain/experience/eventTime";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /**
  * **When "tonight" and "this weekend" actually are.**
@@ -36,7 +37,7 @@ import { localDay, statedDay } from "@/domain/experience/eventTime";
 
 const ZONE = "America/Vancouver";
 
-const weekday = new Intl.DateTimeFormat("en-CA", {
+const weekday = legalFormatter("en-CA", {
   weekday: "short",
   timeZone: ZONE,
 });

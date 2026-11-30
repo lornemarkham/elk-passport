@@ -62,6 +62,19 @@ Framer Motion handles the anticipation-building, progressive-reveal, and transit
 
 > TODO: for a single-founder MVP, confirm whether full auth (signup/login) is needed on day one, or whether a single authenticated founder account is sufficient to hit the "plan tonight" bar. Building less here may be the faster path to the MVP acceptance test.
 
+## Legal time
+
+Every Okanagan calendar reading (day, hour, offset, zone label) goes through
+`src/domain/experience/legalTime.ts`, never through `Intl` with
+`timeZone: "America/Vancouver"`. British Columbia stopped changing its clocks
+in 2026 (UTC−7 all year from 1 November); a server with tzdata 2026c and a
+phone with an older database disagree by an hour, so the same card said two
+different days and React threw the page away (hydration error #418, M1245).
+`legalFormatter`, `legalDateString`/`legalTimeString`/`legalDateTimeString`,
+`legalOffset`, `wallMinutes` and `legalZoneName` give the same answer in every
+runtime. `legalTime.guard.test.ts` fails the build for a zoned `Intl` call
+outside the short server-only list it carries (M1259).
+
 ## Testing
 
 - Vitest for unit-level logic (validation schemas, recommendation-input assembly, utility functions).

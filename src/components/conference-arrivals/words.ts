@@ -5,6 +5,7 @@ import {
 } from "@/domain/conference-arrivals/board";
 import { distanceKm } from "@/domain/conference-arrivals/geo";
 import type { ConferenceKind } from "@/domain/conference/types";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /**
  * **What the board says.** A party favour, not an operations console — but
@@ -139,7 +140,7 @@ export function ago(iso: string, now: Date): string {
 }
 
 export function clock(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  return legalFormatter("en-CA", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -185,7 +186,7 @@ export function statusLine(r: ArrivalRow, now: Date, timeZone: string): string {
 /** An instant as a wall time where the conference is: `YYYY-MM-DDTHH:mm`. */
 export function localWall(iso: string, timeZone: string): string {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
+    legalFormatter("en-CA", {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",

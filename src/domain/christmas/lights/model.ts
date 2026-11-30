@@ -22,6 +22,8 @@
  *    tour until somebody says the lights are on again (`seasonState`).
  */
 
+import { legalFormatter } from "@/domain/experience/legalTime";
+
 export const KINDS = [
   "home",
   "public-display",
@@ -372,7 +374,7 @@ function lastAt(pin: Pin, kind: Event["kind"], season: number) {
 
 /** The calendar day in the Okanagan (Pacific time) for a moment. */
 export function localDay(now: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  return legalFormatter("en-CA", {
     timeZone: "America/Vancouver",
     year: "numeric",
     month: "2-digit",

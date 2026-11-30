@@ -2,13 +2,13 @@ import Link from "next/link";
 import { FanAvatar as Avatar } from "./FanTag";
 import { editionLabel } from "@/domain/hockey/edition";
 import type { Cup, CupResult } from "@/domain/hockey/series";
+import { legalDateString } from "@/domain/experience/legalTime";
 
 const day = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-CA", {
+  legalDateString(new Date(iso), "America/Vancouver", "en-CA", {
     month: "short",
     day: "numeric",
     year: "numeric",
-    timeZone: "America/Vancouver",
   });
 
 function outcome(result: CupResult): string {

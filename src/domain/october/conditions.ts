@@ -5,6 +5,7 @@ import {
   type Environment,
 } from "@/domain/environment/types";
 import type { SubjectKind } from "./subjectKind";
+import { legalTimeString } from "@/domain/experience/legalTime";
 
 /**
  * **What the conditions mean for this particular thing.**
@@ -125,13 +126,10 @@ function usable(
 }
 
 const clock = (at: Date, timeZone: string) =>
-  at
-    .toLocaleTimeString("en-CA", {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone,
-    })
-    .replace(/\s?([ap])\.?m\.?/i, (_, p: string) => ` ${p.toUpperCase()}M`);
+  legalTimeString(at, timeZone, "en-CA", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).replace(/\s?([ap])\.?m\.?/i, (_, p: string) => ` ${p.toUpperCase()}M`);
 
 const via = (reading: Environment): string | undefined => {
   const station = reading.provenance.stationName;

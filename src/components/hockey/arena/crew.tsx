@@ -36,6 +36,7 @@ import type { Arena } from "./useArena";
 import { hueColour } from "./ArenaMap";
 import { Btn, Face } from "./panels";
 import { PinBadge, Sheet } from "./sheets";
+import { legalTimeString } from "@/domain/experience/legalTime";
 
 // ------------------------------------------------------------------ who is where
 
@@ -557,11 +558,15 @@ export function SharingBar({
   const mineHint = view.crew.gps.find((g) => g.user === view.me);
   const sharing = !!mineCheckin || gpsOn;
   const others = view.people.length - 1;
-  const clock = new Date(closesAt).toLocaleTimeString("en-CA", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "America/Vancouver",
-  });
+  const clock = legalTimeString(
+    new Date(closesAt),
+    "America/Vancouver",
+    "en-CA",
+    {
+      hour: "numeric",
+      minute: "2-digit",
+    },
+  );
   return (
     <div
       className={`mt-4 flex items-center gap-3 rounded-2xl px-4 py-2.5 ${sharing ? "bg-[#7dffb0]/14 ring-1 ring-[#7dffb0]/50" : "bg-white/8"}`}

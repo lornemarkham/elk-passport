@@ -4,6 +4,7 @@ import type { Film } from "@/lib/movies/catalogue";
 import type { Doing } from "@/lib/making/catalogue";
 import type { SubjectKind } from "@/domain/october/subjectKind";
 import type { OctoberKind } from "@/lib/october/types";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /**
  * **One shape for everything a person could do, so discovery stops being a
@@ -155,7 +156,7 @@ export function clockLabel(
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
   return (
-    new Intl.DateTimeFormat("en-CA", {
+    legalFormatter("en-CA", {
       hour: "numeric",
       minute: "2-digit",
       timeZone,
@@ -241,7 +242,7 @@ export function availabilityForAtlas(
 /** The local hour of a stated instant, in the corpus's own timezone. */
 function hourOf(iso: string, timeZone = "America/Vancouver"): number {
   return Number(
-    new Intl.DateTimeFormat("en-CA", {
+    legalFormatter("en-CA", {
       hour: "numeric",
       hour12: false,
       timeZone,

@@ -1,5 +1,6 @@
 import { clock, untilWords } from "./time";
 import type { PlanView } from "./views";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /**
  * **Reminders: the few that are worth an interruption.**
@@ -34,7 +35,7 @@ export const SOON_WINDOW_MS = 30 * 60_000;
 const LATE_MS = 5 * 60_000;
 
 const dayKey = (at: Date, timeZone: string) =>
-  new Intl.DateTimeFormat("en-CA", {
+  legalFormatter("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",

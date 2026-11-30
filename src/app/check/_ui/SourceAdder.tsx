@@ -8,6 +8,7 @@ import {
   type CheckSource,
   type Stance,
 } from "@/lib/pulse/check";
+import { legalDateString } from "@/domain/experience/legalTime";
 
 /** A source the server read, as the asker placed it, ready to publish. */
 export interface Picked {
@@ -18,14 +19,11 @@ export interface Picked {
 }
 
 export const fmtDay = (iso: string) =>
-  new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(
+  legalDateString(
+    new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso),
+    "America/Vancouver",
     "en-CA",
-    {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      timeZone: "America/Vancouver",
-    },
+    { year: "numeric", month: "short", day: "numeric" },
   );
 
 /**

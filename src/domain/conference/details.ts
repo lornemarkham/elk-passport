@@ -24,7 +24,7 @@ const realDay = (s: string) =>
 
 const realZone = (zone: string) => {
   try {
-    new Intl.DateTimeFormat("en-CA", { timeZone: zone });
+    new Intl.DateTimeFormat("en-CA", { timeZone: zone }); // legal-time-ok
     return true;
   } catch {
     return false;

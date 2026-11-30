@@ -5,6 +5,11 @@
  * would be lying by most of an hour. Seconds appear only in the last hour,
  * when they are the interesting part; days appear only while there are any.
  */
+import {
+  legalDateString,
+  legalTimeString,
+} from "@/domain/experience/legalTime";
+
 export interface Countdown {
   readonly past: boolean;
   readonly days: number;
@@ -48,16 +53,14 @@ export function countdown(now: Date, anchor: Date): Countdown {
 
 /** "Sun, Oct 25 · 7:00 p.m." in the arena's own time zone. */
 export function gameWhen(anchor: Date, timeZone = "America/Vancouver"): string {
-  const day = anchor.toLocaleDateString("en-CA", {
+  const day = legalDateString(anchor, timeZone, "en-CA", {
     weekday: "short",
     month: "short",
     day: "numeric",
-    timeZone,
   });
-  const time = anchor.toLocaleTimeString("en-CA", {
+  const time = legalTimeString(anchor, timeZone, "en-CA", {
     hour: "numeric",
     minute: "2-digit",
-    timeZone,
   });
   return `${day} · ${time}`;
 }
@@ -68,8 +71,10 @@ export function clockAt(
   offsetMinutes: number,
   timeZone = "America/Vancouver",
 ): string {
-  return new Date(anchor.getTime() + offsetMinutes * 60_000).toLocaleTimeString(
+  return legalTimeString(
+    new Date(anchor.getTime() + offsetMinutes * 60_000),
+    timeZone,
     "en-CA",
-    { hour: "numeric", minute: "2-digit", timeZone },
+    { hour: "numeric", minute: "2-digit" },
   );
 }

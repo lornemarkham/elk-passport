@@ -1,4 +1,5 @@
 import type { Experience } from "@/domain/experience/types";
+import { wallMinutes } from "@/domain/experience/legalTime";
 
 /**
  * **What kind of thing is this, for the purpose of weather?**
@@ -212,12 +213,8 @@ export function classifySubject(
  */
 function afterDark(experience: Experience): boolean {
   if (experience.startTime && experience.timePrecision === "minute") {
-    const hour = Number(
-      new Intl.DateTimeFormat("en-CA", {
-        hour: "numeric",
-        hour12: false,
-        timeZone: "America/Vancouver",
-      }).format(new Date(experience.startTime)),
+    const hour = Math.floor(
+      wallMinutes(new Date(experience.startTime), "America/Vancouver") / 60,
     );
     if (Number.isFinite(hour)) return hour >= 18 || hour < 6;
   }

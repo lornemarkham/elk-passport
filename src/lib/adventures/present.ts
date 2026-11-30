@@ -3,6 +3,8 @@
  * tests rather than discovered in a browser.
  */
 
+import { legalDateTimeString } from "@/domain/experience/legalTime";
+
 function dayLabel(day: string): string {
   // Calendar days are dates, not moments: format them in UTC so a day never
   // slides into the one before because of where the server happens to be.
@@ -26,14 +28,19 @@ export function whenLabel(
 
 /** A moment, in the adventure's own time zone when it has one. */
 export function momentLabel(iso: string, timeZone: string | null): string {
-  return new Date(iso).toLocaleString("en-CA", {
+  const fields: Intl.DateTimeFormatOptions = {
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    ...(timeZone ? { timeZone, timeZoneName: "short" } : {}),
-  });
+  };
+  return timeZone
+    ? legalDateTimeString(new Date(iso), timeZone, "en-CA", {
+        ...fields,
+        timeZoneName: "short",
+      })
+    : new Date(iso).toLocaleString("en-CA", fields);
 }
 
 /** "2 in · 1 maybe", or "" when nobody has answered. */

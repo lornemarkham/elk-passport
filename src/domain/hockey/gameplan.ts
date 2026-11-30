@@ -1,4 +1,5 @@
 import type { PlanItem } from "./plan";
+import { wallMinutes } from "@/domain/experience/legalTime";
 
 /**
  * **Our game plan: the evening as four stops, in the order it happens.**
@@ -62,14 +63,8 @@ export function meetOffsetMinutes(
   const m = hhmm ? /^(\d{1,2}):(\d{2})$/.exec(hhmm) : null;
   if (!m) return -DEFAULT_MEET_BEFORE_MINUTES;
   const anchor = new Date(anchorAt);
-  const local = anchor.toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone,
-  });
-  const [ah, am] = local.split(":").map(Number);
-  const offset = Number(m[1]) * 60 + Number(m[2]) - (ah * 60 + am);
+  const offset =
+    Number(m[1]) * 60 + Number(m[2]) - wallMinutes(anchor, timeZone);
   // A meetup more than half a day from the game is a typo, not a plan.
   return Math.abs(offset) > 12 * 60 ? -DEFAULT_MEET_BEFORE_MINUTES : offset;
 }

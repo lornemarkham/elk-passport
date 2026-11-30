@@ -6,8 +6,10 @@
  * as a UTC instant and are typed and read back in the conference's zone.
  */
 
+import { legalFormatter } from "@/domain/experience/legalTime";
+
 const parts = (timeZone: string, at: Date) => {
-  const f = new Intl.DateTimeFormat("en-CA", {
+  const f = legalFormatter("en-CA", {
     timeZone,
     hourCycle: "h23",
     year: "numeric",
@@ -61,14 +63,12 @@ export function utcToZoned(
 
 /** "Tuesday" */
 export function weekday(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, weekday: "long" }).format(
-    at,
-  );
+  return legalFormatter("en-CA", { timeZone, weekday: "long" }).format(at);
 }
 
 /** "7:00 AM" */
 export function clock(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-US", {
+  return legalFormatter("en-US", {
     timeZone,
     hour: "numeric",
     minute: "2-digit",
@@ -77,7 +77,7 @@ export function clock(at: Date, timeZone: string): string {
 
 /** "Tue, Oct 27" */
 export function shortDay(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  return legalFormatter("en-CA", {
     timeZone,
     weekday: "short",
     month: "short",
@@ -92,7 +92,7 @@ export function dayWords(at: Date, timeZone: string, now: Date): string {
   if (diff === 0) return "Today";
   if (diff === 1) return "Tomorrow";
   if (diff === -1) return "Yesterday";
-  return new Intl.DateTimeFormat("en-CA", {
+  return legalFormatter("en-CA", {
     timeZone,
     weekday: "long",
     month: "short",

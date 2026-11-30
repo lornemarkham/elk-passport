@@ -15,6 +15,7 @@ import { relativeTime } from "@/experience-lab/core/phase";
 import { matchupOf } from "@/domain/hockey/teams";
 import { modulesOf } from "@/domain/hockey/modules";
 import type { SharedNight } from "../useSharedNight";
+import { legalDateString } from "@/domain/experience/legalTime";
 
 /**
  * **Everything PLAY shows, derived once from the shared night.** Challenges
@@ -58,9 +59,7 @@ export function usePlay(night: SharedNight) {
   const on = play.available && games;
   const beforeStart = now.getTime() < start;
   const beforeHorn = now.getTime() < start + 165 * 60_000;
-  const day = now.toLocaleDateString("en-CA", {
-    timeZone: "America/Vancouver",
-  });
+  const day = legalDateString(now, "America/Vancouver", "en-CA");
 
   const venue = definition.kicker.split(" · ")[0];
   const untilStart = beforeStart

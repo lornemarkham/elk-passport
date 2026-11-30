@@ -39,6 +39,7 @@ import {
   useArrivals,
   useGpsHint,
 } from "./crew";
+import { legalTimeString } from "@/domain/experience/legalTime";
 
 type Tab = "crew" | "squad" | "snacks" | "eat" | "quests" | "arena";
 
@@ -52,10 +53,9 @@ const TABS: readonly { id: Tab; label: string }[] = [
 ];
 
 const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString("en-CA", {
+  legalTimeString(new Date(iso), "America/Vancouver", "en-CA", {
     hour: "numeric",
     minute: "2-digit",
-    timeZone: "America/Vancouver",
   });
 
 /**

@@ -9,6 +9,7 @@ import {
   type AdventureSummary,
 } from "./store";
 import { atlasStopsFor } from "./atlas-names";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 export interface AdventureOverview {
   readonly adventures: readonly AdventureSummary[];
@@ -19,7 +20,7 @@ export interface AdventureOverview {
 
 /** Today where Passport's subjects are, `YYYY-MM-DD`. */
 export function todayIn(timeZone: string | null = ZONE): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  return legalFormatter("en-CA", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

@@ -7,6 +7,7 @@ import { editionLabel } from "@/domain/hockey/edition";
 import type { Cup } from "@/domain/hockey/series";
 import { CupRoll } from "./CupRoll";
 import { StartNight } from "./StartNight";
+import { legalDateTimeString } from "@/domain/experience/legalTime";
 
 interface Night {
   readonly id: string;
@@ -25,13 +26,12 @@ interface Night {
 }
 
 const when = (iso: string, timeZone?: string) =>
-  new Date(iso).toLocaleString("en-CA", {
+  legalDateTimeString(new Date(iso), zoneOr(timeZone), "en-CA", {
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    timeZone: zoneOr(timeZone),
   });
 
 function NightCard({ night }: { night: Night }) {

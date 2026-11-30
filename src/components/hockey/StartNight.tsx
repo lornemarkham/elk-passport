@@ -13,6 +13,10 @@ import {
   type GameChoice,
 } from "@/domain/hockey/schedule";
 import styles from "./hockey.module.css";
+import {
+  legalDateString,
+  legalTimeString,
+} from "@/domain/experience/legalTime";
 
 const field =
   "mt-1.5 block w-full min-w-0 rounded-full border border-white/20 bg-black/20 px-4 py-2.5 text-[15px] text-white focus:border-white/50 focus:outline-none [color-scheme:dark]";
@@ -346,16 +350,14 @@ function GameOption({
   const away = teamColours(game.away.name);
   const at = new Date(game.startsAt);
   const zone = zoneOr(game.timeZone);
-  const day = at.toLocaleDateString("en-CA", {
+  const day = legalDateString(at, zone, "en-CA", {
     weekday: "short",
     month: "short",
     day: "numeric",
-    timeZone: zone,
   });
-  const clock = at.toLocaleTimeString("en-CA", {
+  const clock = legalTimeString(at, zone, "en-CA", {
     hour: "numeric",
     minute: "2-digit",
-    timeZone: zone,
     timeZoneName: "short",
   });
   return (

@@ -10,6 +10,7 @@ import {
   btn,
   PanelHead,
 } from "@/components/conference/kit";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 const when = (e: DigestEntry, timeZone: string) =>
   e.at
@@ -49,7 +50,7 @@ export function Coordination({
     title = `Ride in from ${d.airport} together`,
   ) => {
     const last = new Date(Date.parse(g.to) + 15 * 60_000);
-    const parts = new Intl.DateTimeFormat("en-CA", {
+    const parts = legalFormatter("en-CA", {
       timeZone,
       hourCycle: "h23",
       hour: "2-digit",

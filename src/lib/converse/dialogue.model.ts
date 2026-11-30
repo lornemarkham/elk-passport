@@ -9,6 +9,7 @@ import {
   namesGrounded,
   type FactCard,
 } from "./ground";
+import { converseProvider, promptFor } from "./provider";
 import { parseProfile, profileChips, type Profile } from "./profile";
 import type { ConverseState } from "./session";
 
@@ -23,17 +24,14 @@ import type { ConverseState } from "./session";
  * Two calls on a search turn: **decide** (before Atlas is asked) and
  * **present** (after, with the real cards). Other turns take one.
  *
- * Off without `OPENAI_API_KEY`; every failure returns nothing and the
- * deterministic policy (`dialogue.ts`) answers instead. The key never leaves
- * the server. `OPENAI_BASE_URL` (the SDK's own variable) lets the same code
- * run against any OpenAI-compatible endpoint — it is how this was tested
- * against a local model with no credentials.
+ * Off unless a provider is configured (`provider.ts`: the cloud with
+ * `OPENAI_API_KEY`, or a local OpenAI-compatible model); every failure returns
+ * nothing and the deterministic policy (`dialogue.ts`) answers instead. The
+ * key never leaves the server.
  */
-export const CONVERSE_MODEL = () =>
-  process.env.OPENAI_CONVERSE_MODEL ?? "gpt-4.1-mini";
+export const CONVERSE_MODEL = () => converseProvider()?.model ?? "gpt-4.1-mini";
 
-export const modelConfigured = (): boolean =>
-  Boolean(process.env.OPENAI_API_KEY);
+export const modelConfigured = (): boolean => converseProvider() !== undefined;
 
 export interface ModelUse {
   readonly model: string;
@@ -172,28 +170,28 @@ const thread = (turns: readonly Turn[]): string =>
         .join("\n")
     : "(this is the start)";
 
-const clientFor = () =>
-  new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-    timeout: Number(process.env.OPENAI_CONVERSE_TIMEOUT_MS) || 12_000,
-    maxRetries: 0,
-  });
-
 async function call<T>(
   system: string,
   user: string,
   schema: z.ZodType<T>,
 ): Promise<{ value?: T; use?: ModelUse }> {
-  const model = CONVERSE_MODEL();
+  const provider = converseProvider();
+  if (!provider) return {};
+  const { model } = provider;
   const started = performance.now();
   try {
-    const completion = await clientFor().chat.completions.create({
+    const completion = await new OpenAI({
+      apiKey: provider.apiKey,
+      baseURL: provider.baseURL,
+      timeout: Number(process.env.OPENAI_CONVERSE_TIMEOUT_MS) || 12_000,
+      maxRetries: 0,
+    }).chat.completions.create({
       model,
       temperature: 0.4,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: system },
-        { role: "user", content: user },
+        { role: "user", content: promptFor(provider, user) },
       ],
     });
     const use: ModelUse = {

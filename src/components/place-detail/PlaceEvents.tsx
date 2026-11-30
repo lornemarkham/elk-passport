@@ -1,6 +1,7 @@
 import { CalendarDays } from "lucide-react";
 import { SectionShell } from "./SectionShell";
 import type { PlaceSectionProps } from "./types";
+import { legalDateString } from "@/domain/experience/legalTime";
 
 /**
  * **What's on here — the Events Atlas asserts happen at this Place.**
@@ -91,18 +92,12 @@ export function formatRange(
   const e = end ? new Date(end) : undefined;
   if (!s || Number.isNaN(s.getTime())) return "";
   const day = (d: Date) =>
-    d.toLocaleDateString("en-CA", {
+    legalDateString(d, VENUE_TIME_ZONE, "en-CA", {
       month: "short",
       day: "numeric",
-      timeZone: VENUE_TIME_ZONE,
     });
   const yearOf = (d: Date) =>
-    Number(
-      d.toLocaleDateString("en-CA", {
-        year: "numeric",
-        timeZone: VENUE_TIME_ZONE,
-      }),
-    );
+    Number(legalDateString(d, VENUE_TIME_ZONE, "en-CA", { year: "numeric" }));
   const year = (d: Date) => (yearOf(d) === yearOf(now) ? "" : `, ${yearOf(d)}`);
   if (!e || Number.isNaN(e.getTime()) || day(e) === day(s))
     return `${day(s)}${year(s)}`;

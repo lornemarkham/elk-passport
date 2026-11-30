@@ -58,6 +58,7 @@ import {
 import { Attendance, MeetPlan, VenueBoard } from "./PlanBoards";
 import type { SharedNight } from "./useSharedNight";
 import styles from "./hockey.module.css";
+import { legalDateString } from "@/domain/experience/legalTime";
 
 const DINNER = "pregame-spot";
 const MEET = "meet-spot";
@@ -489,11 +490,10 @@ function GamePlan({
             {morning ? "How the night went" : "Our game plan"}
           </h2>
           <span className="text-[13px] font-semibold text-white/55">
-            {anchor.toLocaleDateString("en-CA", {
+            {legalDateString(anchor, "America/Vancouver", "en-CA", {
               weekday: "short",
               month: "short",
               day: "numeric",
-              timeZone: "America/Vancouver",
             })}
           </span>
         </div>

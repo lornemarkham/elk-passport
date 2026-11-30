@@ -4,6 +4,7 @@ import {
   statedDay,
   ZONE,
 } from "@/domain/experience/eventTime";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /**
  * **When a Christmas find happens, and how sure Passport may sound.**
@@ -95,7 +96,7 @@ export const PHASE_LABEL: Readonly<Record<Phase, string>> = {
 const phaseOf = (from: string, to: string, today: string): Phase =>
   to < today ? "finished" : from > today ? "upcoming" : "now";
 
-const clockOf = new Intl.DateTimeFormat("en-CA", {
+const clockOf = legalFormatter("en-CA", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",

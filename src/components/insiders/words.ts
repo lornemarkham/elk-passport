@@ -4,11 +4,12 @@ import {
   type PublicListing,
   type When,
 } from "@/domain/insiders/model";
+import { legalFormatter } from "@/domain/experience/legalTime";
 
 /** How a listing's "when" is said. Never more than was checked. */
 export function whenLine(when: When): string {
   const day = (iso: string) =>
-    new Intl.DateTimeFormat("en-CA", {
+    legalFormatter("en-CA", {
       weekday: "short",
       month: "long",
       day: "numeric",
@@ -36,7 +37,7 @@ export const verificationLabel = (l: PublicListing) =>
 export function checkedLine(l: PublicListing): string {
   const v = verificationLabel(l);
   if (!l.lastVerifiedAt) return v;
-  const d = new Intl.DateTimeFormat("en-CA", {
+  const d = legalFormatter("en-CA", {
     month: "short",
     day: "numeric",
     year: "numeric",
