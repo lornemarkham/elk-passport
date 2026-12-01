@@ -177,3 +177,53 @@ describe("revisions change one thing each", () => {
     expect(heardIn(base, reviseBrief(base, "hmm"))).toEqual([]);
   });
 });
+
+describe("a return time after the start is the same day's evening (M1314)", () => {
+  it("reads an unsuffixed home-by that would be before the start as pm", () => {
+    const brief = readBrief("leave at 3pm, home by 8", {}, {});
+    expect(brief.startAt).toBe(15 * 60);
+    expect(brief.homeBy).toBe(20 * 60);
+    expect(brief.hours).toBe(5);
+  });
+
+  it("does the same when the start is only 'now'", () => {
+    const brief = readBrief("home by 8", {}, { nowMinutes: 15 * 60 });
+    expect(brief.startsNow).toBe(true);
+    expect(brief.homeBy).toBe(20 * 60);
+  });
+
+  it("keeps a morning window that already works", () => {
+    const brief = readBrief("from 9 to 11", {}, {});
+    expect(brief.startAt).toBe(9 * 60);
+    expect(brief.homeBy).toBe(11 * 60);
+    expect(brief.hours).toBe(2);
+  });
+
+  it("corrects a mid-conversation 'home by 8' the same way", () => {
+    const base = readBrief("a day out near Vernon, four hours", {}, {});
+    const next = reviseBrief(base, "home by 8", { nowMinutes: 15 * 60 });
+    expect(next.homeBy).toBe(20 * 60);
+  });
+});
+
+describe("cheap is not free, and a small budget is said as a number (M1314)", () => {
+  it("does not read 'cheap' as a $0 budget", () => {
+    expect(readBrief("something cheap for the family").budget).toBe(40);
+    expect(readBrief("a cheap day out").budget).not.toBe(0);
+  });
+
+  it("reads a small or tight budget as the modest ceiling", () => {
+    expect(readBrief("two kids, three hours, small budget").budget).toBe(40);
+    expect(readBrief("tight budget, a few hours").budget).toBe(40);
+  });
+
+  it("keeps free as $0, and a stated figure wins over the words", () => {
+    expect(readBrief("free outdoor adventures").budget).toBe(0);
+    expect(readBrief("small budget, under $25").budget).toBe(25);
+  });
+
+  it("still halves a budget when asked to make it cheaper", () => {
+    const base = readBrief("a day out, $80 for us", {}, {});
+    expect(reviseBrief(base, "make it cheaper").budget).toBe(40);
+  });
+});
