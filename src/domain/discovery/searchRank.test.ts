@@ -200,14 +200,16 @@ describe("aliases are names", () => {
 describe("weak / typo-adjacent — on surviving exact tokens only", () => {
   it("Knox Mountian Park still finds the park, weakly", () => {
     expect(ranked("Knox Mountian Park")[0]).toBe("knox-park");
-    expect(tier("knox-park", "Knox Mountian Park")).toBe(3);
+    // A slipped key is aligned to the name's own word (alignToName), so the
+    // typed name is the name.
+    expect(tier("knox-park", "Knox Mountian Park")).toBe(0);
   });
   it("Kalamalka Provincial finds the park through its alias, weakly", () => {
     expect(ranked("Kalamalka Provincial")[0]).toBe("kal-park");
     expect(tier("kal-park", "Kalamalka Provincial")).toBe(3);
   });
   it("Kasugai Garden is a prefix of Kasugai Gardens", () => {
-    expect(tier("kasugai", "Kasugai Garden")).toBe(2);
+    expect(tier("kasugai", "Kasugai Garden")).toBe(0);
   });
 });
 
@@ -239,6 +241,17 @@ describe("negative and regression", () => {
   });
   it("silver mountain reaches Silver Star weakly on two exact tokens; the one-word SilverStar spelling is not a prefix match (only the last query token may be a prefix)", () => {
     expect(tier("silver-star", "silver mountain")).toBe(3);
+    expect(tier("silverstar", "silver mountain")).toBeUndefined();
+  });
+  it("one word or two, and a slipped key, is still the name", () => {
+    expect(tier("silver-star", "silverstar")).toBe(2);
+    expect(tier("silverstar", "silver star mountain resort")).toBe(0);
+    expect(tier("silver-star", "silverstar mountain resort skiing")).toBe(1);
+    expect(tier("silver-star", "silvr strar")).toBe(2);
+    expect(tier("silver-star", "silvr strar mountan resort")).toBe(0);
+  });
+  it("a short or unrelated word is never guessed at", () => {
+    expect(tier("silver-star", "silver stir")).toBeUndefined();
     expect(tier("silverstar", "silver mountain")).toBeUndefined();
   });
   it("an empty query keeps every experience in its arriving order", () => {
