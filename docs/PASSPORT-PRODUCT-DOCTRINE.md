@@ -1367,6 +1367,30 @@ From the owner's _One search, one intelligent experience_ brief, recorded in
   it — a stated drive, the sky asked for, what was refused — and a section
   with nothing that fits is not shown rather than filled.
 
+### A named place holds the whole page to its ground (decided 2026-12-01)
+
+From the owner's _P1 — LIVE QA: Discovery must honour user intent_ brief (M1324),
+for the sentence _"I'm going to SilverStar this Saturday… restaurants and fun
+things to do without leaving the mountain. Surprise me."_:
+
+- **A named place it holds to its radius, for every section.** Where a town
+  is listed with a radius, naming it in the sentence measures every section and
+  the answer from that town, on the same Atlas-measured radius a _within N km_
+  row uses: 8 km for the SilverStar village (`src/domain/discovery/onSite.ts`).
+  The page no longer falls back to the whole area the town sits in. Towns not
+  listed (Vancouver, Vernon) keep the area-wide page.
+- **Silence still places nothing on the mountain.** A subject Atlas has not
+  measured counts only if its own stated words say it is at the place, or its
+  stated coordinates fall inside the radius.
+- **One thing, shown once.** On a named place the answer's picks lead, and no
+  later section repeats them; records Atlas holds twice on one spot are shown
+  once.
+- **A "worth the drive" sentence is not held to the place.**
+
+_Open, not decided here:_ which other towns earn a listed radius. Vancouver
+is not listed: a 15 km circle around a city is nearly empty in the corpus. Adding
+a town is a product decision, recorded here, not a tuning knob.
+
 ### The homepage names what is in season, in one row (2026-11-29)
 
 From the owner's _GoHaveADay — Seasonal experience discovery_ brief (mission
