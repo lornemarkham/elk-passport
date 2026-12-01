@@ -183,6 +183,14 @@ export function discoverHref(ask: Partial<Ask> = {}): string {
   return `/christmas${q ? `?${q}` : ""}#discover`;
 }
 
+/**
+ * Aimed at children by its own title ("Santa Photos", "Kids' Craft", "Story
+ * Time"): not offered to a couple out for the evening (QA-0e0a879c60d56011).
+ * Names only — nothing is inferred from a description.
+ */
+export const AIMED_AT_CHILDREN =
+  /\b(santa photos?|photos? with santa|(?:kids?|children'?s?|toddler|preschool)\b[^,:;]{0,12}\b(?:craft|crafts|party|workshop|show|night|day|club)|kids['’]?|story ?time|storytime|visit(?:s)? with santa|breakfast with santa)\b/i;
+
 export const youngest = (ask: Ask): number | undefined =>
   ask.ages.length ? Math.min(...ask.ages) : undefined;
 
@@ -603,6 +611,14 @@ export function answer(
         }
         unsure = true;
       }
+    }
+    if (
+      ask.party === "couple" &&
+      ask.ages.length === 0 &&
+      AIMED_AT_CHILDREN.test(f.experience.title)
+    ) {
+      drop("children");
+      continue;
     }
     if (ask.budget === "free" && !f.free) {
       drop("budget");
