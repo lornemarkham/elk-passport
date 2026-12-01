@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ExperienceLocation } from "@/components/location/ExperienceLocation";
 import { usePendingRegion } from "@/components/loading/Pending";
@@ -66,10 +66,23 @@ export function DiscoverControls({
     to: to ?? from ?? today,
   });
 
+  // `params` is the address as last *committed*. While a choice is still
+  // loading, the next choice must build on the one just made, not on the old
+  // address, or it silently drops it (a phone that picks Tonight and then
+  // 20 km before the first answer arrives was shown every date).
+  const asked = useRef<string | null>(null);
+  const settled = params.toString();
+  useEffect(() => {
+    if (asked.current === settled) asked.current = null;
+  }, [settled]);
+
   const go = (label: string, change: (q: URLSearchParams) => void) => {
-    const next = new URLSearchParams(params.toString());
+    const next = new URLSearchParams(
+      region.pending && asked.current !== null ? asked.current : settled,
+    );
     next.delete("all");
     change(next);
+    asked.current = next.toString();
     region.start(label, () =>
       router.push(`${pathname}?${next.toString()}`, { scroll: false }),
     );

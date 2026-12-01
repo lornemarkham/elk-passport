@@ -442,6 +442,29 @@ export function Finder({
         </Section>
       )}
 
+      {ask.budget === "free" && (data.removed.budget ?? 0) > 0 && (
+        <p
+          className="max-w-2xl text-base text-[var(--gh-ink-soft)]"
+          data-testid="budget-left-out"
+        >
+          {data.removed.budget}{" "}
+          {data.removed.budget === 1
+            ? "more listing doesn't"
+            : "more listings don't"}{" "}
+          say whether {data.removed.budget === 1 ? "it is" : "they are"} free,
+          so {data.removed.budget === 1 ? "it isn't" : "they aren't"} shown
+          here.{" "}
+          <Link
+            href={discoverHref({ ...ask, budget: "any" })}
+            scroll={false}
+            className="font-semibold underline underline-offset-4"
+            data-testid="show-not-free-link"
+          >
+            Show them too
+          </Link>
+        </p>
+      )}
+
       <HowWeChose data={data} ask={ask} townName={townName} />
     </div>
   );
