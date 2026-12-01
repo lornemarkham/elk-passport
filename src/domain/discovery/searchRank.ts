@@ -30,6 +30,8 @@ import type { Experience } from "@/domain/experience/types";
  *   "Knox Mountain", "Kasugai Garden".
  * - **T3 weak name** — at least half the name's tokens, and at least two,
  *   are in the query. Where a typo lands, on the surviving exact tokens.
+ * - Spellings are aligned to the name first: *SilverStar* is *Silver Star*, and
+ *   a slipped key (*Silvr Strar*) is the name's own word — see `alignToName`.
  * - **T4 description** — the query, as one string, inside the description.
  *   Exactly the old matcher, kept as the floor so nothing found before is
  *   lost.
@@ -69,15 +71,83 @@ export function searchTokens(text: string): string[] {
   return n ? n.split(" ") : [];
 }
 
+/** One edit (insert, delete, substitute, or swap of neighbours) apart? */
+function withinOneEdit(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) {
+    if (a.slice(i + 1) === b.slice(i + 1)) return true;
+    return (
+      a[i] === b[i + 1] &&
+      a[i + 1] === b[i] &&
+      a.slice(i + 2) === b.slice(i + 2)
+    );
+  }
+  const [long, short] = a.length > b.length ? [a, b] : [b, a];
+  return long.slice(i + 1) === short.slice(i);
+}
+
+/**
+ * **The query said in the name's own tokens, where it plainly meant them.**
+ * Two spellings of one thing and a slipped key are not different words:
+ *
+ * - *SilverStar* and *Silver Star* — a query token that is two of the name's
+ *   tokens run together is split, and two query tokens that run together into
+ *   one of the name's tokens are joined.
+ * - *Silvr*, *Okanogan Lake* — a query token of five letters or more, one edit
+ *   from a name token and sharing its first letter, is read as that token.
+ *
+ * Only ever toward the name being tested, so no word becomes a word the name
+ * does not hold, and a short word is never guessed at.
+ */
+function alignToName(
+  queryTokens: readonly string[],
+  nameTokens: readonly string[],
+): string[] {
+  const names = new Set(nameTokens);
+  const out: string[] = [];
+  for (let i = 0; i < queryTokens.length; i++) {
+    const t = queryTokens[i]!;
+    const next = queryTokens[i + 1];
+    if (names.has(t)) {
+      out.push(t);
+      continue;
+    }
+    if (next !== undefined && names.has(t + next)) {
+      out.push(t + next);
+      i++;
+      continue;
+    }
+    const split = nameTokens.findIndex(
+      (n, j) => j < nameTokens.length - 1 && n + nameTokens[j + 1]! === t,
+    );
+    if (split >= 0) {
+      out.push(nameTokens[split]!, nameTokens[split + 1]!);
+      continue;
+    }
+    const near =
+      t.length >= 5
+        ? nameTokens.find(
+            (n) => n.length >= 4 && n[0] === t[0] && withinOneEdit(t, n),
+          )
+        : undefined;
+    out.push(near ?? t);
+  }
+  return out;
+}
+
 function matchName(
   name: string,
   primary: boolean,
-  queryNorm: string,
-  queryTokens: readonly string[],
+  rawQueryTokens: readonly string[],
 ): QueryMatch | undefined {
   const nameNorm = normalizeForSearch(name);
   if (!nameNorm) return undefined;
   const nameTokens = searchTokens(name);
+  const queryTokens = alignToName(rawQueryTokens, nameTokens);
+  const queryNorm = queryTokens.join(" ");
   const base = { matchedName: name, nameTokens: nameTokens.length, primary };
 
   if (nameNorm === queryNorm) return { tier: 0, ...base };
@@ -122,9 +192,9 @@ export function rankQuery(
   const consider = (candidate: QueryMatch | undefined) => {
     if (candidate && (!best || better(candidate, best))) best = candidate;
   };
-  consider(matchName(experience.title, true, queryNorm, queryTokens));
+  consider(matchName(experience.title, true, queryTokens));
   for (const alias of experience.aliases ?? []) {
-    consider(matchName(alias, false, queryNorm, queryTokens));
+    consider(matchName(alias, false, queryTokens));
   }
   if (best) return best;
 
