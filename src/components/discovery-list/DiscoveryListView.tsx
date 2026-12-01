@@ -1499,6 +1499,7 @@ export function DiscoveryListView({
               <AskDiscovery
                 {...(session.ask ? { said: session.ask } : {})}
                 onAsk={handleAsk}
+                waiting={refreshing}
                 onClear={() => {
                   setShownIds([]);
                   change({ ...session, ask: undefined });

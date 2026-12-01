@@ -6,6 +6,12 @@ import type { Experience } from "@/domain/experience/types";
 import type { Point } from "@/domain/discovery/situation";
 import type { Answer } from "@/lib/ai/ask/answer";
 import type { FollowUp } from "@/lib/ai/ask/conversation";
+import {
+  ExploringResults,
+  SearchButton,
+  SearchFailure,
+  useSearchRun,
+} from "@/components/loading/Exploring";
 import { PossibilityCard } from "./PossibilityCard";
 
 /**
@@ -96,7 +102,10 @@ export function AskDiscovery({
   onSave,
   originPicker,
   explore,
+  waiting = false,
 }: {
+  /** A navigation the page is holding because of the last sentence. */
+  readonly waiting?: boolean;
   /** Every sentence of the conversation so far, oldest first. */
   readonly said?: readonly string[];
   readonly onAsk: (said: string) => void;
@@ -134,9 +143,14 @@ export function AskDiscovery({
     setDraft("");
   }
 
+  const search = useSearchRun({ waiting });
   const send = (text: string) => {
     const trimmed = text.trim();
-    if (trimmed) onAsk(trimmed);
+    if (!trimmed) return;
+    // The sentence stays in the box until it is in the conversation above, and
+    // comes back if the search fails.
+    setDraft(trimmed);
+    search.begin(trimmed, () => onAsk(trimmed));
   };
 
   return (
@@ -196,14 +210,13 @@ export function AskDiscovery({
           }
           className="min-h-14 min-w-0 flex-1 rounded-full bg-white px-6 text-[17px] text-[#111] shadow-[0_1px_0_rgba(0,0,0,0.04)] ring-1 ring-black/20 ring-inset placeholder:text-black/35 focus:ring-2 focus:ring-black/60 focus:outline-none sm:min-h-16 sm:text-[19px]"
         />
-        <button
-          type="submit"
+        <SearchButton
           data-testid="ask-submit"
-          disabled={!draft.trim()}
+          disabled={!draft.trim() && !search.exploring}
+          idle={talking ? "Update" : "Show me"}
+          exploring={search.exploring}
           className="inline-flex min-h-14 shrink-0 items-center justify-center rounded-full bg-[#111] px-5 text-[15px] font-semibold text-white transition-colors hover:bg-[#3a2a1c] disabled:opacity-40 sm:min-h-16 sm:px-7 sm:text-[16px]"
-        >
-          {talking ? "Update" : "Show me"}
-        </button>
+        />
       </form>
 
       {!talking && (
@@ -223,7 +236,20 @@ export function AskDiscovery({
         </div>
       )}
 
-      {talking && answer && (
+      {search.exploring && (
+        <ExploringResults request={search.request} className="mt-5" />
+      )}
+      {search.failure && !search.exploring && (
+        <SearchFailure
+          reason={search.failure}
+          request={search.request}
+          onRetry={search.retry}
+          onDismiss={search.dismiss}
+          className="mt-5"
+        />
+      )}
+
+      {talking && answer && !search.exploring && (
         <section
           data-testid="ask-answer"
           aria-live="polite"
