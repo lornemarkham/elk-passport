@@ -218,6 +218,25 @@ and a React hydration error (#418), which are outside this Lab.
   words already read. Whether a read command should hold against the model
   is a question for ADR 028, recorded there as open.
 
+### Continued (M1309, 2026-12-01)
+
+- **Production `df1cf61` verified:** `/badminton` registers its Service Worker
+  at scope `/badminton` from `/badminton-sw.js` with no console error, at
+  1280 and 390 (`~/scratch/m1303/sw-check.mjs https://gohaveaday.com`).
+- **ADR 028 §6 decided:** a command the words read runs without a model;
+  hesitation and the age question are not sent to one either.
+- **Local turn time cut to under 2 s on every turn** of M1303's seven-turn
+  conversation (12.2–16.3 s → 1.2 s on the first search; commands 2.5–8.5 s →
+  under 0.12 s; answers 1.9–5.0 s → 0.5–0.9 s). Three causes, measured with
+  Ollama's own timing and each fixed: hidden thinking (the request now says
+  `reasoning_effort: "none"`; the `/no_think` prompt switch is ignored by
+  Ollama 0.34), a long reply contract (one or two sentences, only the fields
+  a move needs, capped at 280 / 200 tokens), and model calls on turns where
+  the answer could not count. Details and the before/after table: [`CONVERSATION.md`](CONVERSATION.md),
+  _Turn time, measured and cut_.
+- The meter now shows tokens in and out per turn, and how many replies the
+  cap cut short.
+
 ## Honest limits
 
 - Atlas holds almost no prices or menus; "cheaper" can only prefer places

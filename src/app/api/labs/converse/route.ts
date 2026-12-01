@@ -13,6 +13,7 @@ import {
   decideWithModel,
   modelConfigured,
   presentWithModel,
+  warmModel,
   type ModelUse as DialogueUse,
 } from "@/lib/converse/dialogue.model";
 import { decide, type Move } from "@/lib/converse/dialogue";
@@ -61,7 +62,20 @@ import { crossSiteRefused, isSameOrigin } from "@/lib/server/sameOrigin";
  * their first turn joins a read already under way instead of starting one
  * (M1228 measured the cold first turn; M1245). `after()` keeps the function
  * alive until the read lands. No age is sent — nobody has said one — and no
- * state is read or kept.
+ * state is read or kept. A model on this machine is woken the same way
+ * (`warmModel`, M1309): Ollama unloads an idle model, and M1303 measured the
+ * first call after that hitting the 12 s timeout.
+ *
+ * **When a model is asked at all (ADR 028 §6, M1309).** Only on a
+ * conversation turn: words that read as nothing but a search, or as nothing.
+ * A command the words already read — save, explore, compare, directions,
+ * build or change a plan, a filter — runs as read, with no model call: M1303
+ * saw a local model answer "build me an evening with those" with "I can help
+ * build an evening plan. Would you like…" where the words alone would have
+ * built it, and every command turn paying 2–8 s for a sentence the engine
+ * writes anyway. Likewise a turn the code's own rules hold (hesitation; a
+ * child's age not yet asked) is not sent: whatever the model said would be
+ * set aside.
  */
 const limiter = rateLimiter({
   limits: [
@@ -110,6 +124,7 @@ export async function POST(request: Request) {
       },
     );
     keepAlive(read);
+    keepAlive(warmModel());
     return Response.json(
       { warming: true },
       { status: 202, headers: { "Cache-Control": "no-store" } },
@@ -165,14 +180,22 @@ export async function POST(request: Request) {
     };
     actions = readTurn({ state, said, pool, today, nowMinutes });
     const onlySearch = actions.length === 1 && actions[0]!.kind === "search";
+    // A definite command the words read holds; a model is not asked (ADR 028 §6).
+    const command = actions.some((a) => a.kind !== "search");
     const policy = decide({
       said,
       actions,
       profile,
       hasScreen: state.shown.length > 0,
     });
+    // Two rules the code keeps whatever a model says: hesitation is not
+    // a turn, and a child's age is asked before anything is offered for one.
+    // A model's answer to such a turn would be set aside, so it is not asked.
+    const holds =
+      policy.kind === "wait" ||
+      (policy.kind === "ask" && policy.topic === "age");
 
-    if (modelConfigured()) {
+    if (modelConfigured() && !command && !holds) {
       const modelStarted = performance.now();
       // What is on screen now, so "the second one" and "is it far?" have facts.
       const screen = respond({ state, actions: [], pool, today, nowMinutes });
@@ -195,12 +218,7 @@ export async function POST(request: Request) {
         asked,
       });
       if (decided?.use) dialogueUses.push(decided.use);
-      // Two rules the code keeps whatever a model says: hesitation is not
-      // a turn, and a child's age is asked before anything is offered for one.
-      const holds =
-        policy.kind === "wait" ||
-        (policy.kind === "ask" && policy.topic === "age");
-      if (decided && !holds) {
+      if (decided) {
         by = "model";
         if (decided.profile) profileUpdate = decided.profile;
         switch (decided.move) {
@@ -247,8 +265,15 @@ export async function POST(request: Request) {
       modelMs = Math.round(performance.now() - modelStarted);
       if (decided && !move) by = "words";
     }
-    if (!move && modelConfigured() && by !== "model") {
+    if (
+      !move &&
+      modelConfigured() &&
+      by !== "model" &&
+      policy.kind === "go" &&
+      !command
+    ) {
       // Older, narrower help (M1183): choose a card, or fill a search's gaps.
+      // Not on a turn the policy holds or a command: nothing it read is used.
       const modelStarted = performance.now();
       if (onlySearch && pointsAtScreen(said) && state.shown.length > 0) {
         const shown = state.shown.flatMap((id) => {
@@ -299,16 +324,17 @@ export async function POST(request: Request) {
   // ---- the voice for real results: a model says them, Atlas supplies them
   if (narrate && modelConfigured() && out.view.cards.length > 0) {
     const presentStarted = performance.now();
-    const spoken = await presentWithModel({
-      said: narrate.said,
-      state: out.state,
-      profile: out.state.profile ?? profile,
-      cards: out.view.cards.slice(0, 6).map((c, i) => factsOf(c, i + 1)),
-      asked: narrate.asked,
-    });
+    const spoken: Awaited<ReturnType<typeof presentWithModel>> =
+      await presentWithModel({
+        said: narrate.said,
+        state: out.state,
+        profile: out.state.profile ?? profile,
+        cards: out.view.cards.slice(0, 6).map((c, i) => factsOf(c, i + 1)),
+        asked: narrate.asked,
+      });
     modelMs += Math.round(performance.now() - presentStarted);
     if (spoken?.use) dialogueUses.push(spoken.use);
-    if (spoken) {
+    if (spoken?.reply) {
       const thread = [...(out.state.thread ?? [])];
       if (thread.at(-1)?.from === "it")
         thread[thread.length - 1] = { from: "it", text: spoken.reply };
@@ -338,6 +364,10 @@ export async function POST(request: Request) {
   const usd =
     uses.reduce((sum, u) => sum + costOf(u), 0) +
     dialogueUses.reduce((sum, u) => sum + costOf(u), 0);
+  const allUses = [...uses, ...dialogueUses];
+  const tokensIn = allUses.reduce((sum, u) => sum + u.inputTokens, 0);
+  const tokensOut = allUses.reduce((sum, u) => sum + u.outputTokens, 0);
+  const modelCut = dialogueUses.filter((u) => u.truncated).length;
   const meter = {
     by,
     model: modelConfigured()
@@ -348,6 +378,9 @@ export async function POST(request: Request) {
     atlasMs,
     modelMs,
     modelCalls: dialogueUses.length + uses.length,
+    tokensIn,
+    tokensOut,
+    ...(modelCut ? { modelCut } : {}),
     totalMs: Math.round(performance.now() - started),
     costUsd: usd,
     poolSize: pool.length,

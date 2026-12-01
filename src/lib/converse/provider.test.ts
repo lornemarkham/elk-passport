@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { converseProvider, promptFor } from "./provider";
+import { converseProvider, promptFor, thinkingOff } from "./provider";
 
 describe("converseProvider — which model Say It talks to (M1261)", () => {
   it("is nothing with no configuration at all", () => {
@@ -68,5 +68,28 @@ describe("promptFor — no thinking pause for local Qwen 3", () => {
   it("leaves a cloud prompt alone", () => {
     const cloud = converseProvider({ OPENAI_API_KEY: "sk-x" })!;
     expect(promptFor(cloud, "hi")).toBe("hi");
+  });
+});
+
+describe("thinkingOff — the request parameter Ollama actually honours (M1309)", () => {
+  it("turns reasoning off for a local thinking model", () => {
+    const local = converseProvider({ CONVERSE_PROVIDER: "local" })!;
+    expect(thinkingOff(local)).toEqual({ reasoning_effort: "none" });
+    expect(
+      thinkingOff({ ...local, model: "deepseek-r1:14b" }).reasoning_effort,
+    ).toBe("none");
+  });
+
+  it("sends nothing for a local model that does not think", () => {
+    const local = converseProvider({
+      CONVERSE_PROVIDER: "local",
+      CONVERSE_LOCAL_MODEL: "llama3.1:8b",
+    })!;
+    expect(thinkingOff(local)).toEqual({});
+  });
+
+  it("never sends it to the cloud, whose chat models refuse it", () => {
+    const cloud = converseProvider({ OPENAI_API_KEY: "sk-x" })!;
+    expect(thinkingOff(cloud)).toEqual({});
   });
 });

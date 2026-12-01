@@ -3,7 +3,7 @@ import OpenAI from "openai";
 import { z } from "zod";
 import type { Action } from "./actions";
 import type { Known } from "./interpret";
-import { converseProvider, promptFor } from "./provider";
+import { converseProvider, promptFor, thinkingOff } from "./provider";
 
 /**
  * **A model, where one is configured, choosing between the same actions.**
@@ -68,6 +68,7 @@ export async function chooseWithModel(
     const completion = await client.chat.completions.create({
       model,
       temperature: 0,
+      ...thinkingOff(provider),
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: SYSTEM },
