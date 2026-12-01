@@ -16,7 +16,7 @@ import {
   lightsNear,
   slimDining,
 } from "@/domain/christmas/nearby";
-import { matchesShownFeatured } from "@/domain/christmas/featured";
+import { featuredFor, matchesShownFeatured } from "@/domain/christmas/featured";
 import { areaById } from "@/domain/christmas/lights/areas";
 import { isLightDisplay } from "@/domain/christmas/lights/model";
 import { MapPreview } from "@/components/christmas/lights/MapPreview";
@@ -188,10 +188,19 @@ export async function Explore({
   // (M1184), apart from the festive finds above them.
   const evening = diningNear(corpus.experiences, origin, ask.km, oneDay);
   const age = youngest(ask);
+  // What the featured band already says, so a narrow answer here is not read
+  // as "only one thing on" (QA-5481866185328e7a).
+  const shown = featuredFor(new Date(), { ...ask, themes: [] });
+  const alsoAbove = [
+    ...shown.tonight,
+    ...shown.soon,
+    ...(shown.star ? [shown.star] : []),
+  ].map((e) => e.title);
 
   return (
     <Finder
       data={data}
+      alsoAbove={[...new Set(alsoAbove)]}
       ask={ask}
       today={today}
       when={when}
