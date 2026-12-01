@@ -1,10 +1,17 @@
 "use client";
 
 import {
+  ExploringResults,
+  SearchButton,
+  SearchFailure,
+  useSearchRun,
+} from "@/components/loading/Exploring";
+import {
   useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
+  useRef,
   useTransition,
 } from "react";
 import Link from "next/link";
@@ -327,13 +334,22 @@ function ShapedDay({
   const [undo, setUndo] = useState<Snapshot | null>(null);
   const router = useRouter();
   const [asking, startAsking] = useTransition();
+  /** One search at a time: the box says it is exploring, and the day waits. */
+  const search = useSearchRun({ waiting: asking });
+  const explore = (said: string) => {
+    const trimmed = said.trim();
+    if (trimmed) search.begin(trimmed, () => start(said));
+  };
   /** Bumped when a sentence is built, so the answer is brought into view. */
   // A day that arrives in the address (Discovery's "Plan a day around this")
   // is brought into view on arrival too; a day restored from this tab is not,
   // because the person already scrolled where they wanted it.
   const [reveal, setReveal] = useState(seed && !saved ? 1 : 0);
+  const revealed = useRef(0);
   useEffect(() => {
-    if (reveal === 0) return;
+    // The day is not on the page while the search is exploring: wait for it.
+    if (reveal === 0 || reveal === revealed.current || search.exploring) return;
+    revealed.current = reveal;
     // On a phone the answer starts well below the box that was just tapped:
     // without this, pressing Build looks like nothing happened (M200 #10).
     // The section takes focus, so a screen reader starts at "Your day"; the
@@ -353,7 +369,7 @@ function ShapedDay({
         ? "auto"
         : "smooth",
     });
-  }, [reveal]);
+  }, [reveal, search.exploring]);
   const [fetched, setFetched] = useState<{
     key: string;
     weather: PlanWeather | null;
@@ -899,7 +915,7 @@ function ShapedDay({
         className="mt-6 flex flex-col gap-3 sm:flex-row"
         onSubmit={(event) => {
           event.preventDefault();
-          start(draft);
+          explore(draft);
         }}
       >
         <input
@@ -910,19 +926,35 @@ function ShapedDay({
           aria-label="What kind of day do you want?"
           className="min-h-14 flex-1 rounded-full bg-white px-5 text-[16px] text-[#111] ring-1 ring-black/15 ring-inset placeholder:text-black/35 focus:ring-2 focus:ring-black/50 focus:outline-none"
         />
-        <button
-          type="submit"
+        <SearchButton
           data-testid="go-build"
+          exploring={search.exploring}
           style={{
             backgroundColor: "var(--ghad-accent)",
             color: "var(--ghad-accent-ink)",
           }}
           className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full px-7 text-[16px] font-semibold"
-        >
-          Build my day
-          <ArrowRight className="h-4 w-4" aria-hidden />
-        </button>
+          idle={
+            <>
+              Build my day
+              <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
+            </>
+          }
+        />
       </form>
+
+      {search.exploring && (
+        <ExploringResults request={search.request} className="mt-6" />
+      )}
+      {search.failure && !search.exploring && (
+        <SearchFailure
+          reason={search.failure}
+          request={search.request}
+          onRetry={search.retry}
+          onDismiss={search.dismiss}
+          className="mt-6"
+        />
+      )}
 
       {atlas === "unreachable" && (
         <AtlasRecovery
@@ -949,7 +981,7 @@ function ShapedDay({
                 <button
                   type="button"
                   data-testid={`go-mode-${mode.id}`}
-                  onClick={() => start(mode.says)}
+                  onClick={() => explore(mode.says)}
                   className="group h-full w-full rounded-2xl p-4 text-left ring-1 ring-black/12 transition-colors ring-inset hover:ring-black/40"
                 >
                   <span
@@ -970,7 +1002,7 @@ function ShapedDay({
         </div>
       )}
 
-      {atlas !== "unreachable" && day && brief && (
+      {atlas !== "unreachable" && day && brief && !search.exploring && (
         <section
           id="go-result"
           tabIndex={-1}
