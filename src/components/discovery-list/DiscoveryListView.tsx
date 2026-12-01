@@ -48,6 +48,11 @@ import { useDistances } from "@/lib/location/useDistances";
 import { useTravelTimes } from "@/lib/routing/useTravelTimes";
 import { attributionFor } from "@/lib/routing/attribution";
 import { TOWN_GROUPS, homeArea, townById } from "@/domain/discovery/towns";
+import {
+  onSiteKm,
+  onTheSite,
+  withoutSpotRepeats,
+} from "@/domain/discovery/onSite";
 
 /**
  * Why a distance pill is not pressable yet.
@@ -544,7 +549,26 @@ export function DiscoveryListView({
    * Without a radius the reading still labels and orders, measured against
    * 60 km so "near you" means the same thing it always did.
    */
-  const radius = at && within !== undefined ? within : undefined;
+  /**
+   * **A town named in the conversation holds the page to its own ground**
+   * (`onSite.ts`). Only a town said in a sentence — a town picked on the
+   * origin row is still just a place to measure from — and not after a
+   * "worth the drive", which asks to look past the circle.
+   */
+  const siteTown = useMemo(() => {
+    if (!town || !session.ask?.length || onSiteKm(town) === undefined)
+      return undefined;
+    const today = now ? dayOf(new Date(now)) : dayOf(new Date());
+    const said = session.ask.map((line) => readAsk(line, { today }));
+    if (!said.some((reading) => reading.townId === town.id)) return undefined;
+    if (said[said.length - 1]?.lens === "drive") return undefined;
+    return town;
+  }, [town, session.ask, now]);
+  const siteKm =
+    siteTown && within === undefined ? onSiteKm(siteTown) : undefined;
+  const onSite = siteTown !== undefined && siteKm !== undefined;
+  const radius =
+    at && (within ?? siteKm) !== undefined ? (within ?? siteKm) : undefined;
   const {
     reading,
     status: measuring,
@@ -723,10 +747,18 @@ export function DiscoveryListView({
    */
   const inPlace = useCallback(
     (experience: Experience): boolean => {
-      if (radiusActive) return radiusReady && measuredWithin(experience);
+      if (radiusActive) {
+        if (!radiusReady) return false;
+        // **On the site, Atlas's measurement or the words it states** (see
+        // `onSite.ts`): a café Atlas has not placed still counts when its
+        // description says it is at the village.
+        return siteTown && onSite && siteKm !== undefined
+          ? onTheSite(experience, siteTown, siteKm)
+          : measuredWithin(experience);
+      }
       return further || !elsewhere(experience, home);
     },
-    [radiusActive, radiusReady, further, home],
+    [radiusActive, radiusReady, further, home, siteTown, onSite, siteKm],
   );
 
   const inContext = useCallback(
@@ -1047,13 +1079,20 @@ export function DiscoveryListView({
     // subjects with evidence for this day, age and sky, then each section is
     // ordered again after nearest-first so a pictured beach in the rain
     // cannot lead.
-    const sections = composeDiscovery(byPreference(listening, preferences), {
-      now: now ? new Date(now) : new Date(),
-      ...(where ? { where } : {}),
-      // The page composes around the day somebody picked, so a heading never
-      // names a day other than the one the cards under it are about.
-      ...(on ? { on } : {}),
-    });
+    // **One record per thing** on the site: Atlas holds one resort under
+    // several names on the same few metres, and the page must not list it
+    // three times (see `withoutSpotRepeats`).
+    const ranked = byPreference(listening, preferences);
+    const sections = composeDiscovery(
+      onSite ? withoutSpotRepeats(ranked) : ranked,
+      {
+        now: now ? new Date(now) : new Date(),
+        ...(where ? { where } : {}),
+        // The page composes around the day somebody picked, so a heading never
+        // names a day other than the one the cards under it are about.
+        ...(on ? { on } : {}),
+      },
+    );
     // Things Atlas places in this area lead things it has not placed (owner
     // brief M845: Ottawa and Saskatoon events filled a Vernon page's
     // *Happening today*). A reorder: nothing is removed.
@@ -1120,6 +1159,7 @@ export function DiscoveryListView({
     return [{ ...lead, items: order(lead.items) }, ...withBeyond];
   }, [
     listening,
+    onSite,
     now,
     where,
     at,
@@ -1276,6 +1316,33 @@ export function DiscoveryListView({
     wet,
     askReference,
   ]);
+
+  /**
+   * **Each thing once on a named site.** The answer's picks lead, then each
+   * section keeps only what no earlier one showed — the same restaurant under
+   * the answer, under *Restaurants* and under *Eat & drink* was three copies.
+   * Only on a site: elsewhere the sections are left exactly as composed.
+   */
+  const pageSections = useMemo(() => {
+    if (!onSite) return composed;
+    const shown = new Set((answer?.picks ?? []).map((p) => p.experience.id));
+    return composed.flatMap((section) => {
+      if (section.pending) return [section];
+      const items = section.items.filter((experience) => {
+        if (shown.has(experience.id)) return false;
+        shown.add(experience.id);
+        return true;
+      });
+      if (items.length === 0) return [];
+      return [
+        {
+          ...section,
+          items,
+          total: section.total - (section.items.length - items.length),
+        },
+      ];
+    });
+  }, [composed, onSite, answer]);
 
   /**
    * **Into *Go have a day*, carrying what is already decided** — the town,
@@ -1812,7 +1879,7 @@ export function DiscoveryListView({
           {/* **What is in season, as plain links** — see `SeasonalShowcase`.
               Compact and under the questions, so ordinary Discovery is the
               first thing on the page and the season is one tap away. */}
-          <SeasonalShowcase className="mt-2" />
+          {!onSite && <SeasonalShowcase className="mt-2" />}
 
           {/* Where a situation enters, rather than a search query. */}
           {/* **One answer to one question.** While a question's answer is on
@@ -2005,7 +2072,7 @@ export function DiscoveryListView({
 
                 {!browsing ? (
                   <DiscoverySections
-                    sections={composed}
+                    sections={pageSections}
                     {...(cardDay ? { today: cardDay } : {})}
                     {...(home ? { home } : {})}
                     {...(at ? { origin: at } : {})}
@@ -2022,7 +2089,9 @@ export function DiscoveryListView({
                           listings={insiders}
                           said={session.ask ?? []}
                         />
-                        <FeaturedHosts />
+                        {/* Hosts are a city thing; on a named site they
+                            answer nothing the page asked. */}
+                        {!onSite && <FeaturedHosts />}
                         {/* Tall cards: only once there are two shelves to
                             sit between, so a page that is still arriving
                             (one shelf) never opens on them. */}
@@ -2031,7 +2100,9 @@ export function DiscoveryListView({
                             favourites={favouritesNear(
                               "go-have-a-day",
                               at,
-                              FAVOURITES_KM,
+                              onSite && siteKm !== undefined
+                                ? siteKm
+                                : FAVOURITES_KM,
                             ).map((x) => x.favourite)}
                           />
                         )}
