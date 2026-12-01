@@ -216,3 +216,22 @@ test("H — Discover, My Christmas and the Lights Map are one tap apart", async 
     page.getByRole("heading", { level: 1, name: /Christmas around/ }),
   ).toBeVisible();
 });
+
+test("QA-60e67687ee707e0d — choosing How far while Tonight is still loading keeps Tonight", async ({
+  page,
+}) => {
+  await page.goto("/christmas?at=vernon#discover");
+  await expect(page.getByTestId("when-select")).toBeVisible();
+  // A slow answer (production Atlas): the first choice is still pending when
+  // the second is made, so the address the page can see has not caught up.
+  await page.route(/\/christmas\?.*when=tonight/, async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.getByTestId("when-select").selectOption("tonight");
+  await page.getByTestId("km-select").selectOption("20");
+  await expect(page).toHaveURL(/when=tonight/);
+  await expect(page).toHaveURL(/km=20/);
+  await expect(page.getByTestId("when-select")).toHaveValue("tonight");
+  await expect(page.getByTestId("km-select")).toHaveValue("20");
+});
