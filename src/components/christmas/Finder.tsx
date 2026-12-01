@@ -65,6 +65,7 @@ export function Finder({
   evening,
   eveningFor = "day",
   withComingUp = false,
+  alsoAbove = [],
 }: {
   readonly data: FinderData;
   readonly ask: Ask;
@@ -89,6 +90,8 @@ export function Finder({
    * twice (M1175: one discovery state), and this weekend is theirs to say.
    */
   readonly withComingUp?: boolean;
+  /** Featured events answering this ask, said in the band above this list. */
+  readonly alsoAbove?: readonly string[];
 }) {
   const params = useSearchParams();
   const { themes, clear } = useThemes();
@@ -342,6 +345,11 @@ export function Finder({
               dated ? `What's on ${said(when)}` : "More Christmas around you"
             }
             count={view.around.length}
+            {...(alsoAbove.length
+              ? {
+                  line: `Also on, shown above: ${alsoAbove.join(", ")}.`,
+                }
+              : {})}
           >
             <div className={CARD_GRID}>
               {view.around.slice(0, Math.max(shown, ROW)).map(card)}
@@ -548,6 +556,7 @@ const REMOVED: Readonly<Record<string, string>> = {
   unconfirmed: "aren't confirmed for tonight",
   finished: "have already finished today",
   budget: "aren't stated as free",
+  children: "are aimed at children",
   time: "usually take longer than you have",
   distance: "are further away, or in another part of the province",
 };
