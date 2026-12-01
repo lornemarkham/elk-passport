@@ -78,3 +78,9 @@ anything):
 - Realtime voice (below) — owner, after real-device testing.
 - Whether to adopt the same dialogue in Christmas, Date Night, Snow Day —
   owner (as ADR 027).
+- Whether a definite command the words already read ("build me an evening
+  with those", "save that") should hold against a model that answers with
+  conversation instead. M1303 saw the local model (`qwen3:14b`) reply "I can
+  help build an evening plan. Would you like…" where the words alone would
+  have built it; today the model's `answer` outranks the read command
+  (`route.ts`). Owner, with the cloud model's behaviour measured first.

@@ -46,7 +46,7 @@ export function useAlerts(signedIn: string | null): Alerts {
     if (!("serviceWorker" in navigator)) return;
     let gone = false;
     navigator.serviceWorker
-      .register("/badminton/sw.js", { scope: "/badminton" })
+      .register("/badminton-sw.js", { scope: "/badminton" })
       .then(async (r) => {
         reg.current = r;
         if (gone) return;
