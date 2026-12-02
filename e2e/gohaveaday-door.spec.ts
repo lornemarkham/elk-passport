@@ -41,11 +41,13 @@ test.describe("gohaveaday.com", () => {
       ctx.get("/discovery?age=5", { maxRedirects: 0 }),
     ]);
     expect(root.status()).toBe(200);
-    // The App Router stamps the page segment with the search params it was
-    // given (`__PAGE__?{"age":"5"}`), so the payload itself says whether the
-    // query arrived — whatever Atlas is or is not answering underneath.
+    // Discovery says back what it was asked ("… · for a 5-year-old", the
+    // what-you-are-searching line in `DiscoveryListView`), so the page itself
+    // says whether the query arrived — whatever Atlas is or is not answering
+    // underneath. (Next 16 no longer stamps the segment key with the search
+    // params, so the old `__PAGE__?{"age":"5"}` marker is gone — M1354.)
     const ageMarker = (html: string) =>
-      html.match(/__PAGE__\?\{[^}]*age[^}]*5[^}]*\}/)?.[0] ?? null;
+      html.match(/for a 5-year-old/)?.[0] ?? null;
     const marker = ageMarker(await direct.text());
     expect(
       marker,

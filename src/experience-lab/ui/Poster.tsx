@@ -2,18 +2,30 @@
 
 import { AvatarRow } from "./atoms";
 import { relativeTime } from "../core/phase";
+import { legalFormatter } from "@/domain/experience/legalTime";
 import type { LiveExperience } from "../core/engine";
 import type { ExperienceDefinition } from "../core/types";
 
-const dayFormat = new Intl.DateTimeFormat("en-CA", {
-  weekday: "long",
-  month: "short",
-  day: "numeric",
-});
-const timeFormat = new Intl.DateTimeFormat("en-CA", {
-  hour: "numeric",
-  minute: "2-digit",
-});
+// **Read in the experience's own legal time, on both sides of hydration.** A
+// bare `Intl.DateTimeFormat` prints the server's zone on the server and the
+// visitor's zone in the browser, so the same anchor rendered as two different
+// clocks and every original in the Creative Archive threw React #418 as it
+// hydrated (M1354). The anchor is read in the zone the fixture names, the
+// way every other zoned clock in Passport is (`legalFormatter`).
+const DEFAULT_ZONE = "America/Vancouver";
+const dayFormat = (timeZone: string) =>
+  legalFormatter("en-CA", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    timeZone,
+  });
+const timeFormat = (timeZone: string) =>
+  legalFormatter("en-CA", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
 
 /**
  * **The poster.**
@@ -35,6 +47,7 @@ export function Poster({
   live: LiveExperience | null;
 }) {
   const anchor = new Date(definition.anchorAt);
+  const zone = definition.timeZone ?? DEFAULT_ZONE;
   const here = live?.participants.filter((p) => p.present) ?? [];
 
   return (
@@ -70,7 +83,7 @@ export function Poster({
 
         <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <p className="text-[16px] font-semibold text-white">
-            {dayFormat.format(anchor)} · {timeFormat.format(anchor)}
+            {dayFormat(zone).format(anchor)} · {timeFormat(zone).format(anchor)}
           </p>
           {live && (
             <p className="text-[15px] text-white/60">

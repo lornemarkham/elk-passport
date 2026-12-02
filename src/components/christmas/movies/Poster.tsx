@@ -4,6 +4,7 @@ import type { ChristmasFilm } from "@/domain/christmas/movies";
 import { factsFor, trailerThumb } from "@/domain/christmas/movieFacts";
 import { artFor, posterFor } from "@/domain/christmas/posters";
 import styles from "./movies.module.css";
+import { Still } from "./Still";
 
 /**
  * A film's poster, always 2:3. A real (public-domain) poster where Passport
@@ -23,6 +24,31 @@ export function Poster({
   const poster =
     own ?? (trailerId ? { src: trailerThumb(trailerId) } : undefined);
   const art = artFor(film);
+  // Designed key art that carries the title and year: shown when Passport has
+  // no picture to show, and when the picture it has fails to load.
+  const keyArt = (
+    <div
+      className={styles.art}
+      role="img"
+      aria-label={`${film.title} (${film.year})`}
+      style={
+        {
+          "--art-top": art.top,
+          "--art-bottom": art.bottom,
+          "--art-ink": art.ink,
+        } as CSSProperties
+      }
+    >
+      <Star
+        className={styles.star}
+        fill="#ffd98a"
+        color="#ffd98a"
+        aria-hidden
+      />
+      <span className={styles.title}>{film.title}</span>
+      <span className={styles.year}>{film.year}</span>
+    </div>
+  );
   return (
     <div className={styles.posterWrap}>
       <div
@@ -31,37 +57,14 @@ export function Poster({
         data-poster={own ? "real" : poster ? "still" : "art"}
       >
         {poster ? (
-          // eslint-disable-next-line @next/next/no-img-element -- 480px static files, already sized
-          <img
+          <Still
             src={poster.src}
             alt={`${film.title} (${film.year}) poster`}
-            width={480}
-            height={720}
-            loading={priority ? "eager" : "lazy"}
-            decoding="async"
+            priority={priority}
+            fallback={keyArt}
           />
         ) : (
-          <div
-            className={styles.art}
-            role="img"
-            aria-label={`${film.title} (${film.year})`}
-            style={
-              {
-                "--art-top": art.top,
-                "--art-bottom": art.bottom,
-                "--art-ink": art.ink,
-              } as CSSProperties
-            }
-          >
-            <Star
-              className={styles.star}
-              fill="#ffd98a"
-              color="#ffd98a"
-              aria-hidden
-            />
-            <span className={styles.title}>{film.title}</span>
-            <span className={styles.year}>{film.year}</span>
-          </div>
+          keyArt
         )}
       </div>
     </div>
