@@ -15,12 +15,17 @@ export function Still({
   alt,
   priority,
   fallback,
+  width = 480,
+  height = 720,
 }: {
   readonly src: string;
   readonly alt: string;
   readonly priority: boolean;
   /** The key art shown once the picture has failed. */
   readonly fallback: ReactNode;
+  /** The picture's own size: a 2:3 poster unless said otherwise. */
+  readonly width?: number;
+  readonly height?: number;
 }) {
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
@@ -37,8 +42,8 @@ export function Still({
       ref={ref}
       src={src}
       alt={alt}
-      width={480}
-      height={720}
+      width={width}
+      height={height}
       loading={priority ? "eager" : "lazy"}
       decoding="async"
       onError={() => setFailed(true)}
