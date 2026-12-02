@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PREVIEW_ENDS } from "../src/domain/christmas/advent/model";
 
 /**
  * **Holiday Season 2026 + Advent Adventure** (owner brief M1053), on a phone.
@@ -48,10 +49,29 @@ test("Advent is on Christmas's own bar, one tap from anywhere", async ({
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
-// Advent Preview Mode (M1074) is on until midnight Pacific on December 1, so
-// the doors-shut specs below need a server started with ADVENT_PREVIEW=off
-// (E2E_ADVENT_PREVIEW=off); the preview spec needs it without.
-const PREVIEW = process.env.E2E_ADVENT_PREVIEW !== "off";
+// Advent Preview Mode (M1074) was on until midnight Pacific on December 1
+// (`PREVIEW_ENDS`, the server's own cutoff). Before that
+// instant the doors-shut specs below needed a server started with
+// ADVENT_PREVIEW=off (E2E_ADVENT_PREVIEW=off); the preview spec needed it
+// without. After it the server switches the preview off by its own clock, so
+// the gate reads the clock too, or the preview spec fails forever (M1354).
+const PREVIEW =
+  process.env.E2E_ADVENT_PREVIEW !== "off" &&
+  Date.now() < Date.parse(PREVIEW_ENDS);
+
+// The real day of December in Vancouver when the suite runs in December and
+// no day is pinned: the doors-shut specs were written in November and assumed
+// every door was still to come (M1354).
+const REAL_DECEMBER_DAY = (() => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Vancouver",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(new Date());
+  const read = (type: string) =>
+    Number(parts.find((p) => p.type === type)?.value);
+  return read("month") === 12 ? read("day") : undefined;
+})();
 
 test("Advent Preview Mode: all 25 doors open, each surprise works", async ({
   page,
@@ -98,8 +118,9 @@ test("Advent Preview Mode: all 25 doors open, each surprise works", async ({
 
 test("a door still to come stays shut — no peeking", async ({ page }) => {
   test.skip(PREVIEW, "Advent Preview Mode has every door open");
+  const shut = (DAY || REAL_DECEMBER_DAY || 0) + 1;
+  test.skip(shut > 25, "every door has had its day");
   await page.goto("/christmas/advent?at=vernon");
-  const shut = DAY ? DAY + 1 : 1;
   await expect(page.getByTestId(`door-${shut}`)).toHaveAttribute(
     "data-state",
     "locked",
@@ -113,6 +134,7 @@ test("before December, Surprise me gives a warm-up for today", async ({
   page,
 }) => {
   test.skip(Boolean(TODAY), "the server is pinned to a day of December");
+  test.skip(REAL_DECEMBER_DAY !== undefined, "it is December");
   test.skip(PREVIEW, "Advent Preview Mode has every door open");
   await page.goto("/christmas/advent?at=vernon");
   await expect(page.getByTestId("advent-stage")).toContainText("December 1");
