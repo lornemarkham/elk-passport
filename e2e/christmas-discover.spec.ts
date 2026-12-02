@@ -235,3 +235,28 @@ test("QA-60e67687ee707e0d — choosing How far while Tonight is still loading ke
   await expect(page.getByTestId("when-select")).toHaveValue("tonight");
   await expect(page.getByTestId("km-select")).toHaveValue("20");
 });
+
+test("QA-461f05c7daf72c2e — How far says the radius just chosen while its answer loads", async ({
+  page,
+}) => {
+  await page.goto("/christmas?at=vernon#discover");
+  await expect(page.getByTestId("km-select")).toBeVisible();
+  // A slow answer (production measured 18 s for a radius nobody had asked).
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/christmas\?.*km=10/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByTestId("when-select").selectOption("tonight");
+  await expect(page).toHaveURL(/when=tonight/);
+  await page.getByTestId("km-select").selectOption("10");
+  // Before the answer: the menu keeps the choice instead of springing back.
+  await page.waitForTimeout(800);
+  await expect(page.getByTestId("km-select")).toHaveValue("10");
+  await expect(page.getByTestId("when-select")).toHaveValue("tonight");
+  release();
+  await expect(page).toHaveURL(/when=tonight/);
+  await expect(page).toHaveURL(/km=10/);
+  await expect(page.getByTestId("km-select")).toHaveValue("10");
+});

@@ -4,6 +4,7 @@ import type { Point } from "@/domain/discovery/situation";
 import { inSeason } from "./inseason";
 import { servesFoodOrDrink } from "./eat";
 import { readChristmas } from "./themes";
+import { askedDay, DISTANCES, youngest, type Ask } from "./discover";
 
 /**
  * **The part of Atlas's pool the Christmas page reads** (M1225). The page
@@ -28,4 +29,45 @@ export function christmasSlice(
     const d = distanceTo(e, origin);
     return d !== undefined && d <= km;
   });
+}
+
+/**
+ * **The radius Atlas's distance reading is asked at** (QA-461f05c7daf72c2e).
+ * Christmas reads only the kilometres of a reading, never its `within` flag,
+ * and `beyond=flag` returns every measured subject whatever the radius, so
+ * one reading per town answers every How far. Asked at the smallest choice so
+ * an area-only bound is kept for as many subjects as Atlas holds one (the
+ * radius only decides which bounds arrive; none is ever a number to filter).
+ * Before, each radius was its own cold Atlas read and its own shared slice: a
+ * customer who chose "Within 10 km" waited 18 s on production, the menu
+ * showing 30 km the whole time, and moved on to 30 km's answer.
+ */
+export const READING_KM: number = DISTANCES[0];
+
+/** The widest How far: one shared slice keeps the dining for all of them. */
+export const SLICE_KM: number = DISTANCES[DISTANCES.length - 1];
+
+/**
+ * **What the shared slice depends on, and nothing else** — so changing How
+ * far, or the older child's age, or the days of a range, reads the slice
+ * already filled instead of making a cold one (QA-01511970097ceab3). Atlas is
+ * asked only the youngest age and a single day (`youngest`, `askedDay`); the
+ * page cuts the dining to the asked radius itself (`christmasSlice`).
+ */
+export function sliceKey(
+  ask: Pick<Ask, "at" | "km" | "ages" | "from" | "to">,
+): {
+  readonly at?: string;
+  readonly km: number;
+  readonly ages: readonly number[];
+  readonly from?: string;
+} {
+  const age = youngest({ ...ask, themes: [], budget: "any" });
+  const day = askedDay({ ...ask, themes: [], budget: "any" });
+  return {
+    ...(ask.at ? { at: ask.at } : {}),
+    km: Math.max(ask.km, SLICE_KM),
+    ages: age === undefined ? [] : [age],
+    ...(day ? { from: day } : {}),
+  };
 }

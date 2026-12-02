@@ -75,6 +75,17 @@ export function DiscoverControls({
   useEffect(() => {
     if (asked.current === settled) asked.current = null;
   }, [settled]);
+  // …and the menus say that choice while it loads, rather than springing
+  // back to the old one for as long as Atlas takes (QA-461f05c7daf72c2e: a
+  // desktop customer chose 10 km and watched "Within 30 km" for 18 s).
+  const [asking, setAsking] = useState<string | null>(null);
+  const showing =
+    region.pending && asking !== null ? new URLSearchParams(asking) : null;
+  const shownKm = showing?.get("km") ?? String(km);
+  const shownWhen = showing
+    ? (showing.get("when") ??
+      (showing.get("from") || showing.get("to") ? "dates" : "any"))
+    : current;
 
   const go = (label: string, change: (q: URLSearchParams) => void) => {
     const next = new URLSearchParams(
@@ -83,6 +94,7 @@ export function DiscoverControls({
     next.delete("all");
     change(next);
     asked.current = next.toString();
+    setAsking(asked.current);
     region.start(label, () =>
       router.push(`${pathname}?${next.toString()}`, { scroll: false }),
     );
@@ -118,7 +130,7 @@ export function DiscoverControls({
           <span className={label}>When</span>
           <select
             aria-label="When"
-            value={choosing ? "dates" : current}
+            value={choosing ? "dates" : shownWhen}
             onChange={(e) => pickWhen(e.target.value)}
             className={select}
             data-testid="when-select"
@@ -126,6 +138,7 @@ export function DiscoverControls({
             {WHEN_CHOICES.filter(
               (c) =>
                 c.value === current ||
+                c.value === shownWhen ||
                 whenChoicesFor(today).some((o) => o.value === c.value),
             ).map((c) => (
               <option key={c.value} value={c.value}>
@@ -150,7 +163,7 @@ export function DiscoverControls({
           <span className={label}>How far</span>
           <select
             aria-label="How far"
-            value={String(km)}
+            value={shownKm}
             onChange={(e) => {
               const next = Number(e.target.value);
               rememberDistance(next);

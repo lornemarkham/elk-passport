@@ -16,7 +16,7 @@ import {
   type Ask,
   type Find,
 } from "@/domain/christmas/discover";
-import { christmasSlice } from "@/domain/christmas/slice";
+import { christmasSlice, READING_KM, sliceKey } from "@/domain/christmas/slice";
 
 /**
  * **Christmas reads Atlas the way Discovery does** — the same cached corpus
@@ -60,9 +60,11 @@ export async function christmasPool(
     const [candidates, distances] = await Promise.all([
       listDiscoveryCandidates(youngest(fullAsk), askedDay(fullAsk)),
       town
-        ? listDiscoveryDistances(town.latitude, town.longitude, ask.km).catch(
-            () => null,
-          )
+        ? listDiscoveryDistances(
+            town.latitude,
+            town.longitude,
+            READING_KM,
+          ).catch(() => null)
         : Promise.resolve(null),
     ]);
     const experiences = candidates.map((c) => {
@@ -154,17 +156,17 @@ export async function christmasPageFinds(
   today: string,
 ): ReturnType<typeof christmasFinds> {
   if (!process.env.VERCEL) return christmasFinds(ask, today);
-  const key = {
-    at: ask.at,
-    km: ask.km,
-    ages: [...ask.ages].sort((a, b) => a - b),
-    ...(ask.from ? { from: ask.from } : {}),
-    ...(ask.to ? { to: ask.to } : {}),
-  };
   try {
-    const experiences = await sharedSlice(key);
+    const shared = await sharedSlice(sliceKey(ask));
     // Pieces from two fills: read once, directly, rather than mix them.
-    if (!experiences) return christmasFinds(ask, today);
+    if (!shared) return christmasFinds(ask, today);
+    // One slice serves every How far; the dining is cut to this one.
+    const town = townById(ask.at);
+    const experiences = christmasSlice(
+      shared,
+      town ? { latitude: town.latitude, longitude: town.longitude } : undefined,
+      ask.km,
+    );
     return { finds: findsIn(experiences, today, new Date()), experiences };
   } catch (error) {
     if (error instanceof PoolOutage) {

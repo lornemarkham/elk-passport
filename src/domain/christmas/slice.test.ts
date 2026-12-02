@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { candidateToExperience } from "@/domain/experience/atlasMapper";
 import type { DiscoveryCandidate } from "@/lib/data/types";
 import { townById } from "@/domain/discovery/towns";
-import { findsIn } from "./discover";
+import { DISTANCES, findsIn } from "./discover";
 import { diningNear } from "./nearby";
-import { christmasSlice } from "./slice";
+import { christmasSlice, READING_KM, SLICE_KM, sliceKey } from "./slice";
 
 /**
  * **The slice the Christmas page shares changes nothing it shows** (M1225):
@@ -46,4 +46,60 @@ describe("christmasSlice", () => {
       expect(JSON.stringify(slice).length).toBeLessThan(1_800_000);
     });
   }
+});
+
+/**
+ * **One slice serves every How far** (QA-461f05c7daf72c2e,
+ * QA-01511970097ceab3): the slice filled at the widest radius, cut to the
+ * asked one, is exactly the slice that radius used to fill on its own — so
+ * a change of radius, of the older child's age or of a range's days reads
+ * what is already filled instead of a cold Atlas answer.
+ */
+describe("sliceKey", () => {
+  for (const km of DISTANCES) {
+    it(`the widest slice cut to ${km} km is ${km} km's own slice`, () => {
+      const wide = christmasSlice(pool, origin, SLICE_KM);
+      expect(christmasSlice(wide, origin, km).map((e) => e.id)).toEqual(
+        christmasSlice(pool, origin, km).map((e) => e.id),
+      );
+    });
+  }
+
+  it("is one key for every How far", () => {
+    const keys = DISTANCES.map((km) =>
+      JSON.stringify(sliceKey({ at: "vernon", km, ages: [] })),
+    );
+    expect(new Set(keys).size).toBe(1);
+    expect(sliceKey({ at: "vernon", km: 100, ages: [] }).km).toBe(100);
+  });
+
+  it("keys only what Atlas is asked: the youngest age and a single day", () => {
+    const family = sliceKey({ at: "vernon", km: 10, ages: [7, 4] });
+    expect(family).toEqual(sliceKey({ at: "vernon", km: 30, ages: [4, 9] }));
+    expect(family.ages).toEqual([4]);
+    // A weekend asks Atlas no day, so it shares the undated slice…
+    expect(
+      sliceKey({
+        at: "vernon",
+        km: 30,
+        ages: [4],
+        from: "2026-12-05",
+        to: "2026-12-06",
+      }),
+    ).toEqual(family);
+    // …and a single day is its own (Atlas answers `on=` per day).
+    expect(
+      sliceKey({
+        at: "vernon",
+        km: 30,
+        ages: [],
+        from: "2026-12-02",
+        to: "2026-12-02",
+      }).from,
+    ).toBe("2026-12-02");
+  });
+
+  it("reads Atlas's distances once per town, at the smallest radius", () => {
+    expect(READING_KM).toBe(Math.min(...DISTANCES));
+  });
 });
