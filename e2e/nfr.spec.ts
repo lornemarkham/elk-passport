@@ -173,6 +173,19 @@ const sidewaysOverflow = (page: Page) =>
  * A UUID written into a test is a test that breaks when Atlas archives one
  * record, and it breaks with a 404 that says nothing about what changed.
  */
+/**
+ * Discovery streams: the shell answers at once and the shelves arrive as Atlas
+ * answers, so `networkidle` never comes while a distance read is in flight
+ * (M1354 saw a test wait out its whole budget on a healthy page). The page has
+ * settled when its first card is on it.
+ */
+const settled = async (page: Page) => {
+  await page
+    .getByTestId("possibility")
+    .first()
+    .waitFor({ state: "visible", timeout: 60_000 });
+};
+
 async function firstSubjectId(page: Page): Promise<string> {
   await page.goto("/discovery");
   const href = await page
@@ -210,9 +223,9 @@ test.describe("it arrives, and it stays still", () => {
   /** One navigation, discarded, so the reading that follows is the warm one. */
   const warm = async (page: Page, url: string) => {
     await page.goto(url);
-    await page.waitForLoadState("networkidle");
+    await settled(page);
     await page.goto(url);
-    await page.waitForLoadState("networkidle");
+    await settled(page);
   };
 
   test("Discovery answers and paints inside both budgets", async ({ page }) => {
@@ -228,7 +241,7 @@ test.describe("it arrives, and it stays still", () => {
     // under it does not jump when the photograph arrives; this is what says
     // so out loud.
     await page.goto("/discovery");
-    await page.waitForLoadState("networkidle");
+    await settled(page);
     const cls = await layoutShift(page);
     expect(cls, `CLS was ${cls.toFixed(3)}`).toBeLessThan(CLS_BUDGET);
   });
@@ -257,7 +270,7 @@ test.describe("it fits the screen it is on", () => {
     test(`Discovery never scrolls sideways on ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto("/discovery");
-      await page.waitForLoadState("networkidle");
+      await settled(page);
       expect(await sidewaysOverflow(page)).toBe(0);
     });
   }
@@ -322,8 +335,10 @@ test.describe("it can be operated with a thumb", () => {
   test("a control that cannot narrow anything says so rather than lying", async ({
     page,
   }) => {
-    // Nobody has shared a position, so there is nothing to measure a distance
-    // from. The brief's rule: a control either works or admits it cannot.
+    // The brief's rule: a control either works or admits it cannot. Since
+    // M719 Discovery measures from a shared place — saved, granted, or an
+    // approximate region — before anyone picks a town, so the distance pills
+    // are usually live; when there is no origin at all they must say so.
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/discovery");
     await page.getByTestId("ghad-refine").click();
@@ -332,7 +347,14 @@ test.describe("it can be operated with a thumb", () => {
     );
     const count = await far.count();
     expect(count).toBeGreaterThan(0);
+    const origin = await page
+      .getByRole("combobox", { name: "Measure distances from" })
+      .inputValue();
     for (let i = 0; i < count; i++) {
+      if (origin) {
+        await expect(far.nth(i)).toBeEnabled();
+        continue;
+      }
       await expect(far.nth(i)).toBeDisabled();
       // **Both routes named.** It said "Share where you are first" at readers
       // who had already refused that permission and had nowhere else to go.
@@ -369,7 +391,7 @@ test.describe("nothing is quietly broken", () => {
     });
 
     await page.goto("/discovery");
-    await page.waitForLoadState("networkidle");
+    await settled(page);
 
     expect(errors, errors.join("\n")).toHaveLength(0);
     expect(failed, failed.join("\n")).toHaveLength(0);

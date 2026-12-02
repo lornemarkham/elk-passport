@@ -22,7 +22,16 @@ const noSidewaysScroll = async (page: Page, where: string) => {
 
 test("the Labs door leads to Conference", async ({ page }) => {
   await page.goto("/labs");
-  await page.getByRole("link", { name: /Go have a conference/i }).click();
+  // Since M863 Conference is a Labs door: a card that is a link only while
+  // conferences are open on this server. Closed, it is a plain card naming
+  // the missing setting, and this story has nothing to walk through.
+  const door = page.getByTestId("labs-door-conference");
+  await expect(door).toBeVisible();
+  test.skip(
+    (await door.getAttribute("aria-disabled")) === "true",
+    "Conferences are closed on this server; the Labs door is not a link.",
+  );
+  await door.click();
   await page.waitForURL("**/conferences");
   await noSidewaysScroll(page, "/conferences");
 });

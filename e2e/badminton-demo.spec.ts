@@ -21,8 +21,15 @@ test.describe.configure({ mode: "serial" });
 
 async function player(base: string, name: string, skill: number) {
   const api = await pwRequest.newContext({ baseURL: base });
+  // Sign-up has asked for an email since the live launch (M757, bbd4465).
   const r = await api.post("/api/badminton/me", {
-    data: { action: "register", name, pin: "4321", skill },
+    data: {
+      action: "register",
+      name,
+      email: `${name.toLowerCase().replace(/\W+/g, "")}@example.test`,
+      pin: "4321",
+      skill,
+    },
   });
   if (r.status() === 503) test.skip(true, "CourtQueue store not configured");
   expect(r.ok(), await r.text()).toBe(true);

@@ -5,6 +5,7 @@ import type { ChristmasFilm } from "@/domain/christmas/movies";
 import { ageLine, factsFor, trailerThumb } from "@/domain/christmas/movieFacts";
 import { artFor, posterFor } from "@/domain/christmas/posters";
 import type { Availability } from "@/domain/christmas/streaming/model";
+import { Still } from "./Still";
 import { WhereCompact } from "./Where";
 import s from "./movies.module.css";
 
@@ -30,6 +31,40 @@ export function FilmStill({
   const poster = posterFor(film.id);
   const art = artFor(film);
   const kind = trailerId ? "trailer" : poster ? "poster" : "art";
+  const keyArt = (
+    <div
+      className={s.stillArt}
+      role="img"
+      aria-label={`${film.title} (${film.year})`}
+      style={
+        {
+          "--art-top": art.top,
+          "--art-bottom": art.bottom,
+          "--art-ink": art.ink,
+        } as CSSProperties
+      }
+    >
+      <Star
+        fill="#ffd98a"
+        color="#ffd98a"
+        className={s.stillStar}
+        aria-hidden
+      />
+      <span>{film.title}</span>
+    </div>
+  );
+  const ownPoster = poster ? (
+    // eslint-disable-next-line @next/next/no-img-element -- 480px static file
+    <img
+      src={poster.src}
+      alt={`${film.title} (${film.year}) poster`}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      className={s.stillPoster}
+    />
+  ) : (
+    keyArt
+  );
   return (
     <div
       className={`${s.still} ${className}`}
@@ -37,43 +72,19 @@ export function FilmStill({
       data-still={kind}
     >
       {trailerId ? (
-        // eslint-disable-next-line @next/next/no-img-element -- YouTube's own still
-        <img
+        // The still comes from a host Passport does not control; when it
+        // fails, the next picture in the order takes over (M1359: six film
+        // cards on production kept a broken frame while the Poster fell back).
+        <Still
           src={trailerThumb(trailerId)}
           alt={`${film.title} (${film.year})`}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-        />
-      ) : poster ? (
-        // eslint-disable-next-line @next/next/no-img-element -- 480px static file
-        <img
-          src={poster.src}
-          alt={`${film.title} (${film.year}) poster`}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          className={s.stillPoster}
+          priority={eager}
+          width={480}
+          height={360}
+          fallback={ownPoster}
         />
       ) : (
-        <div
-          className={s.stillArt}
-          role="img"
-          aria-label={`${film.title} (${film.year})`}
-          style={
-            {
-              "--art-top": art.top,
-              "--art-bottom": art.bottom,
-              "--art-ink": art.ink,
-            } as CSSProperties
-          }
-        >
-          <Star
-            fill="#ffd98a"
-            color="#ffd98a"
-            className={s.stillStar}
-            aria-hidden
-          />
-          <span>{film.title}</span>
-        </div>
+        ownPoster
       )}
     </div>
   );
