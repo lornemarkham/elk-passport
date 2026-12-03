@@ -14,7 +14,9 @@ import { expect, test, type Browser } from "@playwright/test";
 const fresh = async (browser: Browser) =>
   (await browser.newContext()).newPage();
 
-const NEXT_YEAR = `${new Date().getUTCFullYear() + 1}-10-22`;
+// Retention purges a conference 30 days after it ends, so both days lie ahead.
+const YEAR = new Date().getUTCFullYear() + 1;
+const NEXT_YEAR = `${YEAR}-10-22`;
 
 test("share a flight, see a coworker's, and nothing for strangers", async ({
   browser,
@@ -32,7 +34,7 @@ test("share a flight, see a coworker's, and nothing for strangers", async ({
   await org.getByRole("link", { name: "Start a conference" }).click();
   await org.getByLabel("What's it called?").fill("Sycle Vancouver 2026");
   await org.getByLabel("Free-time ideas start from").selectOption("vancouver");
-  await org.getByLabel("Starts").fill("2026-10-24");
+  await org.getByLabel("Starts").fill(`${YEAR}-10-24`);
   await org.getByLabel(/Arrivals/).check();
   await org.getByRole("button", { name: "Create it" }).click();
   await expect(

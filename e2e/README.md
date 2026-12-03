@@ -86,12 +86,25 @@ E2E_PORT=3126 E2E_ISOLATED_CLUB=1 npx playwright test e2e/badminton-eligibility.
 in their headers. Sign-up has asked for an email since the live launch (M757);
 a spec that registers through the API sends one.
 
+**Conference** — a conference is purged 30 days after it ends
+(`RETENTION_DAYS`), on the next read. The three conference specs therefore
+date theirs next year; a fixed day in the past gives "There's nothing at this
+address" straight after _Create it_, which is what the suite showed on
+2026-12-02 until mission 1366 traced it. `conference.spec.ts` passes on the
+product shape above. Arrivals never opens on a memory store outside `next dev`
+(`arrivalsEnabled`), so `conference-arrivals.spec.ts` and the mobile create
+story skip there and say so; run them against a dev server:
+
+```bash
+CONFERENCE_STORE=memory CONFERENCE_SECRET=<32+ characters> CONFERENCE_GUEST_ORGANISERS=1 \
+ATLAS_API_URL=http://localhost:3123 npx next dev -p 3121
+E2E_PORT=3121 npx playwright test e2e/conference-mobile.spec.ts e2e/conference-arrivals.spec.ts  # 3 passed
+```
+
 ## Known baseline
 
 Three keys fail on every shape and are recorded, not fixed here:
-`core-loop.spec.ts:26` and `october.spec.ts:554/570` (since October). The
-`conference-mobile` create story lands on "There's nothing at this address"
-after _Create it_ on the product shape (seen 2026-12-02; not yet diagnosed).
+`core-loop.spec.ts:26` and `october.spec.ts:554/570` (since October).
 `release-navigation.spec.ts:44` has flaked once on `elementFromPoint`.
 
 Full runs rewrite screenshots under `docs/product/**/screenshots/`; restore

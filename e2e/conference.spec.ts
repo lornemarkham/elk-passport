@@ -17,6 +17,9 @@ import { expect, test, type Browser } from "@playwright/test";
 const fresh = async (browser: Browser) =>
   (await browser.newContext()).newPage();
 
+// Retention purges a conference 30 days after it ends, so this day lies ahead.
+const NEXT_YEAR_DAY = `${new Date().getUTCFullYear() + 1}-10-24`;
+
 test("create, invite, join privately, and choose to be seen", async ({
   browser,
 }) => {
@@ -34,7 +37,7 @@ test("create, invite, join privately, and choose to be seen", async ({
   await org.getByRole("link", { name: "Start a conference" }).click();
   await org.getByLabel("What's it called?").fill("Sycle Vancouver 2026");
   await org.getByLabel("Free-time ideas start from").selectOption("vancouver");
-  await org.getByLabel("Starts").fill("2026-10-24");
+  await org.getByLabel("Starts").fill(NEXT_YEAR_DAY);
   await org.getByRole("button", { name: "Create it" }).click();
   await expect(
     org.getByRole("heading", { name: "Organiser settings" }),
@@ -70,7 +73,12 @@ test("create, invite, join privately, and choose to be seen", async ({
     .getByRole("navigation", { name: "Conference" })
     .getByRole("link", { name: "Explore" })
     .click();
-  await expect(ana.getByTestId("doors").getByRole("link")).toHaveCount(3);
+  // Explore has two door lists: the asks measured from the venue, then the
+  // three day builders under "A whole free day".
+  await expect(ana.getByTestId("doors")).toHaveCount(2);
+  await expect(ana.getByTestId("doors").last().getByRole("link")).toHaveCount(
+    3,
+  );
   await expect(
     ana.getByRole("link", { name: /Two hours between sessions/ }),
   ).toHaveAttribute("href", /at=vancouver/);
