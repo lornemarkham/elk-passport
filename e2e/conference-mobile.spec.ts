@@ -10,6 +10,10 @@ import { expect, test, type Page } from "@playwright/test";
  */
 test.use({ viewport: { width: 375, height: 740 }, hasTouch: true });
 
+// A conference is purged 30 days after it ends (`RETENTION_DAYS`), on the
+// next read. So the one this story makes must lie ahead, never on a fixed day.
+const year = new Date().getUTCFullYear() + 1;
+
 const noSidewaysScroll = async (page: Page, where: string) => {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
@@ -52,7 +56,7 @@ test("create, join and enter a flight on a phone", async ({
   await noSidewaysScroll(page, "the create form");
   await page.getByLabel("What's it called?").fill("Phone Test");
   await page.getByLabel("Free-time ideas start from").selectOption("vancouver");
-  await page.getByLabel("Starts").fill("2026-10-24");
+  await page.getByLabel("Starts").fill(`${year}-10-24`);
   await page.getByLabel(/Arrivals/).check();
   await page.getByRole("button", { name: "Create it" }).click();
   await expect(
@@ -84,7 +88,6 @@ test("create, join and enter a flight on a phone", async ({
   await expect(guest.getByTestId("arrivals-map")).toBeVisible();
   await noSidewaysScroll(guest, "arrivals");
 
-  const year = new Date().getUTCFullYear() + 1;
   await guest.getByLabel("Flight", { exact: true }).fill("AC855");
   await guest.getByLabel("Date it leaves").fill(`${year}-10-22`);
   await guest.getByLabel(/Share my flight with/).check();
