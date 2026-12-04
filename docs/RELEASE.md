@@ -13,8 +13,9 @@ npm run typecheck && npm run lint && npm run format:check && npm test && npm run
 npm run e2e
 ```
 
-`npm run e2e` builds and starts the app on :3100 itself. It drives the real
-October journeys in a browser — the three production faults found on
+`npm run e2e` builds and starts the app on :3100 itself; the suite needs more
+than one server shape to run clean, and [`e2e/README.md`](../e2e/README.md)
+gives the recipe. It drives the real October journeys in a browser — the three production faults found on
 2026-10-07 (a nav that highlighted nothing on the mapped domain, an
 `ATLAS_API_URL` with a stray `/api`, a recovery link to localhost) were all
 invisible to unit tests.
@@ -61,6 +62,16 @@ something a test did not.
 To put these somewhere better than `vercel logs`, add a Sentry DSN and replace
 `deliver()` in `src/lib/observability/report.ts`. Nothing that calls
 `reportError` has to change.
+
+If the guardian's smoke check says a page "timed out", time it cold and warm
+the way the guardian reads it (25 s of silence fails; one retry):
+
+```bash
+node scripts/probe/cold-warm.mjs https://www.iamoctober.com/ 3 October
+```
+
+`gap` is the longest silence, first byte included; that is the number against
+the 25 s threshold.
 
 ## Where configuration lives
 

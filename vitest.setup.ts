@@ -65,3 +65,8 @@ if (typeof window !== "undefined" && !window.matchMedia) {
     dispatchEvent: () => false,
   });
 }
+
+// A search shows "Exploring…" for a minimum time so the change is seen; tests
+// read the answer straight after the press and do not wait out a floor.
+import { searchPacing } from "@/components/loading/Exploring";
+searchPacing.minVisibleMs = 0;

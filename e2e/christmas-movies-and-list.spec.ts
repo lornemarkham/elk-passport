@@ -272,3 +272,24 @@ test("Christmas movies are one tap from the main page, in the bar and in a band 
   await page.getByTestId("xmas-nav-movies").click();
   await expect(page).toHaveURL(/\/christmas\/movies/);
 });
+
+test("when img.youtube.com is unreachable, no poster or trailer is left a broken frame", async ({
+  page,
+}) => {
+  // Seen on production 2026-12-02 (M1359): the Poster fell back to its key
+  // art, the trailer plates beside it kept a failed image.
+  await page.route("**/img.youtube.com/**", (route) => route.abort());
+  await page.goto("/christmas/movies?at=vernon");
+  await expect(page.getByTestId("shelf-family")).toBeVisible();
+  await page.waitForLoadState("load");
+  await page.waitForTimeout(1500);
+  const broken = await page.evaluate(
+    () =>
+      [...document.images].filter(
+        (i) => i.complete && i.naturalWidth === 0 && i.offsetParent !== null,
+      ).length,
+  );
+  expect(broken).toBe(0);
+  // The trailer is still offered: its plate, badge and label stay.
+  await expect(page.getByTestId("trailer-play").first()).toBeVisible();
+});

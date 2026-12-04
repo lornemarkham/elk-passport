@@ -33,6 +33,10 @@ interface Meter {
   readonly by: "words" | "model" | "tap";
   readonly model: string | null;
   readonly modelCalls?: number;
+  readonly tokensIn?: number;
+  readonly tokensOut?: number;
+  /** Replies the output cap cut short this turn (none of them were used). */
+  readonly modelCut?: number;
   readonly childAge?: number;
   readonly atlasMs: number;
   readonly modelMs: number;
@@ -634,7 +638,12 @@ export function TalkLab({
               {meter.modelCalls ? (
                 <>
                   <dt>Model calls</dt>
-                  <dd>{meter.modelCalls}</dd>
+                  <dd>
+                    {meter.modelCalls}
+                    {meter.tokensOut !== undefined
+                      ? ` (${meter.tokensIn ?? 0} tokens in, ${meter.tokensOut} out${meter.modelCut ? `, ${meter.modelCut} cut short` : ""})`
+                      : ""}
+                  </dd>
                 </>
               ) : null}
               <dt>Atlas places considered</dt>

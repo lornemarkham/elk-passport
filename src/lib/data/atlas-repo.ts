@@ -128,28 +128,49 @@ const USABLE_MS = 60 * 60_000;
  */
 export const STALE_IF_ERROR_MS = 6 * 60 * 60_000;
 
-const fresh = new Map<string, { at: number; value: unknown }>();
-const inflight = new Map<string, Promise<unknown>>();
+/**
+ * **One memory, two shapes.** Everything this instance holds from Atlas sits
+ * in a `Held` store and is read through the same three ages above. The
+ * corpus and detail reads share one store with a handful of keys. The
+ * per-origin distance readings have their own, bounded one: every origin is
+ * its own key, and a busy afternoon must not grow it without limit.
+ */
+interface Held {
+  readonly values: Map<string, { at: number; value: unknown }>;
+  readonly inflight: Map<string, Promise<unknown>>;
+  /** How many keys are kept; the least recently refreshed goes first. Absent: unbounded. */
+  readonly limit?: number;
+}
 
-async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
-  const hit = fresh.get(key);
+const corpusHeld: Held = { values: new Map(), inflight: new Map() };
+
+function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  return readThrough(corpusHeld, key, load);
+}
+
+async function readThrough<T>(
+  held: Held,
+  key: string,
+  load: () => Promise<T>,
+): Promise<T> {
+  const hit = held.values.get(key);
   const age = hit ? Date.now() - hit.at : Infinity;
 
   if (hit && age < FRESH_MS) return hit.value as T;
 
-  const running = inflight.get(key);
+  const running = held.inflight.get(key);
 
   // **Stale, but usable: answer now and catch up behind the request.**
   // Measured against the live corpus: a cold `/discovery/candidates` takes
   // 6–7 seconds, and expiring a cache simply hands that wait to whoever
   // happens to arrive next. They did nothing to deserve it.
   if (hit && age < USABLE_MS) {
-    if (!running) void refresh(key, load);
+    if (!running) void refresh(held, key, load);
     return hit.value as T;
   }
 
   if (running) return running as Promise<T>;
-  const reading = refresh(key, load);
+  const reading = refresh(held, key, load);
   if (hit && age < STALE_IF_ERROR_MS) {
     return reading.catch((error: unknown) => {
       console.warn(
@@ -161,16 +182,29 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   return reading;
 }
 
-function refresh<T>(key: string, load: () => Promise<T>): Promise<T> {
+function refresh<T>(
+  held: Held,
+  key: string,
+  load: () => Promise<T>,
+): Promise<T> {
   const started = load()
     .then((value) => {
-      fresh.set(key, { at: Date.now(), value });
+      // Set anew rather than in place, so the key moves to the end: a bounded
+      // store trims from the front, and the front is what nobody asked for
+      // lately.
+      held.values.delete(key);
+      held.values.set(key, { at: Date.now(), value });
+      if (held.limit) {
+        while (held.values.size > held.limit) {
+          held.values.delete(held.values.keys().next().value!);
+        }
+      }
       return value;
     })
     .finally(() => {
-      inflight.delete(key);
+      held.inflight.delete(key);
     });
-  inflight.set(key, started);
+  held.inflight.set(key, started);
   // A background refresh that rejects must not become an unhandled rejection;
   // the stale value stays and the next reader tries again.
   started.catch(() => {});
@@ -179,10 +213,10 @@ function refresh<T>(key: string, load: () => Promise<T>): Promise<T> {
 
 /** Forget everything. For tests, which share a module instance. */
 export function forgetAtlasReads(): void {
-  fresh.clear();
-  inflight.clear();
-  distanceCache.clear();
-  distanceInflight.clear();
+  for (const held of [corpusHeld, distanceHeld]) {
+    held.values.clear();
+    held.inflight.clear();
+  }
 }
 
 import type {
@@ -397,6 +431,13 @@ export interface DiscoveryDistances {
  * precision `blunt()` applies in the browser and Atlas applies on receipt — so
  * nothing finer than a town block ever leaves Passport, and the cache key is
  * the same for everybody in that block.
+ *
+ * Held like the corpus, with the same three ages. Before mission 1359 this
+ * reading expired flat at ten minutes, so the next person at that town paid
+ * Atlas's whole per-origin composition again — 2.2–5.2 s warm and 12.6 s on a
+ * cold Atlas, measured on production 2026-12-02 — every ten minutes, for
+ * every town. Now the held reading answers at once and the refresh runs
+ * behind it; only the first reader of a town on a cold instance waits.
  */
 export async function listDiscoveryDistances(
   latitude: number,
@@ -407,11 +448,7 @@ export async function listDiscoveryDistances(
   const lng = Math.round(longitude * 100) / 100;
   const km = Math.round(withinKm);
   const query = `lat=${lat}&lng=${lng}&withinKm=${km}&unplaced=drop&beyond=flag`;
-  const hit = distanceCache.get(query);
-  if (hit && Date.now() - hit.at < FRESH_MS) return hit.value;
-  const running = distanceInflight.get(query);
-  if (running) return running;
-  const started = (async () => {
+  return readThrough(distanceHeld, query, async () => {
     const response = await atlasFetch(`/discovery/candidates?${query}`);
     if (!response.ok) {
       const failure = describeAtlasFailure(response.status);
@@ -426,25 +463,17 @@ export async function listDiscoveryDistances(
       if (candidate.distance) distances[candidate.id] = candidate.distance;
     }
     const value: DiscoveryDistances = { withinKm: km, distances };
-    distanceCache.delete(query);
-    distanceCache.set(query, { at: Date.now(), value });
-    // Bounded, unlike the corpus cache: every origin is its own key, and a
-    // busy afternoon must not grow this without limit.
-    while (distanceCache.size > DISTANCE_CACHE_SIZE) {
-      distanceCache.delete(distanceCache.keys().next().value!);
-    }
     return value;
-  })().finally(() => distanceInflight.delete(query));
-  distanceInflight.set(query, started);
-  return started;
+  });
 }
 
+/** Forty-eight origins: every town in the Okanagan twice over, not a map of everyone. */
 const DISTANCE_CACHE_SIZE = 48;
-const distanceCache = new Map<
-  string,
-  { at: number; value: DiscoveryDistances }
->();
-const distanceInflight = new Map<string, Promise<DiscoveryDistances>>();
+const distanceHeld: Held = {
+  values: new Map(),
+  inflight: new Map(),
+  limit: DISTANCE_CACHE_SIZE,
+};
 
 /**
  * **Discovery candidates, or the reason there are none.**

@@ -19,6 +19,25 @@ import { devices, expect, test, type Page } from "@playwright/test";
 const WITH_ATLAS = process.env.E2E_ATLAS === "1";
 const SHOTS = process.env.TALK_SHOTS;
 
+/**
+ * **Each test is its own caller.** `/api/labs/converse` allows one client 40
+ * turns a minute — plenty for a person, too few for this whole suite arriving
+ * from one address in parallel: M1261 saw 13 of these tests "time out" when
+ * the turns behind them were being answered 429 ("Easy — give it a few
+ * seconds"). The route reads the client from `x-forwarded-for`, as it does
+ * behind Vercel, so each test speaks from an address of its own and is held
+ * to the limit a real person meets.
+ */
+test.beforeEach(async ({ page }, testInfo) => {
+  const n =
+    testInfo.parallelIndex * 1000 +
+    (testInfo.retry + 1) * 100 +
+    (Date.now() % 100);
+  await page.setExtraHTTPHeaders({
+    "x-forwarded-for": `10.${testInfo.workerIndex % 256}.${Math.floor(n / 256) % 256}.${n % 256}`,
+  });
+});
+
 async function fakeSpeech(page: Page, mode: "hear" | "deny" | "absent") {
   await page.addInitScript((m) => {
     const w = window as unknown as Record<string, unknown>;

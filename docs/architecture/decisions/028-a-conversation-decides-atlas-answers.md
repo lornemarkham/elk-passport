@@ -3,7 +3,8 @@
 **Status:** PROPOSED (2026-11-29, mission 1202). Builds on ADR 027 (one
 conversation engine) and ADR 005 (AI reads; Atlas decides). Built for the Say
 It Lab (`/labs/talk`); no other experience uses it yet. Owner to accept or
-reject.
+reject. §6 was decided in mission 1309 (2026-12-01) under build mode FAST and
+is in force; it is reversible by deleting one condition in the route.
 
 ## Context
 
@@ -55,6 +56,19 @@ anything):
    when the browser ends a session, parts joined; **Done** sends, **Stop**
    leaves the words to edit; nothing is sent because of a pause. Spoken replies
    are interruptible (Stop talking, the mic, any new turn).
+6. **A command the words read holds; a model is asked only about
+   conversation** (M1309, `route.ts`). When the words read a definite
+   command — save, remove, explore, directions, compare, build or change a
+   plan, a filter, close — it runs as read and no model is called: the
+   command is the person's, the engine already writes the sentence that
+   confirms it, and a model that answers a command with conversation ("I can
+   help build an evening plan. Would you like…", seen with `qwen3:14b` in
+   M1303) has overruled the person, not helped them. This is ADR 005 applied
+   to the person's own words. Likewise a turn the two hard rules already hold
+   (hesitation; a child's age not yet asked) is not sent to a model, since
+   whatever it said would be set aside. The model's domain is the rest: a
+   statement, a question about a card, a request for ideas — where deciding
+   wait / ask / answer / search and writing the sentence is the work.
 
 ## Consequences
 
@@ -70,6 +84,20 @@ anything):
   because nothing says they are for children. The reply says so.
 - One more model call per search turn; ≈ $0.0015 at the default
   `gpt-4.1-mini` list price (not reconfirmed this session).
+- §6 makes command turns as fast as the engine (under 0.15 s on the server,
+  measured locally in M1309 against 2.5–8.5 s with the model asked), and
+  cuts a conversation's model calls to the turns that need one. What is
+  given up: a model's wording of a command's outcome ("That's a cozy café
+  with… over 300 board games" for "the second one" becomes the card's own
+  facts, "The Boarding House Cafe, 250 m away. A café in Vernon offering…").
+- A model's time is its output. The reply contract is one or two sentences
+  and only the fields a move needs, each call is capped (`MAX_TOKENS`, 280 /
+  200), and a local thinking model is told not to think by request parameter
+  (`reasoning_effort: "none"`; the `/no_think` prompt switch is ignored by
+  Ollama 0.34 and cost 250–280 hidden tokens, three seconds, a call).
+  Streaming the reply was considered and not adopted: a reply is checked
+  whole against Atlas's facts (`ground.ts`) before it is shown or spoken,
+  and a stream cannot be checked before it is heard.
 - Realtime speech-to-speech is not adopted; see
   `docs/product/say-it/CONVERSATION.md` for the evaluation.
 
@@ -78,3 +106,11 @@ anything):
 - Realtime voice (below) — owner, after real-device testing.
 - Whether to adopt the same dialogue in Christmas, Date Night, Snow Day —
   owner (as ADR 027).
+- ~~Whether a definite command the words already read should hold against a
+  model that answers with conversation instead.~~ Decided as §6 (M1309),
+  without waiting for the cloud model's behaviour: the rule costs nothing
+  when a model would have agreed, and protects the person when it would not.
+  Owner may reverse it.
+- Whether the cloud model, once `OPENAI_API_KEY` is set in Vercel, meets the
+  under-2 s turn the owner asked for with this contract; its calls have not
+  been timed from here.

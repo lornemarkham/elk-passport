@@ -83,6 +83,61 @@ the same actions (a `search_atlas`/`act` tool that calls this route), only
 after the owner has spoken to the new Lab on a real phone and says the delay,
 not the dialogue, is what is missing.
 
+## Turn time, measured and cut (M1309, 2026-12-01)
+
+The owner asked for a fast, responsive conversation; M1303 measured the local
+model path (`CONVERSE_PROVIDER=local`, `qwen3:14b`, Ollama 0.34.2 on an RTX
+5080, production build, Atlas stand-in serving the production corpus) at 2–16 s
+a turn and said the time was generation, not the model's size. Taking that
+apart with Ollama's own per-call timing found three causes, each fixed:
+
+1. **The model was thinking.** The `/no_think` prompt switch is ignored by this
+   Ollama; every call carried 250–280 hidden reasoning tokens (87 tokens/s, so
+   ≈ 3 s) before the JSON, and with the cap below in place "she is five" spent
+   the whole cap thinking and said nothing. `reasoning_effort: "none"` on the
+   request turns it off (`provider.ts` `thinkingOff`; local thinking models
+   only, the cloud refuses the parameter). Same prompt, direct: 3.2 s / 280
+   tokens → 0.48 s / 36 tokens.
+2. **The reply contract was long.** Decide was writing a three-sentence reply,
+   four chips, a full profile and a brief — 500+ tokens on a search turn. It
+   now asks for one or two sentences and only the fields the move needs, and
+   every call is capped (`MAX_TOKENS`: decide 280, present 200). A reply the
+   cap cuts is not used and the meter says so ("cut short").
+3. **The model was asked on turns where its answer could not count.** Commands
+   the words read (save, explore, build a plan…) and turns the hard rules
+   hold (hesitation, the age question) now run without a model: ADR 028 §6.
+
+The same seven-turn conversation, server round trip, same machine, model
+already loaded, two runs each:
+
+| Turn                                        | M1303 (before) | M1309 (after)   | What answers now        |
+| ------------------------------------------- | -------------- | --------------- | ----------------------- |
+| "Find somewhere cozy for hot chocolate"     | 12.2–16.3 s    | **1.2 s**       | model (decide, present) |
+| "the second one"                            | 2.5–3.1 s      | **0.01–0.02 s** | words (explore)         |
+| "is it far?"                                | 1.9–2.6 s      | **0.5–0.8 s**   | model (answer)          |
+| "save that"                                 | 2.9–3.4 s      | **0.01 s**      | words (save)            |
+| "I want to take my niece out this Saturday" | 6.8–10.8 s     | **0.02–0.04 s** | words (asks her age)    |
+| "she is five"                               | 3.5–5.0 s      | **0.7–0.9 s**   | model (answer)          |
+| "build me an evening with those"            | 5.4–8.5 s      | **0.03–0.11 s** | words (plan built)      |
+
+Every turn is under the 2 s the owner asked for, on this machine. Opening the
+page now also wakes the local model (one token), so the first turn no longer
+meets the 12 s timeout after Ollama has unloaded it. What this does not show:
+the cloud model's time, which cannot be measured until `OPENAI_API_KEY` is in
+Vercel; its generation is several times faster than the local card and the
+same contract applies. **Seen, not changed:** with thinking off the local
+model answers "she is five" with a sentence ("Great! For a five-year-old, we
+can look for places that are kid-friendly…") rather than searching, so the
+hot-chocolate cards stay on screen until the person asks; the deterministic
+path would have searched child-fit places at once. That is the model's choice
+under §1 and a question of wording quality for the owner's first real
+conversations.
+
+**Streaming** the reply was considered and not adopted: `ground.ts` checks a
+reply whole — every `{n}`, every number — before it is shown or spoken, and a
+stream would be heard before it could be checked. With the causes above fixed
+there is no turn left where streaming would buy more than it costs.
+
 ## Cost, as built
 
 Per turn, with a key (default `gpt-4.1-mini`, list price in `model.ts`, not

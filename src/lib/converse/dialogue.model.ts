@@ -9,7 +9,7 @@ import {
   namesGrounded,
   type FactCard,
 } from "./ground";
-import { converseProvider, promptFor } from "./provider";
+import { converseProvider, promptFor, thinkingOff } from "./provider";
 import { parseProfile, profileChips, type Profile } from "./profile";
 import type { ConverseState } from "./session";
 
@@ -28,6 +28,17 @@ import type { ConverseState } from "./session";
  * `OPENAI_API_KEY`, or a local OpenAI-compatible model); every failure returns
  * nothing and the deterministic policy (`dialogue.ts`) answers instead. The
  * key never leaves the server.
+ *
+ * **The reply contract is short, and capped (M1309).** A turn's time is the
+ * model's output: a 14B model on the owner's machine generates about 87
+ * tokens a second (Ollama's own timing), and M1303's decide calls ran to
+ * 500+ tokens — chips, a profile, a brief and a three-sentence reply — so a
+ * search turn took 12 s. The prompt now asks for one or two sentences and
+ * only the fields the move needs, and each call is capped (`MAX_TOKENS`); a
+ * reply the cap cuts does not parse and falls back to the words, which the
+ * meter counts (`truncated`). Streaming was considered and not adopted: a
+ * reply is checked whole against the facts (`ground.ts`) before anyone sees
+ * or hears it, which a stream cannot do.
  */
 export const CONVERSE_MODEL = () => converseProvider()?.model ?? "gpt-4.1-mini";
 
@@ -38,7 +49,17 @@ export interface ModelUse {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly ms: number;
+  /** The cap cut the reply short, so nothing of it was used. */
+  readonly truncated?: true;
 }
+
+/**
+ * Output caps per call. Decide carries a reply, up to three chips, what was
+ * learned and (on a search) a brief: ≈ 150–220 tokens when written tersely.
+ * Present is a reply and one question. At ~87 tokens/s locally the worst case
+ * is ≈ 3 s; the cloud model is several times faster.
+ */
+export const MAX_TOKENS = { decide: 280, present: 200 } as const;
 
 const chip = z.object({
   label: z.string().min(1).max(28),
@@ -103,8 +124,9 @@ const present = z.object({
 
 const RULES = `You are the voice of Passport, a local discovery companion for the \
 Okanagan and Shuswap in British Columbia. You are talking with someone out loud, \
-so be warm, brief and natural: one to three short sentences, no lists, no \
-markdown, no emoji.
+so be warm, brief and natural: ONE or TWO short sentences (under 35 words in \
+all), no lists, no markdown, no emoji. Brevity matters: every word is spoken \
+and waited for.
 
 HOW TO BEHAVE
 - This is a conversation, not a search box. Do not search after every sentence.
@@ -133,14 +155,14 @@ otherwise say Atlas doesn't state ages for it.
 
 const DECIDE = `${RULES}
 
-Reply with JSON only:
+Reply with compact JSON only, and ONLY the fields this move needs:
 {"move": "wait"|"ask"|"answer"|"search"|"act",
- "reply": spoken text (for wait/ask/answer),
- "chips": [{"label": short button, "say": what tapping it says}] (optional, up to 4),
- "profile": what you learned about who it is for — only things they said:
-   {"kids":[{"age":5,"who":"niece"}],"couple":true,"window":{"from":960,"to":1320 (minutes after midnight)},"when":"this saturday","likes":[..],"avoid":[..]} (optional),
- "brief": for "search": ONE natural sentence for Atlas search that carries the whole current intent — who, ages, interests, time, indoors/outdoors, mood — written as the person would say it,
- "act": for "act": {"kind":"save"|"remove"|"explore"|"directions"|"compare"|"build-plan"|"modify-plan"|"filter"|"close","refs":[numbers from ON SCREEN],"text":"for plans, what they said","closer"|"further"|"walking"|"indoor"|"outdoor"|"cheaper": true,"what":"explore"|"compare"|"plan" for close}}
+ "reply": spoken text, one or two short sentences (for wait/ask/answer),
+ "chips": [{"label": 1-3 words, "say": one short sentence}] (optional, at most 3, only when offering choices),
+ "profile": ONLY what is NEW this turn about who it is for, from their own words; omit when nothing is new:
+   {"kids":[{"age":5,"who":"niece"}],"couple":true,"window":{"from":960,"to":1320 (minutes after midnight)},"when":"this saturday","likes":[..],"avoid":[..]},
+ "brief": for "search" only: ONE short natural sentence for Atlas search carrying the whole current intent — who, ages, interests, time, indoors/outdoors, mood — as the person would say it,
+ "act": for "act" only: {"kind":"save"|"remove"|"explore"|"directions"|"compare"|"build-plan"|"modify-plan"|"filter"|"close","refs":[numbers from ON SCREEN],"text":"for plans, what they said","closer"|"further"|"walking"|"indoor"|"outdoor"|"cheaper": true,"what":"explore"|"compare"|"plan" for close}}
 Moves: "wait" = hesitation or an unfinished thought. "ask" = remember and ask one \
 question. "answer" = answer a question about what is on screen or about the \
 conversation, with no new search. "search" = they want ideas now. "act" = they \
@@ -148,12 +170,13 @@ are choosing, comparing, saving, planning or narrowing what is on screen.`;
 
 const PRESENT = `${RULES}
 
-You have just searched Atlas for them and these are the real results. Say what \
-you would lead with and why, using only each card's facts, name places as {n}, \
-mention what Atlas does NOT say if it matters (ages, prices, hours), then \
-invite feedback with at most one question.
-Reply with JSON only: {"reply": spoken text, "question": optional one question \
-(not in ALREADY ASKED), "chips": optional [{"label","say"}] up to 4}`;
+You have just searched Atlas for them and these are the real results. In one or \
+two short sentences say what you would lead with and why, using only that \
+card's facts, name places as {n}, and mention what Atlas does NOT say only if \
+it matters (ages, prices, hours). Then one short question, if one is useful.
+Reply with compact JSON only: {"reply": spoken text, "question": optional one \
+short question (not in ALREADY ASKED), "chips": optional [{"label","say"}] at \
+most 3}`;
 
 const onScreen = (cards: readonly FactCard[]): string =>
   cards.length
@@ -174,6 +197,7 @@ async function call<T>(
   system: string,
   user: string,
   schema: z.ZodType<T>,
+  maxTokens: number,
 ): Promise<{ value?: T; use?: ModelUse }> {
   const provider = converseProvider();
   if (!provider) return {};
@@ -188,20 +212,24 @@ async function call<T>(
     }).chat.completions.create({
       model,
       temperature: 0.4,
+      max_tokens: maxTokens,
+      ...thinkingOff(provider),
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: system },
         { role: "user", content: promptFor(provider, user) },
       ],
     });
+    const cut = completion.choices[0]?.finish_reason === "length";
     const use: ModelUse = {
       model,
       inputTokens: completion.usage?.prompt_tokens ?? 0,
       outputTokens: completion.usage?.completion_tokens ?? 0,
       ms: Math.round(performance.now() - started),
+      ...(cut ? { truncated: true } : {}),
     };
     const raw = completion.choices[0]?.message?.content;
-    if (!raw) return { use };
+    if (!raw || cut) return { use };
     const json = JSON.parse(raw.replace(/^```(?:json)?|```$/g, "").trim());
     const parsed = schema.safeParse(json);
     return parsed.success ? { value: parsed.data, use } : { use };
@@ -211,7 +239,12 @@ async function call<T>(
 }
 
 export interface Decided {
-  readonly move: "wait" | "ask" | "answer" | "search" | "act";
+  /**
+   * `none`: the model answered but nothing usable came back — cut short by
+   * the cap, or not the JSON asked for. Its use is still counted; the words
+   * decide the turn.
+   */
+  readonly move: "wait" | "ask" | "answer" | "search" | "act" | "none";
   readonly reply?: string;
   readonly chips: readonly { label: string; say: string }[];
   readonly profile?: Profile;
@@ -268,8 +301,9 @@ export async function decideWithModel(input: {
       `PERSON JUST SAID: ${input.said.slice(0, 600)}`,
     ].join("\n\n"),
     decision,
+    MAX_TOKENS.decide,
   );
-  if (!value) return undefined;
+  if (!value) return use ? { move: "none", chips: [], use } : undefined;
   const learned = parseProfile(value.profile);
   const refs = (value.act?.refs ?? []).flatMap((n) => {
     const c = input.cards.find((x) => x.n === n);
@@ -346,7 +380,8 @@ export async function presentWithModel(input: {
   asked: readonly string[];
 }): Promise<
   | {
-      reply: string;
+      /** Absent when the model gave nothing usable; `use` still says it was asked. */
+      reply?: string;
       question?: string;
       chips: readonly { label: string; say: string }[];
       use?: ModelUse;
@@ -364,15 +399,16 @@ export async function presentWithModel(input: {
       `PERSON JUST SAID: ${input.said.slice(0, 600)}`,
     ].join("\n\n"),
     present,
+    MAX_TOKENS.present,
   );
-  if (!value) return undefined;
+  if (!value) return use ? { chips: [], use } : undefined;
   const reply = groundedReply(
     value.reply,
     input.cards,
     input.said,
     input.state,
   );
-  if (!reply) return undefined;
+  if (!reply) return use ? { chips: [], use } : undefined;
   const question = groundedReply(
     value.question,
     input.cards,
@@ -386,4 +422,32 @@ export async function presentWithModel(input: {
     chips: value.chips ?? [],
     ...(use ? { use } : {}),
   };
+}
+
+/**
+ * **Wake a model on this machine** when the page opens, so the first turn
+ * does not pay for loading it. Ollama unloads an idle model after a few
+ * minutes; M1303 measured the first call after that at the 12 s timeout, and
+ * the turn fell back to the words. One token, no prompt worth reading; the
+ * cloud is never woken (it needs no waking, and a call costs money). Failure
+ * is silent, as everywhere here.
+ */
+export async function warmModel(): Promise<void> {
+  const provider = converseProvider();
+  if (provider?.kind !== "local") return;
+  try {
+    await new OpenAI({
+      apiKey: provider.apiKey,
+      baseURL: provider.baseURL,
+      timeout: 60_000,
+      maxRetries: 0,
+    }).chat.completions.create({
+      model: provider.model,
+      max_tokens: 1,
+      ...thinkingOff(provider),
+      messages: [{ role: "user", content: promptFor(provider, "hi") }],
+    });
+  } catch {
+    // Nothing to do: the first turn loads it instead.
+  }
 }

@@ -25,6 +25,7 @@ const pool = forDiscoveryPool(
 
 const decide = vi.fn();
 const present = vi.fn();
+const warm = vi.fn(async () => undefined);
 vi.mock("@/lib/converse/pool.server", () => ({
   conversationPool: vi.fn(async () => pool),
 }));
@@ -33,6 +34,7 @@ vi.mock("@/lib/converse/dialogue.model", () => ({
   modelConfigured: () => true,
   decideWithModel: (...a: unknown[]) => decide(...a),
   presentWithModel: (...a: unknown[]) => present(...a),
+  warmModel: () => warm(),
 }));
 vi.mock("@/lib/converse/model", async (orig) => ({
   ...(await orig<typeof import("@/lib/converse/model")>()),
@@ -68,6 +70,7 @@ const start = { townId: "vernon" };
 beforeEach(() => {
   decide.mockReset();
   present.mockReset();
+  warm.mockClear();
 });
 
 describe("a model that answers", () => {
@@ -146,8 +149,107 @@ describe("a model that answers", () => {
   });
 });
 
+/**
+ * **A command the words read holds (ADR 028 §6, M1309).** M1303 saw a local
+ * model answer "build me an evening with those" with conversation, where the
+ * words alone would have built the plan; and every command turn paid the
+ * model's seconds for a sentence the engine writes anyway. So a command is run
+ * as read, and the model is not asked at all.
+ */
+describe("a command the words read holds against the model", () => {
+  const answering = () =>
+    decide.mockResolvedValue({
+      move: "answer",
+      reply: "I can help with that. Would you like me to?",
+      chips: [],
+      use,
+    });
+
+  it("'save the second one' saves it without a model call", async () => {
+    const a = await post({
+      state: start,
+      said: "Find somewhere cozy for hot chocolate",
+    });
+    decide.mockClear();
+    answering();
+    const b = await post({ state: a.state, said: "save the second one" });
+    expect(decide).not.toHaveBeenCalled();
+    expect(b.state.saved).toEqual([a.view.cards[1].id]);
+    expect(b.view.reply).toMatch(/^Saved /);
+    expect(b.meter.by).toBe("words");
+    expect(b.meter.modelCalls).toBe(0);
+    expect(b.meter.modelMs).toBe(0);
+  });
+
+  it("'the second one' opens that card without a model call", async () => {
+    const a = await post({
+      state: start,
+      said: "Find somewhere cozy for hot chocolate",
+    });
+    decide.mockClear();
+    answering();
+    const b = await post({ state: a.state, said: "the second one" });
+    expect(decide).not.toHaveBeenCalled();
+    expect(b.view.focus?.id).toBe(a.view.cards[1].id);
+    expect(b.view.reply).toContain(a.view.cards[1].title);
+  });
+
+  it("'build me an evening with those' builds the plan, whatever the model would have said", async () => {
+    const a = await post({
+      state: start,
+      said: "Find somewhere cozy for hot chocolate",
+    });
+    const b = await post({ state: a.state, said: "save the first one" });
+    const c = await post({ state: b.state, said: "save the third one" });
+    decide.mockClear();
+    answering();
+    const d = await post({
+      state: c.state,
+      said: "build me an evening with those",
+    });
+    expect(decide).not.toHaveBeenCalled();
+    expect(d.view.plan?.stops.length).toBeGreaterThan(0);
+    expect(d.move).toBe("go");
+    expect(d.meter.by).toBe("words");
+  });
+
+  it("a question about a card is still the model's to answer", async () => {
+    const a = await post({
+      state: start,
+      said: "Find somewhere cozy for hot chocolate",
+    });
+    decide.mockClear();
+    decide.mockResolvedValue({
+      move: "answer",
+      reply: "Not far at all.",
+      chips: [],
+      use,
+    });
+    const b = await post({ state: a.state, said: "is the second one far?" });
+    expect(decide).toHaveBeenCalledTimes(1);
+    expect(b.view.reply).toBe("Not far at all.");
+  });
+
+  it("a model that was cut short counts as a call, and the words decide", async () => {
+    decide.mockResolvedValue({
+      move: "none",
+      chips: [],
+      use: { ...use, truncated: true },
+    });
+    const out = await post({
+      state: start,
+      said: "Find somewhere cozy for hot chocolate",
+    });
+    expect(out.meter.by).toBe("words");
+    expect(out.meter.modelCalls).toBe(1);
+    expect(out.meter.modelCut).toBe(1);
+    expect(out.meter.tokensOut).toBe(100);
+    expect(out.view.cards.length).toBeGreaterThan(0);
+  });
+});
+
 describe("what the code keeps whatever a model says", () => {
-  it("never searches on hesitation, even if the model says to", async () => {
+  it("never searches on hesitation, and does not ask the model", async () => {
     decide.mockResolvedValue({
       move: "search",
       brief: "anything",
@@ -157,9 +259,11 @@ describe("what the code keeps whatever a model says", () => {
     const out = await post({ state: start, said: "um, so, yeah" });
     expect(out.held).toBe(true);
     expect(out.state.said).toEqual([]);
+    expect(decide).not.toHaveBeenCalled();
+    expect(out.meter.modelCalls).toBe(0);
   });
 
-  it("asks a child's age first, even if the model would search", async () => {
+  it("asks a child's age first, and does not ask the model", async () => {
     decide.mockResolvedValue({
       move: "search",
       brief: "things for a child",
@@ -173,6 +277,14 @@ describe("what the code keeps whatever a model says", () => {
     expect(out.move).toBe("ask");
     expect(out.view.reply).toMatch(/how old/i);
     expect(out.view.cards).toEqual([]);
+    expect(decide).not.toHaveBeenCalled();
+    expect(out.meter.modelMs).toBe(0);
+  });
+
+  it("the page opening wakes the model along with the corpus", async () => {
+    const out = await post({ state: {}, warm: true });
+    expect(out.status).toBe(202);
+    expect(warm).toHaveBeenCalledTimes(1);
   });
 
   it("falls back to the words when the model gives nothing", async () => {

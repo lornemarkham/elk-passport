@@ -195,6 +195,16 @@ const PARTY_WORDS: readonly (readonly [Party, RegExp])[] = [
   ["solo", /\bsolo\b|\balone\b|\bby myself\b|\bjust me\b|\bon my own\b/],
 ];
 
+/**
+ * **"Cheap" and "a small budget" are not free.** Free is `$0` (`asksForFree`).
+ * A modest budget with no figure said is a planning ceiling of this much for
+ * the whole group, and it is said back on screen as a number so it can be
+ * changed. Hypothesis: the figure is a starting point, not a measured price.
+ */
+const MODEST_BUDGET =
+  /\bcheap\b|\b(?:small|tight|low|limited|modest)\s+budget\b|\bbudget\s+is\s+(?:small|tight|low)\b|\bon a budget\b/;
+const MODEST_BUDGET_DOLLARS = 40;
+
 const partyIn = (text: string): Party | undefined =>
   PARTY_WORDS.find(([, pattern]) => pattern.test(text))?.[0];
 
@@ -255,6 +265,23 @@ export const homeIn = (text: string): number | undefined => {
 };
 
 const ceilQuarter = (minutes: number) => Math.ceil(minutes / 15) * 15;
+
+/**
+ * **"Home by 8" after a 3 pm start is 8 pm.** A return time said without am
+ * or pm is read as morning by `clockFrom`; where that would put home before
+ * the start, it is the same day's evening instead. A time that already works
+ * (`from 9 to 11`) is left as said.
+ */
+const homeAfterStart = (
+  homeBy: number | undefined,
+  startAt: number | undefined,
+): number | undefined =>
+  homeBy !== undefined &&
+  startAt !== undefined &&
+  homeBy <= startAt &&
+  homeBy + 12 * 60 < 24 * 60
+    ? homeBy + 12 * 60
+    : homeBy;
 
 /**
  * **Things nobody here can check, heard and handed back.**
@@ -380,12 +407,13 @@ export function readBrief(
             : 0,
         )
       : typedStart;
+  const homeAt = homeAfterStart(homeBy, startAt);
   const windowHours =
     startAt !== undefined &&
-    homeBy !== undefined &&
-    homeBy > startAt &&
+    homeAt !== undefined &&
+    homeAt > startAt &&
     !startFromWhen
-      ? Math.round(((homeBy - startAt) / 60) * 4) / 4
+      ? Math.round(((homeAt - startAt) / 60) * 4) / 4
       : undefined;
 
   const hours =
@@ -404,7 +432,8 @@ export function readBrief(
   const budget =
     (budgetMatch?.[1] ? Number(budgetMatch[1]) : undefined) ??
     numberBefore(text, /dollars?/) ??
-    (asksForFree(text) || /\bcheap\b/.test(text) ? 0 : undefined) ??
+    (asksForFree(text) ? 0 : undefined) ??
+    (MODEST_BUDGET.test(text) ? MODEST_BUDGET_DOLLARS : undefined) ??
     fallback.budget;
 
   // **A number, or nothing.** "with a kid" is not an age, and guessing five
@@ -482,7 +511,7 @@ export function readBrief(
         : {}),
     ...(party ? { party } : {}),
     ...(startAt !== undefined ? { startAt } : {}),
-    ...(homeBy !== undefined ? { homeBy } : {}),
+    ...(homeAt !== undefined ? { homeBy: homeAt } : {}),
     ...(startsNow ? { startsNow: true } : {}),
     ...(avoid.length > 0 ? { avoid } : {}),
     ...(cautions.length > 0 ? { cautions } : {}),
@@ -531,9 +560,14 @@ export function reviseBrief(
     next = { ...next, childAge: age, party: next.party ?? "family" };
   }
 
-  if (/cheap|less money|budget|afford/.test(text)) {
+  if (
+    /cheap|less money|budget|afford/.test(text) &&
+    !MODEST_BUDGET.test(text)
+  ) {
     const now = next.budget ?? 60;
     next = { ...next, budget: Math.max(0, Math.round(now / 2)) };
+  } else if (MODEST_BUDGET.test(text)) {
+    next = { ...next, budget: MODEST_BUDGET_DOLLARS };
   }
   const money = text.match(/\$\s*(\d+(?:\.\d+)?)/)?.[1];
   if (money) next = { ...next, budget: Number(money) };
@@ -574,9 +608,13 @@ export function reviseBrief(
 
   // **Time.** A new number of hours, a new window, or simply shorter/longer.
   const hours = hoursIn(text);
-  const homeBy = homeIn(text);
+  const homeSaid = homeIn(text);
   const startAt = startIn(text);
   if (startAt !== undefined) next = { ...next, startAt, startsNow: undefined };
+  const homeBy =
+    homeSaid === undefined
+      ? undefined
+      : homeAfterStart(homeSaid, next.startAt ?? context.nowMinutes);
   if (homeBy !== undefined) {
     next = { ...next, homeBy };
     if (next.startAt === undefined && context.nowMinutes !== undefined) {

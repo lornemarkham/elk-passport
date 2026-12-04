@@ -406,12 +406,20 @@ test.describe("the account page is reachable from October and gives October back
     page,
   }) => {
     await page.goto("/account?next=%2Foctober%2Fdiscover");
-    const invite = page.getByRole("link", { name: /sign in/i }).first();
+    // The global header (40c51bb) also offers Sign in, pointing back at the
+    // page it is on. The page itself invites twice — October's own bar and
+    // the card — and every invitation on the page must keep October.
+    const invites = page
+      .getByRole("main")
+      .getByRole("link", { name: /sign in/i });
+    expect(await invites.count()).toBeGreaterThan(0);
     // Auth returns to the account page, which still knows where October was.
-    await expect(invite).toHaveAttribute(
-      "href",
-      /\/auth\?next=.*october.*discover/,
-    );
+    for (const invite of await invites.all()) {
+      await expect(invite).toHaveAttribute(
+        "href",
+        /\/auth\?next=.*october.*discover/,
+      );
+    }
   });
 
   test("October's bar hands the account page the path, not a bare link", async ({

@@ -184,6 +184,59 @@ and a React hydration error (#418), which are outside this Lab.
   runtime, so the server and the browser agree on "Tomorrow" and React no
   longer throws the cards away (#418).
 
+### Continued (M1303, 2026-12-01)
+
+- **The browser suite is green on a warm production build: 20 of 20**
+  (`E2E_ATLAS=1 E2E_PORT=3120 npx playwright test e2e/labs-talk.spec.ts
+--workers=2`, Atlas stand-in serving the production corpus of 2026-11-28).
+  The 13 failures M1261 saw were not the page's: the route allows one client
+  40 turns a minute, the whole suite arrived from `127.0.0.1` in parallel,
+  and every "timed out" assertion was waiting on a turn the route had
+  answered `429`. Each test now speaks from its own `x-forwarded-for`
+  address (the header the route reads behind Vercel), so each is held to the
+  limit one person meets. Nothing in the page or the route changed.
+- **Turn latency, measured on the real path.** Production, warm, no model
+  (`gohaveaday.com`, 2026-12-01): a search turn answers in 0.29–0.54 s
+  round trip, 34 ms of it on the server. A **cold** per-age Atlas read is
+  still 12.3 s (`childAge=7`, `atlasMs: 12316`): Atlas's to make faster
+  (M1245). The cloud model path cannot be timed until `OPENAI_API_KEY` is
+  set in Vercel; its floor is the figure above plus the model's own time.
+- **Local model (`CONVERSE_PROVIDER=local`, `qwen3:14b`, Ollama on an RTX
+  5080), production build on Metatron, seven-turn conversation, twice:**
+  pointing and answering turns ("the second one", "is it far?", "save
+  that") take 2.0–3.4 s, almost all of it the model (`modelMs`); turns that
+  make the model write a presentation or a plan take 5–16 s; the very
+  first call after Ollama has been idle hits the 12 s dialogue timeout
+  (`OPENAI_CONVERSE_TIMEOUT_MS`) and the turn falls back to the words. The
+  under-2 s target is not met locally; the time is generation, so it needs
+  a shorter reply contract or streaming, not a model swap (M1261 found 8B
+  no faster).
+- **Seen, not changed:** with the local model, "build me an evening with
+  those" was answered as conversation ("I can help build an evening plan.
+  Would you like…") instead of building the plan the words alone would
+  have built. The model's `answer` move outranks a definite command the
+  words already read. Whether a read command should hold against the model
+  is a question for ADR 028, recorded there as open.
+
+### Continued (M1309, 2026-12-01)
+
+- **Production `df1cf61` verified:** `/badminton` registers its Service Worker
+  at scope `/badminton` from `/badminton-sw.js` with no console error, at
+  1280 and 390 (`~/scratch/m1303/sw-check.mjs https://gohaveaday.com`).
+- **ADR 028 §6 decided:** a command the words read runs without a model;
+  hesitation and the age question are not sent to one either.
+- **Local turn time cut to under 2 s on every turn** of M1303's seven-turn
+  conversation (12.2–16.3 s → 1.2 s on the first search; commands 2.5–8.5 s →
+  under 0.12 s; answers 1.9–5.0 s → 0.5–0.9 s). Three causes, measured with
+  Ollama's own timing and each fixed: hidden thinking (the request now says
+  `reasoning_effort: "none"`; the `/no_think` prompt switch is ignored by
+  Ollama 0.34), a long reply contract (one or two sentences, only the fields
+  a move needs, capped at 280 / 200 tokens), and model calls on turns where
+  the answer could not count. Details and the before/after table: [`CONVERSATION.md`](CONVERSATION.md),
+  _Turn time, measured and cut_.
+- The meter now shows tokens in and out per turn, and how many replies the
+  cap cut short.
+
 ## Honest limits
 
 - Atlas holds almost no prices or menus; "cheaper" can only prefer places

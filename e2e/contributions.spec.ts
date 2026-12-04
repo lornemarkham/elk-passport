@@ -51,9 +51,9 @@ test("1. on Christmas, a stop is suggested in well under a minute, no account", 
   await open.click();
   const sheet = page.getByTestId("suggest-sheet");
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(
-    "Suggest a Stop",
-  );
+  // One Suggest sheet for every experience (M1005): Christmas's door says
+  // "+ Suggest a Stop", the sheet it opens says "Suggest" on every experience.
+  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText("Suggest");
   await page.getByTestId("suggest-name").fill(NAME);
   await page.getByTestId("suggest-cat-restaurant").click();
   await page.getByTestId("suggest-location").fill("SilverStar village centre");
