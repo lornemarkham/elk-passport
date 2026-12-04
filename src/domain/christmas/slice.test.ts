@@ -6,7 +6,13 @@ import type { DiscoveryCandidate } from "@/lib/data/types";
 import { townById } from "@/domain/discovery/towns";
 import { DISTANCES, findsIn } from "./discover";
 import { diningNear } from "./nearby";
-import { christmasSlice, READING_KM, SLICE_KM, sliceKey } from "./slice";
+import {
+  christmasSlice,
+  READING_KM,
+  SLICE_KM,
+  sliceKey,
+  tonightKey,
+} from "./slice";
 
 /**
  * **The slice the Christmas page shares changes nothing it shows** (M1225):
@@ -101,5 +107,51 @@ describe("sliceKey", () => {
 
   it("reads Atlas's distances once per town, at the smallest radius", () => {
     expect(READING_KM).toBe(Math.min(...DISTANCES));
+  });
+});
+
+describe("tonightKey", () => {
+  const today = "2026-12-04";
+
+  it("is the key the Tonight choice asks for, from the page that has no day", () => {
+    // The page as it opens, and the same town after "Tonight" then 10 km.
+    const tonight = sliceKey({
+      at: "vernon",
+      km: 10,
+      ages: [],
+      from: today,
+      to: today,
+    });
+    expect(tonightKey({ at: "vernon", km: 30, ages: [] }, today)).toEqual(
+      tonight,
+    );
+    // A weekend asks no day, so it warms tonight's too.
+    expect(
+      tonightKey(
+        {
+          at: "vernon",
+          km: 30,
+          ages: [],
+          from: "2026-12-05",
+          to: "2026-12-06",
+        },
+        today,
+      ),
+    ).toEqual(tonight);
+  });
+
+  it("keeps the ages the page was asked with", () => {
+    expect(tonightKey({ at: "vernon", km: 30, ages: [7, 4] }, today)).toEqual(
+      sliceKey({ at: "vernon", km: 30, ages: [4], from: today, to: today }),
+    );
+  });
+
+  it("warms nothing when the page is already tonight", () => {
+    expect(
+      tonightKey(
+        { at: "vernon", km: 10, ages: [], from: today, to: today },
+        today,
+      ),
+    ).toBeNull();
   });
 });

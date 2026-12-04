@@ -71,3 +71,20 @@ export function sliceKey(
     ...(day ? { from: day } : {}),
   };
 }
+
+/**
+ * **The slice Tonight will ask for, while the page answers something else**
+ * (QA-67a9ff718cdd58b6). A single day is its own Atlas read, so the first
+ * "Tonight" of the day in a town waited ~20 s cold on production, longer than
+ * a customer (or the journey robot's 15 s) waits; the address never changed
+ * and the page went on showing every date. The page warms this key in the
+ * background while it answers the undated ask, so the choice is already
+ * held when it is made. Nothing to warm when the ask is already today.
+ */
+export function tonightKey(
+  ask: Pick<Ask, "at" | "km" | "ages" | "from" | "to">,
+  today: string,
+): ReturnType<typeof sliceKey> | null {
+  const key = sliceKey({ ...ask, from: today, to: today });
+  return sliceKey(ask).from === today ? null : key;
+}
