@@ -63,6 +63,16 @@ To put these somewhere better than `vercel logs`, add a Sentry DSN and replace
 `deliver()` in `src/lib/observability/report.ts`. Nothing that calls
 `reportError` has to change.
 
+If the guardian's smoke check says a page "timed out", time it cold and warm
+the way the guardian reads it (25 s of silence fails; one retry):
+
+```bash
+node scripts/probe/cold-warm.mjs https://www.iamoctober.com/ 3 October
+```
+
+`gap` is the longest silence, first byte included; that is the number against
+the 25 s threshold.
+
 ## Where configuration lives
 
 | Thing                    | Where                                                   | Gotcha                                                                                          |
