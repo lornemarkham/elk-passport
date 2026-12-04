@@ -352,6 +352,19 @@ export const NOT_AN_OUTING =
 
 /** How far "worth the drive" reaches: at least this, or twice the radius. */
 export const DRIVE_REACH_KM = 100;
+/**
+ * **A time budget bounds the drive** (customer QA M1401): someone with two
+ * hours should not be offered an hour's drive each way. Beyond the radius
+ * they chose, "worth the drive" reaches only as far as a quarter of their
+ * time allows each way, at about a kilometre a minute straight-line (roads
+ * wind). The radius they chose is still theirs; only the extra offer shrinks.
+ */
+export const DRIVE_KM_PER_MINUTE = 1;
+export function driveReachKm(ask: Pick<Ask, "km" | "hours">): number {
+  const reach = Math.max(DRIVE_REACH_KM, ask.km * 2);
+  if (!ask.hours) return reach;
+  return Math.min(reach, ((ask.hours * 60) / 4) * DRIVE_KM_PER_MINUTE);
+}
 /** Cards on the "worth the drive" shelf. A few, not a second directory. */
 const DRIVE_SHELF = 6;
 
@@ -656,7 +669,7 @@ export function answer(
     const inTownOnly = shelf(
       kept.filter((f) => townOnly(f) && f.km !== undefined && f.km <= ask.km),
     );
-    const reach = Math.max(DRIVE_REACH_KM, ask.km * 2);
+    const reach = driveReachKm(ask);
     const near = shelf(kept.filter(inside));
     const drive = shelf(
       kept.filter(

@@ -2,6 +2,7 @@ import {
   answer,
   availableFor,
   DRIVE_REACH_KM,
+  driveReachKm,
   DRIVE_THEMES,
   hasPicture,
   IDENTITY,
@@ -189,11 +190,18 @@ export function finderData(
   if (dated) {
     const inside = ids(near);
     // Confirmed for the same days, a little further out — offered, never
-    // folded into "near".
+    // folded into "near". A time budget bounds it like the drive shelf.
+    const reach = Math.min(
+      Math.max(FURTHER_KM, ask.km * 2),
+      driveReachKm({ ...ask, km: 0 }),
+    );
     further = (
-      answer(finds, { ...all, km: Math.max(FURTHER_KM, ask.km * 2) }, context)
-        .shelves.find((s) => s.id === "near")
-        ?.finds.filter((f) => !inside.has(f.experience.id)) ?? []
+      (reach > ask.km
+        ? answer(finds, { ...all, km: reach }, context).shelves.find(
+            (s) => s.id === "near",
+          )
+        : undefined
+      )?.finds.filter((f) => !inside.has(f.experience.id)) ?? []
     )
       .slice()
       .sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity))

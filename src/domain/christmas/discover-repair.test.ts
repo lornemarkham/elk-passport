@@ -343,6 +343,33 @@ describe("WHERE and HOW FAR", () => {
     const wide = answer(finds, readAsk({ at: "vernon", km: "50" }));
     expect(wide.shelves.map((s) => s.id)).toEqual(["near"]);
   });
+
+  it("keeps worth the drive within a quarter of a stated time budget each way (QA M1401)", () => {
+    // QA-c24a19ad5c94ad1e and kin: out on a phone with two hours, within
+    // 20 km of Vernon, offered light-ups 55–90 km away on "worth the drive".
+    const lit = event("2026-11-28T01:00:00Z", "2026-12-31T06:00:00Z");
+    const finds = findsIn(
+      [28, 55, 65, 80, 90].map((k) =>
+        near("vernon", k, {
+          id: `k${k}`,
+          title: `Holiday Light Up ${k}`,
+          ...lit,
+        }),
+      ),
+      TODAY,
+    );
+    const drive = (q: Record<string, string>) =>
+      answer(finds, readAsk({ at: "vernon", km: "20", ...q }))
+        .shelves.find((s) => s.id === "drive")
+        ?.finds.map((f) => f.experience.id);
+    expect(drive({})).toEqual(["k28", "k55", "k65", "k80", "k90"]);
+    // Two hours: 30 min each way, about 30 km.
+    expect(drive({ hours: "2" })).toEqual(["k28"]);
+    // Eight hours: the usual 100 km reach.
+    expect(drive({ hours: "8" })).toEqual(drive({}));
+    // One hour: nothing beyond the 20 km they chose.
+    expect(drive({ hours: "1" })).toBeUndefined();
+  });
 });
 
 describe("one card for one thing", () => {
