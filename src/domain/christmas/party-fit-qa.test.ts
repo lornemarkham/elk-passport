@@ -90,3 +90,22 @@ describe("featured events answering a free weekend ask", () => {
     expect(f.star?.title).toBe("Bethlehem Star");
   });
 });
+
+describe("featured events told to a couple (QA-ca6553f73d9e1e7d)", () => {
+  const now = new Date("2026-12-05T18:00:00-08:00");
+  const ask = { at: "vernon", km: 60, themes: [] as never[] };
+  const blurb = (extra: object) =>
+    featuredFor(now, { ...ask, ...extra }).tonight.find((e) =>
+      e.title.includes("Light Up"),
+    )?.blurb;
+  it("keeps SilverStar Light Up for a couple, without the Santa photos", () => {
+    const b = blurb({ party: "couple", ages: [] });
+    expect(b).toBeDefined();
+    expect(b).not.toMatch(/santa/i);
+    expect(b).toMatch(/fireworks/i);
+  });
+  it("still tells a family about the Santa photos", () => {
+    expect(blurb({ party: "family", ages: [5] })).toMatch(/santa photos/i);
+    expect(blurb({ party: "couple", ages: [5] })).toMatch(/santa photos/i);
+  });
+});
