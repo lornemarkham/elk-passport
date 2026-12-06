@@ -12,6 +12,8 @@ import {
   type ThemeId,
 } from "./themes";
 import { distanceKm } from "@/lib/environment/geo";
+import { ZONE } from "@/domain/experience/eventTime";
+import { legalFormatter } from "@/domain/experience/legalTime";
 import {
   isWhenChoice,
   presetDates,
@@ -408,10 +410,62 @@ export function availableFor(
   return "maybe";
 }
 
+const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const DAY_HOURS =
+  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\s*,?\s+(?:\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?\s*)?[-–—]\s*(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/gi;
+const localParts = legalFormatter("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: ZONE,
+});
+
+/**
+ * **Today's own hours are over** — a multi-day event ("Dec 5, 10:00am-6:00pm
+ * and Dec 6, 10:00am-5:00pm") holds one interval from the first open to the
+ * last close, so Atlas reads it "on" all of the first evening. The hours the
+ * publisher stated for today say otherwise (QA-18edef55c7767fc8: a gift sale
+ * offered for tonight at 19:04). Only a stated end for today's own date
+ * counts; nothing is inferred.
+ */
+function todaysHoursOver(e: Experience, now: Date): boolean {
+  const p = Object.fromEntries(
+    localParts.formatToParts(now).map((x) => [x.type, x.value]),
+  );
+  const month = Number(p.month);
+  const day = Number(p.day);
+  const minutes = Number(p.hour) * 60 + Number(p.minute);
+  const stated = [
+    ...(e.knowledge?.practical ?? [])
+      .filter((x) => /hours|when|schedule/i.test(x.label))
+      .map((x) => x.value),
+    ...(e.schedule?.statements ?? []).map((s) => s.text),
+  ];
+  let end: number | undefined;
+  for (const text of stated) {
+    for (const m of text.matchAll(DAY_HOURS)) {
+      if (
+        MONTHS.indexOf(m[1]!.toLowerCase()) + 1 !== month ||
+        Number(m[2]) !== day
+      )
+        continue;
+      let h = Number(m[3]) % 12;
+      if (m[5]!.toLowerCase() === "p") h += 12;
+      end = Math.max(end ?? 0, h * 60 + Number(m[4] ?? 0));
+    }
+  }
+  return end !== undefined && end <= minutes;
+}
+
 /** Over already: its own stated clock end has gone. */
 function finishedBy(f: Find, now: Date): boolean {
   const e = f.experience;
-  if (e.kind !== "Event" || e.timePrecision !== "minute") return false;
+  if (e.kind !== "Event") return false;
+  if (todaysHoursOver(e, now)) return true;
+  if (e.timePrecision !== "minute") return false;
   const end = e.endTime ?? undefined;
   return end !== undefined && Date.parse(end) < now.getTime();
 }

@@ -557,3 +557,39 @@ describe("one card, the thing's own picture (M1126)", () => {
     ).toBeUndefined();
   });
 });
+
+describe("QA-18edef55c7767fc8: a multi-day event whose hours for today are over", () => {
+  const sale = near("vernon", 1, {
+    id: "shoparama",
+    title: "Shoparama Holiday Gift Sale",
+    ...event("2026-12-05T18:00:00Z", "2026-12-07T01:00:00Z"),
+    schedule: {
+      stated: "unknown",
+      onDate: { date: "2026-12-05", reading: "on", basis: "event-interval" },
+    },
+    knowledge: {
+      practical: [
+        {
+          label: "Hours",
+          value: "Dec 5, 10:00am-6:00pm and Dec 6, 10:00am-5:00pm",
+        },
+      ],
+    },
+  });
+  const finds = findsIn([sale], "2026-12-05");
+  const run = (iso: string, today: string) =>
+    answer(finds, readAsk({ at: "vernon", when: "tonight" }, { today }), {
+      today,
+      now: new Date(iso),
+    });
+
+  it("is not offered for tonight at 19:04, after its 6:00pm close", () => {
+    const a = run("2026-12-06T03:04:00Z", "2026-12-05");
+    expect(a.total).toBe(0);
+    expect(a.removed).toMatchObject({ finished: 1 });
+  });
+
+  it("is still offered at 2:00pm, while it is open", () => {
+    expect(run("2026-12-05T22:00:00Z", "2026-12-05").total).toBe(1);
+  });
+});
