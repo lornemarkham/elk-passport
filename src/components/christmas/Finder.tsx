@@ -61,6 +61,7 @@ export function Finder({
   youngest,
   pinsOn,
   outage,
+  ageUnchecked,
   lights,
   evening,
   eveningFor = "day",
@@ -78,6 +79,11 @@ export function Finder({
   /** Community displays lit for the days: they count as Holiday lights. */
   readonly pinsOn: number;
   readonly outage: boolean;
+  /**
+   * Atlas's verdict for this age was not back in time: nothing here is set
+   * aside for it yet (QA-dca7ad3551639201).
+   */
+  readonly ageUnchecked?: number;
   /** The community map's displays, rendered by the server. */
   readonly lights?: ReactNode;
   /** Dinner open that evening (a single day asked), rendered by the server. */
@@ -193,6 +199,22 @@ export function Finder({
   return (
     <div className="space-y-8 sm:space-y-12" data-testid="finder">
       {outage && <AtlasDown />}
+      {ageUnchecked !== undefined && !outage && (
+        <p
+          role="status"
+          data-testid="age-unchecked"
+          className="rounded-[22px] bg-[#fdf3dc] p-4 text-base text-[#5c4210]"
+        >
+          Still checking the organisers&apos; age rules for a {ageUnchecked}
+          -year-old, so nothing below is set aside for age yet.{" "}
+          <Link
+            href={linkFor({})}
+            className="font-semibold underline underline-offset-2"
+          >
+            Check again
+          </Link>
+        </p>
+      )}
 
       {/* -------------------------------------------- nothing for this ask */}
       {empty && !outage && host && (

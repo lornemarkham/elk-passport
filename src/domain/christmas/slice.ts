@@ -88,3 +88,29 @@ export function tonightKey(
   const key = sliceKey({ ...ask, from: today, to: today });
   return sliceKey(ask).from === today ? null : key;
 }
+
+/**
+ * **The first answer if it is back in time, else another** (QA-dca7ad3551639201).
+ * `late` says which. The first read is never cancelled — its caller decides
+ * whether to keep it going — and its failure after the wait is swallowed
+ * here, so a late outage is never an unhandled rejection.
+ */
+export async function answerWithin<T>(
+  first: Promise<T>,
+  ms: number,
+  instead: () => Promise<T>,
+): Promise<{ readonly value: T; readonly late: boolean }> {
+  const LATE = Symbol("late");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const wait = new Promise<typeof LATE>((resolve) => {
+    timer = setTimeout(() => resolve(LATE), ms);
+  });
+  try {
+    const won = await Promise.race([first, wait]);
+    if (won !== LATE) return { value: won as T, late: false };
+  } finally {
+    clearTimeout(timer);
+  }
+  first.catch(() => undefined);
+  return { value: await instead(), late: true };
+}

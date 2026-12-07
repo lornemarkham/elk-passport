@@ -10,7 +10,7 @@
 //
 // Modes are switched at runtime so one server can play every failure:
 //   POST /__mode  {"candidates":"ok|empty|500|slow", "distance":"ok|500",
-//                  "legs":"ok|404|500|slow"}
+//                  "legs":"ok|404|500|slow", "age":"ok|cold"}
 //   GET  /__mode  → the current modes
 //
 // It also stands in for Atlas's candidate-source queue, the seam Passport's
@@ -32,7 +32,7 @@ const parsed = JSON.parse(
 const body = Array.isArray(parsed) ? parsed : parsed.candidates;
 const byId = new Map(body.map((c) => [c.id, c]));
 
-const modes = { candidates: "ok", distance: "ok", legs: "ok" };
+const modes = { candidates: "ok", distance: "ok", legs: "ok", age: "ok" };
 const queued = [];
 
 const km = (a, b) => {
@@ -101,6 +101,9 @@ createServer(async (req, res) => {
     // look at what the page is while it waits, short enough not to stall one.
     if (modes.candidates === "slow")
       await new Promise((r) => setTimeout(r, 4_000));
+    // A cold age: production measured 23–29 s for a first ?childAge= read.
+    if (modes.age === "cold" && url.searchParams.has("childAge"))
+      await new Promise((r) => setTimeout(r, 20_000));
     const lat = Number(url.searchParams.get("lat"));
     const lng = Number(url.searchParams.get("lng"));
     const within = Number(url.searchParams.get("withinKm"));

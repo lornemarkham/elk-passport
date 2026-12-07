@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { candidateToExperience } from "@/domain/experience/atlasMapper";
 import type { DiscoveryCandidate } from "@/lib/data/types";
 import { townById } from "@/domain/discovery/towns";
 import { DISTANCES, findsIn } from "./discover";
 import { diningNear } from "./nearby";
 import {
+  answerWithin,
   christmasSlice,
   READING_KM,
   SLICE_KM,
@@ -153,5 +154,57 @@ describe("tonightKey", () => {
         today,
       ),
     ).toBeNull();
+  });
+});
+
+/**
+ * **A cold age is not waited on past a bound** (QA-dca7ad3551639201): the
+ * family's ages, free and two hours sat unapplied for the 23–29 s a first
+ * age read takes on production.
+ */
+describe("answerWithin", () => {
+  it("keeps the first answer when it is back in time", async () => {
+    const instead = vi.fn(async () => "instead");
+    await expect(
+      answerWithin(Promise.resolve("first"), 50, instead),
+    ).resolves.toEqual({ value: "first", late: false });
+    expect(instead).not.toHaveBeenCalled();
+  });
+
+  it("answers with the other read once the wait is over", async () => {
+    vi.useFakeTimers();
+    try {
+      let finish!: (v: string) => void;
+      const first = new Promise<string>((r) => (finish = r));
+      const result = answerWithin(first, 6_000, async () => "ageless");
+      await vi.advanceTimersByTimeAsync(6_000);
+      await expect(result).resolves.toEqual({ value: "ageless", late: true });
+      // The first read is left to finish (and be kept) by its caller.
+      finish("aged");
+      await expect(first).resolves.toBe("aged");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never leaves a late failure unhandled", async () => {
+    vi.useFakeTimers();
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      let fail!: (e: Error) => void;
+      const first = new Promise<string>((_, j) => (fail = j));
+      const result = answerWithin(first, 10, async () => "ageless");
+      await vi.advanceTimersByTimeAsync(10);
+      await expect(result).resolves.toMatchObject({ late: true });
+      fail(new Error("atlas down"));
+      await vi.advanceTimersByTimeAsync(0);
+      vi.useRealTimers();
+      await new Promise((r) => setTimeout(r, 10));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      process.off("unhandledRejection", unhandled);
+    }
   });
 });
