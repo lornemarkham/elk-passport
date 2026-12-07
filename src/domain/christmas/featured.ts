@@ -26,6 +26,8 @@ export interface FeaturedEvent {
   readonly title: string;
   /** One honest sentence — what it is. */
   readonly blurb: string;
+  /** The same event told to a couple with no children: nothing aimed at kids. */
+  readonly adultsBlurb?: string;
   /** ISO instants with the Pacific offset. */
   readonly startsAt: string;
   readonly endsAt: string;
@@ -164,6 +166,8 @@ export const SILVERSTAR_LIGHT_UP: FeaturedEvent = {
   title: "SilverStar Annual Light Up",
   blurb:
     "The mountain village lights up for Christmas: artisan markets, light displays, roaming entertainers, Santa photos, fire spinners and fireworks.",
+  adultsBlurb:
+    "The mountain village lights up for Christmas: artisan markets, light displays, roaming entertainers, fire spinners and fireworks.",
   startsAt: at("2026-12-05", "15:30"),
   endsAt: at("2026-12-05", "19:45"),
   timeLabel: "Markets 3:30–7 PM · Light Up 4:30 PM · fireworks 7:15 PM",
@@ -316,6 +320,8 @@ export interface FeaturedAsk {
   readonly to?: string | undefined;
   readonly themes: readonly ThemeId[];
   readonly budget?: "any" | "free" | undefined;
+  readonly party?: string | undefined;
+  readonly ages?: readonly number[] | undefined;
 }
 
 /**
@@ -350,12 +356,17 @@ export function featuredMatches(e: FeaturedEvent, ask: FeaturedAsk): boolean {
 /** `featuredAt`, kept to what answers the ask. Empty lists hide their bands. */
 export function featuredFor(now: Date, ask: FeaturedAsk): FeaturedNow {
   const f = featuredAt(now);
+  // A couple out for the evening is told about the lights, music and
+  // fireworks, not the Santa photos (QA-ca6553f73d9e1e7d). Same event.
+  const adults = ask.party === "couple" && !ask.ages?.length;
+  const fit = (e: FeaturedEvent): FeaturedEvent =>
+    adults && e.adultsBlurb ? { ...e, blurb: e.adultsBlurb } : e;
   const keep = (l: readonly FeaturedEvent[]) =>
-    l.filter((e) => featuredMatches(e, ask));
+    l.filter((e) => featuredMatches(e, ask)).map(fit);
   return {
     tonight: keep(f.tonight),
     soon: keep(f.soon),
-    star: f.star && featuredMatches(f.star, ask) ? f.star : undefined,
+    star: f.star && featuredMatches(f.star, ask) ? fit(f.star) : undefined,
   };
 }
 

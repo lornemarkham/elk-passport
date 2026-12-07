@@ -44,7 +44,9 @@ import { lightsFor, viewer } from "../_server/lights";
 
 const answerFor = cache(async (key: string, today: string) => {
   const ask = JSON.parse(key) as Ask;
-  const corpus = await christmasPageFinds(ask, today);
+  // A cold age verdict is not waited on past a few seconds: the rest of the
+  // ask (time, free, how far) is answered now, and the page says so.
+  const corpus = await christmasPageFinds(ask, today, { boundAge: true });
   // The featured events are said once, above; the feed keeps its own copy of
   // them out so nobody sees a card twice.
   const now = new Date();
@@ -210,6 +212,9 @@ export async function Explore({
       withComingUp={coming}
       pinsOn={pins.on.length}
       outage={Boolean(corpus.outage)}
+      {...(corpus.ageUnchecked !== undefined
+        ? { ageUnchecked: corpus.ageUnchecked }
+        : {})}
       eveningFor={oneDay ? "day" : "food"}
       evening={
         evening.length > 0 ? (

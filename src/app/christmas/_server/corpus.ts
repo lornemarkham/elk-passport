@@ -18,6 +18,7 @@ import {
   type Find,
 } from "@/domain/christmas/discover";
 import {
+  answerWithin,
   christmasSlice,
   READING_KM,
   sliceKey,
@@ -176,17 +177,58 @@ function warmTonight(ask: SliceAsk, today: string) {
   }
 }
 
+/** The page's answer, and the age it could not yet check, where it could not. */
+type PageFinds = Awaited<ReturnType<typeof christmasFinds>> & {
+  /**
+   * The youngest age said, where Atlas's verdict for it was not back in time
+   * (`AGE_WAIT_MS`): nothing in this answer is set aside for that age.
+   */
+  readonly ageUnchecked?: number;
+};
+
+/**
+ * **How long a page waits for Atlas's verdict on an age** (QA-dca7ad3551639201).
+ * Each youngest age is its own Atlas corpus read, measured at 23–29 s cold
+ * on production (2026-12-07), when the same page without an age read in 1–6
+ * s. A family that set ages, free and two hours waited that long with the
+ * address unchanged, gave up, and went on reading the unbounded answer:
+ * light-ups 66 and 90 km away. Past this wait the page answers without the
+ * age verdict, says so, and the verdict keeps filling for the next look.
+ */
+export const AGE_WAIT_MS = 6_000;
+
 /**
  * **`christmasFinds` for the Christmas page itself**: the same finds and the
  * restaurants within reach, read through the shared slice on Vercel. Its
  * `experiences` hold only those — the page reads nothing else from them.
+ * With `boundAge`, an age's verdict is waited for only `AGE_WAIT_MS`
+ * (`ageUnchecked` says when it was not).
  */
 export async function christmasPageFinds(
   ask: SliceAsk,
   today: string,
-): ReturnType<typeof christmasFinds> {
-  if (!process.env.VERCEL) return christmasFinds(ask, today);
-  warmTonight(ask, today);
+  options: { readonly boundAge?: boolean } = {},
+): Promise<PageFinds> {
+  const read = (a: SliceAsk) =>
+    process.env.VERCEL ? sharedFinds(a, today) : christmasFinds(a, today);
+  if (process.env.VERCEL) warmTonight(ask, today);
+  const age = youngest({ ...ask, themes: [], budget: "any" });
+  if (!options.boundAge || age === undefined) return read(ask);
+  const aged = read(ask);
+  const { value, late } = await answerWithin(aged, AGE_WAIT_MS, () =>
+    read({ ...ask, ages: [] }),
+  );
+  if (!late) return value;
+  try {
+    // The verdict is still Atlas's to give: let it finish and be kept.
+    after(() => aged.catch(() => undefined));
+  } catch {
+    // Outside a request (a script): nothing to keep.
+  }
+  return { ...value, ageUnchecked: age };
+}
+
+async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
   try {
     const shared = await sharedSlice(sliceKey(ask));
     // Pieces from two fills: read once, directly, rather than mix them.
