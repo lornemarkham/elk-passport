@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import { Analytics } from "@vercel/analytics/next";
+import { track } from "@vercel/analytics";
+import { readAttribution } from "@/lib/seo/attribution";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 /**
@@ -48,11 +51,31 @@ const withoutQuery = <T extends { url: string }>(event: T): T => ({
   url: event.url.split("?")[0] ?? event.url,
 });
 
+/**
+ * **A partner's QR code or card, counted.** On a landing with
+ * `?src=<slug>&via=<channel>` one event is sent carrying those two validated
+ * labels and the path, nothing else: no id, no query, no referrer. It is the
+ * only place the query string is read for measurement; see `readAttribution`.
+ */
+function Landing() {
+  useEffect(() => {
+    const found = readAttribution(window.location.search);
+    if (!found) return;
+    track("landing", {
+      src: found.src,
+      via: found.via,
+      path: window.location.pathname,
+    });
+  }, []);
+  return null;
+}
+
 export function Measurement() {
   return (
     <>
       <Analytics beforeSend={withoutQuery} />
       <SpeedInsights beforeSend={withoutQuery} />
+      <Landing />
     </>
   );
 }
