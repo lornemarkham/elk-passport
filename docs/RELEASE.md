@@ -73,6 +73,20 @@ node scripts/probe/cold-warm.mjs https://www.iamoctober.com/ 3 October
 `gap` is the longest silence, first byte included; that is the number against
 the 25 s threshold.
 
+If the customer-journey robot files a `cx.page-error` whose step failed with
+"Page crashed", check the host before opening a Passport mission. Headless
+Chromium in the robot's units has died on Metatron's /tmp quota and been
+reported as a page defect five times (missions 1388, 1391, 1392, 1396, 1404):
+
+```bash
+scripts/probe/cx-page-error-host.sh "2026-12-03 00:00" QA-2b09750751182301
+```
+
+It prints the units' `TMPDIR`, /tmp usage, the kernel `trap int3` count for
+`chrome-headless-shell` in the window and the findings' status, then says which
+of the three readings applies. Traps in the window with `TMPDIR` unset is the
+host, and it belongs to the `lodge` workspace, not Passport.
+
 ## Where configuration lives
 
 | Thing                    | Where                                                   | Gotcha                                                                                          |
