@@ -200,7 +200,7 @@ export function Explorer({
           creditTop
           buttons
           focus={pick?.at ?? null}
-          className="h-[63svh] min-h-[400px] rounded-none sm:h-[78svh] sm:rounded-[28px]"
+          className="h-[62svh] min-h-[400px] rounded-none sm:h-[78svh] sm:rounded-[28px]"
           label={`Christmas lights map: ${published} light displays${waiting ? ` and ${waiting} of yours waiting for review` : ""}${place ? ` in ${place.label}` : ""}`}
         />
 

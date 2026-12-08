@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { ThemeProvider } from "@/components/ghad/theme";
 import { Reactions } from "@/components/christmas/lights/Reactions";
+import { PosterQr } from "@/components/christmas/lights/PosterQr";
 import { Rate, Stars } from "@/components/christmas/lights/Rate";
 import { AddDetails, StillOn } from "@/components/christmas/lights/MyLights";
 import { PinCard, SeasonBadge } from "@/components/christmas/lights/PinCard";
@@ -165,6 +166,9 @@ export default async function PinPage({ params }: Props) {
               </section>
             )}
             <TourAndShare pin={pin} />
+            {pin.status === "approved" && (
+              <PosterQr id={pin.id} name={pin.name} />
+            )}
             <a
               href={`https://www.google.com/maps/dir/?api=1&destination=${pin.at.lat},${pin.at.lng}`}
               className="inline-flex items-center gap-1 font-bold text-[#0f3b2b] underline-offset-4 hover:underline"
