@@ -23,6 +23,19 @@ const open = async (page: Page) => {
   await page.goto(PATH);
   await expect(page.locator("[data-ready=true]")).toBeVisible();
 };
+/** Open a closed disclosure the way a visitor does: by its summary. */
+const expand = async (page: Page, within: ReturnType<Page["locator"]>) => {
+  if (!(await within.evaluate((e) => (e as HTMLDetailsElement).open)))
+    await within.locator("summary").click();
+};
+/** "More filters" holds the day picker, time, who, inside/out and budget. */
+const moreFilters = (page: Page) =>
+  expand(
+    page,
+    page.locator("details", { has: page.getByTestId("filter-date") }),
+  );
+/** "Build your day" holds the day builder. */
+const buildDay = (page: Page) => expand(page, page.getByTestId("plan-entry"));
 const card = (page: Page, title: string) =>
   page
     .getByTestId("stop-card")
@@ -58,6 +71,7 @@ for (const [label, viewport] of [
       page,
     }) => {
       await open(page);
+      await page.getByTestId("range-day").click();
       await page.getByTestId("filter-date").fill("2026-12-05");
       await page.getByLabel("Time").selectOption({ label: "After 5 p.m." });
       await expect(page.getByTestId("result-count")).toContainText(
@@ -85,6 +99,7 @@ for (const [label, viewport] of [
       page,
     }) => {
       await open(page);
+      await moreFilters(page);
       await page.getByLabel("Budget").selectOption({ label: "Free" });
       await expect(page.getByTestId("nothing-confirmed")).toBeVisible();
       await expect(page.getByTestId("result-count")).toContainText(
@@ -117,6 +132,7 @@ for (const [label, viewport] of [
       page,
     }) => {
       await open(page);
+      await buildDay(page);
       const mine = page.getByTestId("my-day");
       await mine.getByLabel("Day").fill("2026-12-05");
       await mine.getByTestId("arrive-at").selectOption({ label: "3:00 p.m." });
@@ -143,10 +159,12 @@ for (const [label, viewport] of [
       page,
     }) => {
       await open(page);
+      await page.getByTestId("range-day").click();
       await page.getByTestId("filter-date").fill("2026-12-20");
       await card(page, "Comedy Hypnosis Show")
         .getByTestId("add-to-day")
         .click();
+      await buildDay(page);
       const mine = page.getByTestId("my-day");
       await mine.getByLabel("Day").fill("2026-12-05");
       await expect(mine.getByRole("note")).toContainText(
@@ -195,4 +213,73 @@ test("the flagship page links to the village guide", async ({ page }) => {
     .getByRole("link", { name: /Plan your day in the village/ })
     .click();
   await expect(page).toHaveURL(/\/snow\/silverstar\/explore/);
+});
+
+test("tomorrow and this weekend are one tap each, and say which days", async ({
+  page,
+}) => {
+  // The stand-in pins today to 2026-12-01 (a Tuesday): tomorrow is the 2nd,
+  // and this weekend is the coming Saturday and Sunday, the 5th and 6th.
+  await open(page);
+  await page.getByTestId("range-tomorrow").click();
+  await expect(page.getByTestId("result-count")).toContainText("Wed, Dec 2");
+  await page.getByTestId("range-weekend").click();
+  await expect(page.getByTestId("result-count")).toContainText("this weekend");
+  await expect(
+    page.getByRole("heading", { name: "This weekend", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("stop-card").first()).toBeVisible();
+  await fits(page);
+});
+
+test("on the mountain only keeps what Atlas places on the mountain", async ({
+  page,
+}) => {
+  await open(page);
+  const before = page.getByTestId("result-count");
+  await expect(before).toBeVisible();
+  await page.getByTestId("mountain-only").click();
+  await expect(page.getByTestId("mountain-only")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // Nothing shown is stated by Atlas as somewhere else.
+  for (const c of await page.getByTestId("stop-card").all()) {
+    await expect(c.getByText(/^Vernon$/)).toHaveCount(0);
+  }
+  await page.getByTestId("mountain-only").click();
+  await expect(page.getByTestId("mountain-only")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});
+
+test("a title or a photo opens its own card, and goes nowhere dead", async ({
+  page,
+}) => {
+  await open(page);
+  const c = card(page, "Tube Town");
+  const title = c.getByRole("heading", { name: "Tube Town", exact: true });
+  await title.getByRole("button").click();
+  await expect(title.getByRole("button")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page).toHaveURL(/\/snow\/silverstar\/explore/);
+  // The whole Atlas record is one more tap away, on the subject page that
+  // answers for every kind of stop (M1440); `/places/<id>` does not. Tube Town
+  // is a catalogue Place, and the subject page sends a Place on to `/places`,
+  // which this stand-in cannot serve (production renders it, probed
+  // 2026-12-08); so the walk is taken from a pub, which the stand-in answers
+  // from the corpus.
+  await expect(c.getByTestId("stop-details")).toHaveAttribute(
+    "href",
+    /^\/passport\/[0-9a-f-]{36}$/,
+  );
+  const pub = card(page, "The Red Antler");
+  await pub.getByTestId("stop-details").click();
+  await expect(page).toHaveURL(/\/passport\//);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "The Red Antler" }),
+  ).toBeVisible();
 });

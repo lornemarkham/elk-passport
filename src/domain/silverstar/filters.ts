@@ -35,6 +35,16 @@ export interface Filters {
   readonly types: readonly StopType[];
   /** Places that are there, or dated events: apart (M1266). */
   readonly nature: Nature | "any";
+  /**
+   * Several days at once, as "this weekend" is: a stop matches when it is on
+   * any of them. Empty or absent = the single `date` above.
+   */
+  readonly window?: readonly string[];
+  /**
+   * "on": only what Atlas places on Silver Star Mountain. Anything Atlas places
+   * elsewhere is left out; anything it places nowhere is not confirmed.
+   */
+  readonly mountain?: "any" | "on";
 }
 
 export const NO_FILTERS: Filters = {
@@ -53,6 +63,25 @@ export type Verdict = "match" | "fail" | "unsure";
 export function isoWeekday(day: string): number {
   const d = new Date(`${day}T12:00:00Z`).getUTCDay();
   return d === 0 ? 7 : d;
+}
+
+/** `YYYY-MM-DD` plus `n` calendar days, read as the calendar date it is. */
+export function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * This weekend, as a visitor means it: the rest of the weekend when today is
+ * part of one, otherwise the coming Saturday and Sunday.
+ */
+export function weekendDays(today: string): string[] {
+  const wd = isoWeekday(today);
+  if (wd >= 6)
+    return Array.from({ length: 8 - wd }, (_, i) => addDays(today, i));
+  const sat = 6 - wd;
+  return [addDays(today, sat), addDays(today, sat + 1)];
 }
 
 /** Whether a stop is on a day, from what Atlas states: match, fail, or unsure. */
@@ -100,6 +129,21 @@ function whoVerdict(s: Stop, who: Who): Verdict {
   return s.dateNight ? "match" : "fail";
 }
 
+/** Atlas's own place for a stop: on the mountain, elsewhere, or not stated. */
+export function mountainVerdict(s: Stop, scope?: "any" | "on"): Verdict {
+  if (scope !== "on") return "match";
+  if (!s.locality) return "unsure";
+  return /silver\s*star/i.test(s.locality) ? "match" : "fail";
+}
+
+/** Over several days, a stop is on if it is on any of them. */
+function dayVerdictOf(s: Stop, f: Filters): Verdict {
+  if (!f.window?.length) return onDay(s, f.date);
+  const v = f.window.map((d) => onDay(s, d));
+  if (v.includes("match")) return "match";
+  return v.includes("unsure") ? "unsure" : "fail";
+}
+
 function whereVerdict(s: Stop, where: Where): Verdict {
   if (where === "any") return "match";
   if (s.setting === "unknown") return "unsure";
@@ -144,7 +188,8 @@ export function applyFilters(stops: readonly Stop[], f: Filters): Result {
       continue;
     }
     const checks: [string, Verdict][] = [
-      ["the day", onDay(stop, f.date)],
+      ["the day", dayVerdictOf(stop, f)],
+      ["on the mountain", mountainVerdict(stop, f.mountain)],
       ["the time", atTime(stop, f.after)],
       ["who it suits", whoVerdict(stop, f.who)],
       ["indoor or outdoor", whereVerdict(stop, f.where)],
@@ -163,6 +208,8 @@ export function applyFilters(stops: readonly Stop[], f: Filters): Result {
 /** Is any filter narrowing the list? */
 export const isFiltered = (f: Filters): boolean =>
   Boolean(f.date) ||
+  Boolean(f.window?.length) ||
+  f.mountain === "on" ||
   f.after >= 0 ||
   f.who !== "any" ||
   f.where !== "any" ||
