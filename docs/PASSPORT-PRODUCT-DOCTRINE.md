@@ -1526,6 +1526,24 @@ _Atlas provides intelligence; GoHaveADay provides the experience._
 - This supersedes the hand-made favourite page of the 2026-11-22 entry
   above: a local favourite is the shared page with an editor's note.
 
+### A town page is a door into Discovery, not a directory (2026-12-08)
+
+From the owner's _Go Have a Day organic growth engine_ brief (missions 1431,
+1433), recorded in [`product/growth-engine.md`](product/growth-engine.md):
+
+- **One reusable page per town** (`/places/in/<town>`), composed from Atlas;
+  nothing hand-listed per town. **Atlas decides which town a thing is in**
+  (its own stated locality), so a place sits on one town page only.
+- **It lists only what can say something real** (the place page's own bar),
+  shown once, no beds, no dated things, and **leads into Discovery for that
+  town**, where the day is actually shaped. §1 still holds: the list is the
+  evidence a day is there, not the product.
+- **A town page earns a search index entry**: enough real things across
+  enough kinds of day, and a lead a person wrote with its sources. A name
+  swapped into a template never qualifies. Vernon is first.
+
+This answers no question in §15.
+
 ### Real pictures, live possibilities, fast (decided 2026-11-13)
 
 From the owner's _P0 — Go Have a Day: fix Discovery production experience_

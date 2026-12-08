@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth/currentUser";
 import { describeInvite, redeemInvite } from "@/lib/collaboration/invites";
 import { CORE_EVENT_KINDS, recordEvent } from "@/lib/collaboration/events";
+import { measure } from "@/lib/measure";
+import { SHARE_EVENTS, shareProps } from "@/lib/seo/share";
 
 /**
  * What this link offers.
@@ -67,5 +69,6 @@ export async function POST(
     payload: { userId: user.id, displayName: user.displayName },
   });
 
+  await measure(SHARE_EVENTS.joined, shareProps("board"));
   return NextResponse.json({ boardId });
 }

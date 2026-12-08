@@ -304,6 +304,16 @@ export const TOWN_GROUPS: readonly {
   },
 ];
 
+/**
+ * Towns a person would name as a whole place: Discovery's list without the
+ * Vancouver neighbourhoods and the hotel, which are points inside a town
+ * rather than towns. What the town pages (`/places/in/[town]`) are built on.
+ */
+export const MUNICIPALITIES: readonly DiscoveryTown[] = [
+  ...OKANAGAN,
+  ...METRO_VANCOUVER,
+];
+
 export const DISCOVERY_TOWNS: readonly DiscoveryTown[] = [
   ...OKANAGAN,
   ...METRO_VANCOUVER,

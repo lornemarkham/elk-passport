@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { measure } from "@/lib/measure";
+import { SHARE_EVENTS, shareProps } from "@/lib/seo/share";
 import { requireUser } from "@/lib/auth/requireUser";
 import {
   accessToBoard,
@@ -77,6 +79,7 @@ export async function POST(
     expiresInDays: body?.expiresInDays ?? null,
   });
 
+  await measure(SHARE_EVENTS.made, shareProps("board"));
   return NextResponse.json(invite, { status: 201 });
 }
 

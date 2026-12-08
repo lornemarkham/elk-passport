@@ -46,6 +46,41 @@ it is never given one for existing.
    `[a-z0-9-]{2,40}` slug; anything else is dropped. No partner registry: no
    claim is made about who is a partner. `attributedPath()` builds the links.
 
+## What M1433 added (2026-12-08)
+
+1. **Town pages** `/places/in/[town]` (`src/domain/towns/townPage.ts`): one
+   reusable page for every town in `MUNICIPALITIES`, composed from
+   Discovery's cached Atlas pool. A thing is on a town's page only if Atlas's
+   own `geography.locality` says it is in that town (observed or derived;
+   never a Passport radius), so a place appears on one town page, not five.
+   Listed: Places and Organizations with a description of at least 140
+   characters; no events (they expire), no beds, no RV parks, one record per
+   name. Shelves are Discovery's own intents. The page leads into
+   `/discovery?at=<town>` and, in the Christmas season, `/christmas?at=<town>`.
+   **Indexable only** with ≥ 12 things across ≥ 3 kinds of day **and** a
+   written, sourced lead in `src/domain/towns/editorial.ts`; the sitemap uses
+   the same predicate. SilverStar has no town page: its village guide is that
+   page (`TOWN_ELSEWHERE`).
+   Measured on the production pool (10,013 candidates, read from
+   gohaveaday.com/discovery 2026-12-08): Vernon 68 things (4 outside, 1 farms,
+   7 culture, 25 eat, 31 more), **indexable**; Kelowna 52 and Vancouver 231
+   pass the count but have no lead yet, so stay `noindex`; every other town
+   is under 12. To index another town, write its lead with sources.
+2. **Share → join counting**: `Share: link made` and `Share: joined`
+   (`src/lib/seo/share.ts`), with `surface` (adventure | board) and the
+   adventure's declared kind (`other` for anything undeclared). Never a token,
+   id, title or name. Emitted by the core adventure and board invite routes.
+   Hockey keeps its own `Hockey: invitation accepted`; Snow, conference and
+   Date Night's own join paths are not yet counted.
+3. **Invitation cards**: `/adventures/join/[token]` and `/invite/[token]`
+   unfold in messages as "Join a Snow Day on Go Have a Day": the kind only,
+   for a link that still works, never the title, places, date or members.
+   Link-preview bots that honour robots.txt (Twitterbot, Slackbot, Discord,
+   LinkedIn) may read those two landings and nothing else private.
+4. **Search Console / Bing tag without DNS**: set `GOOGLE_SITE_VERIFICATION`
+   and/or `BING_SITE_VERIFICATION` in the Vercel production environment and
+   the root layout renders the meta tags (`siteVerification`). Owner action.
+
 ## Metrics (privacy-conscious; all aggregate)
 
 | Metric                   | Where                                                      |
@@ -55,7 +90,8 @@ it is never given one for existing.
 | Indexable place count    | `/sitemap.xml` URL count, a direct health number           |
 | Core Web Vitals          | Speed Insights                                             |
 | Partner/QR scans         | Custom event `landing`, grouped by `src` and `via`         |
-| Share → join conversion  | `measure()` events at join (not yet emitted: see next)     |
+| Share → join conversion  | `Share: joined` ÷ `Share: link made`, by `kind`            |
+| Town pages indexed       | `/sitemap.xml` `/places/in/` count (1 at M1433: Vernon)    |
 | Returning visitors       | Web Analytics returning-visitor view (cookieless, approx.) |
 
 Baseline for every number above is **zero or unmeasured on 2026-12-07**; the
@@ -64,17 +100,15 @@ first reading is due after Search Console is verified and a crawl completes.
 ## Not done / next
 
 1. **Search Console + Bing verification and sitemap submission.** Needs
-   Lorne (DNS/ownership). Until then the indexing result is unmeasured.
-2. **Town pages** (`/places/in/[town]`): the highest-value next reusable
-   surface: "things to do in Vernon", generated from Atlas, indexable only for
-   towns with ≥ N indexable places and real editorial lead (the Christmas
-   `?at=` machinery already resolves towns). Must not be built as a template
-   with the town name swapped.
-3. **Share → join events** and a per-adventure OG card, so shared adventures
-   are counted and look right in messages.
-4. **Partner QR generator** (`qrcode` + `attributedPath`) once a pilot partner
-   exists; belongs to a shaping mission under COMMERCIAL-STRATEGY.md.
-5. **Return path:** opt-in email/push for saved and seasonal re-engagement
-   (privacy/consent decision, so a NEEDS APPROVAL item).
-6. Hockey game-day pages are live data; indexing per-game pages should wait for
+   Lorne: either a DNS record or the env tokens above. Until then the
+   indexing result is unmeasured.
+2. **More town leads**: Kelowna and Vancouver already pass the count; each
+   needs a written, sourced lead to be indexed. North Okanagan towns other
+   than Vernon need more Atlas coverage first (Coldstream 6, Armstrong 5,
+   Lumby 1, Enderby 1): an Atlas acquisition question, not a Passport one.
+3. **Partner QR generator** (`qrcode` + `attributedPath`) once a pilot
+   partner exists; belongs to a shaping mission under COMMERCIAL-STRATEGY.md.
+4. **Return path:** opt-in re-engagement, designed in
+   [`re-engagement.md`](re-engagement.md); building it needs Lorne's approval.
+5. Hockey game-day pages are live data; indexing per-game pages should wait for
    evidence the team pages rank.
