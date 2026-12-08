@@ -25,11 +25,6 @@ const DAYS = [
   ["saturday", "sat"],
 ] as const;
 
-const ANY_DAY = new RegExp(
-  String.raw`\b(${DAYS.map(([full, short]) => `${full}|${short}`).join("|")})\b\.?\s*:`,
-  "gi",
-);
-
 const CLOCK = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)/gi;
 
 const minutesOf = (h: string, m: string | undefined, half: string): number => {
@@ -53,48 +48,13 @@ export function statedCloseOn(
   experience: Experience,
   on: string,
 ): StatedClose | undefined {
-  const day = weekdayOf(on);
-  const [full, short] = DAYS[day]!;
-  for (const statement of experience.schedule?.statements ?? []) {
-    if (statement.scope && statement.scope !== "subject") continue;
-    if (statement.closedWeekdays?.includes(full))
-      return { minutes: 0, closed: true, quote: statement.text };
-    const text = statement.text;
-    // Weekday segments: "Sat: 10:00 AM – 5:00 PM · Sun: Closed".
-    const marks = [...text.matchAll(ANY_DAY)];
-    const mine = marks.findIndex((m) =>
-      new RegExp(`^(${full}|${short})$`, "i").test(m[1]!),
-    );
-    if (mine >= 0) {
-      const from = marks[mine]!.index! + marks[mine]![0].length;
-      const to = marks[mine + 1]?.index ?? text.length;
-      const segment = text
-        .slice(from, to)
-        .replace(/[·|,;]\s*$/, "")
-        .trim();
-      if (/^closed\b/i.test(segment))
-        return {
-          minutes: 0,
-          closed: true,
-          quote: `${marks[mine]![0]} ${segment}`,
-        };
-      const times = [...segment.matchAll(CLOCK)];
-      if (times.length < 2) return undefined;
-      const last = times[times.length - 1]!;
-      return {
-        minutes: minutesOf(last[1]!, last[2], last[3]!),
-        quote: `${marks[mine]![0].replace(/\s*:$/, "")} ${segment}`.trim(),
-      };
-    }
-    // One range for every day it names: "11:00 am - 5:00 pm 7 days/week".
-    if (marks.length === 0 && statement.weekdays?.includes(full)) {
-      const times = [...text.matchAll(CLOCK)];
-      if (times.length !== 2) continue;
-      const last = times[1]!;
-      return { minutes: minutesOf(last[1]!, last[2], last[3]!), quote: text };
-    }
-  }
-  return undefined;
+  // One reader for every surface (M1448 follow-up): weekday runs ("Mon- Fri"),
+  // dates and seasons are read by `statedHoursOn`; this keeps the close-only shape.
+  const hours = statedHoursOn(experience, on);
+  if (!hours) return undefined;
+  if (hours.closed || hours.closes === undefined)
+    return { minutes: 0, closed: true, quote: hours.quote };
+  return { minutes: hours.closes, quote: hours.quote };
 }
 
 /** "5:00 pm", for a sentence. */
