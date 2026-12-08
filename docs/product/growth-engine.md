@@ -3,7 +3,7 @@
 **Status:** engineering foundation, M1431 (2026-12-07). Not a doctrine change:
 it adds no product behaviour, only how the existing public pages are found,
 shared and counted. Commercial use of any of it is gated by
-`COMMERCIAL-STRATEGY.md`.
+`COMMERCIAL-STRATEGY.md` (GB-2026-12-07-001 and -002).
 
 ## Principle
 
