@@ -41,6 +41,12 @@ test("the guide keeps places that are there apart from events on a date", async 
   await page.goto("/snow/silverstar/explore");
   await expect(page.locator("[data-ready=true]")).toBeVisible();
   const cards = page.getByTestId("stop-card");
+  // The places/events split lives under "More filters".
+  const more = page.locator("details", {
+    has: page.getByTestId("nature-venue"),
+  });
+  if (!(await more.evaluate((e) => (e as HTMLDetailsElement).open)))
+    await more.locator("summary").click();
   await page.getByTestId("nature-venue").click();
   await expect(cards.first()).toBeVisible();
   const badges = await page.getByTestId("nature-badge").allTextContents();

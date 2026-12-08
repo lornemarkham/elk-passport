@@ -26,9 +26,13 @@ test("Food & Drink at SilverStar lists its restaurants, pubs and cafés beside t
     await expect(
       page.getByTestId("dining-title").filter({ hasText: name }),
     ).toBeVisible();
-  // The festive events are still there, and the venues come first.
-  await expect(page.getByTestId("find-card").first()).toBeVisible();
+  // The festive events are still there, and inside the finder the venues come
+  // first. The "Coming up" rows above the finder are dated by the real clock
+  // (M1178: the next two weeks), so a gingerbread night can sit up there in
+  // the fortnight before it; that row is not the finder's order (M1440).
+  const finds = page.getByTestId("finder").getByTestId("find-card");
+  await expect(finds.first()).toBeVisible();
   const dining = await cards.first().boundingBox();
-  const find = await page.getByTestId("find-card").first().boundingBox();
+  const find = await finds.first().boundingBox();
   expect(dining!.y).toBeLessThan(find!.y);
 });

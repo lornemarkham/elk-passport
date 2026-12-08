@@ -1,13 +1,21 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { Card, Source, btn, btnOn, field } from "@/components/snow/kit";
 import {
   NO_FILTERS,
+  addDays,
   applyFilters,
   coverage,
-  isFiltered,
+  mountainVerdict,
+  weekendDays,
   type Budget,
   type Checked,
   type Filters,
@@ -50,7 +58,7 @@ const VillageMap = dynamic(() => import("./VillageMap"), {
 });
 
 const STORE = "silverstar-day-v1";
-type Range = "today" | "tonight" | "upcoming" | "day";
+type Range = "upcoming" | "today" | "tomorrow" | "weekend" | "tonight" | "day";
 
 const AFTER: readonly (readonly [number, string])[] = [
   [-1, "Any time"],
@@ -78,18 +86,28 @@ const BUDGET: readonly (readonly [Budget, string])[] = [
   ["under-50", "Under $50"],
 ];
 
-const GROUPS: readonly (readonly [string, readonly StopType[]])[] = [
-  ["Eat & drink", ["dining", "drinks"]],
-  ["Tubing & skating", ["tubing", "skating"]],
-  ["Snowshoe & Nordic", ["snowshoe"]],
-  ["Live music", ["music"]],
-  ["Events", ["event", "art"]],
-  ["Skiing & riding", ["skiing"]],
-  ["Lifts, huts & views", ["mountain"]],
-  ["Spa", ["spa"]],
-  ["Stay", ["stay"]],
-  ["Shops", ["shop"]],
+/**
+ * What a visitor is looking for, in the words they use. Each category is one
+ * shelf of cards on the page; a stop belongs to exactly one.
+ */
+const CATEGORIES: readonly {
+  readonly label: string;
+  readonly types: readonly StopType[];
+}[] = [
+  { label: "Restaurants", types: ["dining"] },
+  { label: "Après & pubs", types: ["drinks"] },
+  {
+    label: "Activities",
+    types: ["tubing", "skating", "snowshoe", "spa", "mountain"],
+  },
+  { label: "Lessons & skiing", types: ["skiing"] },
+  { label: "Events & live music", types: ["event", "music", "art"] },
+  { label: "Stay & shops", types: ["stay", "shop"] },
 ];
+
+/** A card in a shelf: a row you swipe on a phone, a grid column on a desk. */
+const ITEM =
+  "w-[80vw] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none";
 
 function useWide(): boolean {
   const [wide, setWide] = useState(false);
@@ -103,6 +121,33 @@ function useWide(): boolean {
   return wide;
 }
 
+/** One shelf: a heading and its cards, a swipeable row on a phone. */
+function Shelf({
+  id,
+  title,
+  count,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly count: number;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="min-w-0 space-y-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 id={id} className="text-xl font-black">
+          {title}
+        </h3>
+        <span className="text-sm opacity-75">{count}</span>
+      </div>
+      <ul className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-3 md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 xl:grid-cols-3">
+        {children}
+      </ul>
+    </section>
+  );
+}
+
 /**
  * **SilverStar village: what's on, where to eat, and a day you can build.**
  *
@@ -110,6 +155,10 @@ function useWide(): boolean {
  * filter keeps the stops Atlas can't answer for in their own "not confirmed"
  * group, so a thin corner of Atlas shrinks the confirmed list and says why,
  * instead of hiding the village or inventing answers.
+ *
+ * The layout is for a visitor deciding: one finder on top, the day they are
+ * building beside it, shelves of cards by category, and the map alongside on a
+ * desk. On a phone the shelves swipe sideways.
  */
 export function Explorer({
   data,
@@ -124,6 +173,7 @@ export function Explorer({
   const [selected, setSelected] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan>(EMPTY_PLAN);
   const [ready, setReady] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const wide = useWide();
 
   // Past events are over. Everything else is on the village's calendar.
@@ -157,18 +207,25 @@ export function Explorer({
 
   const setRangeTo = (r: Range) => {
     setRange(r);
-    setF((x) => ({
-      ...x,
-      date: r === "upcoming" ? "" : r === "day" ? x.date || today : today,
-      after:
-        r === "tonight"
-          ? 17 * 60
-          : r === "today" || r === "upcoming"
-            ? -1
-            : x.after,
-    }));
+    setF((x) => {
+      const base = { ...x, date: "", window: [] as string[] };
+      switch (r) {
+        case "upcoming":
+          return { ...base, after: -1 };
+        case "today":
+          return { ...base, date: today, after: -1 };
+        case "tomorrow":
+          return { ...base, date: addDays(today, 1), after: -1 };
+        case "weekend":
+          return { ...base, window: weekendDays(today), after: -1 };
+        case "tonight":
+          return { ...base, date: today, after: 17 * 60 };
+        case "day":
+          return { ...base, date: x.date || today };
+      }
+    });
   };
-  const toggleGroup = (types: readonly StopType[]) =>
+  const toggleCategory = (types: readonly StopType[]) =>
     setF((x) => {
       const on = types.every((t) => x.types.includes(t));
       return {
@@ -181,16 +238,22 @@ export function Explorer({
 
   const result = useMemo(() => applyFilters(stops, f), [stops, f]);
   const cover = useMemo(() => coverage(stops), [stops]);
-  // What is on today and tonight, counted on what Atlas dated: a number a
-  // visitor can trust before they press the button.
+  // What is on, counted on what Atlas dated: a number a visitor can trust
+  // before they press the button.
   const onCount = useMemo(() => {
-    const n = (f: Filters) =>
-      applyFilters(stops, f).matches.filter((c) => c.stop.when.day).length;
+    const n = (x: Filters) =>
+      applyFilters(stops, x).matches.filter((c) => c.stop.when.day).length;
     return {
       today: n({ ...NO_FILTERS, date: today }),
+      tomorrow: n({ ...NO_FILTERS, date: addDays(today, 1) }),
+      weekend: n({ ...NO_FILTERS, window: weekendDays(today) }),
       tonight: n({ ...NO_FILTERS, date: today, after: 17 * 60 }),
     };
   }, [stops, today]);
+  const mountainCount = useMemo(
+    () => stops.filter((s) => mountainVerdict(s, "on") === "match").length,
+    [stops],
+  );
   const natureCount = useMemo(
     () => ({
       venue: stops.filter((s) => s.nature === "venue").length,
@@ -217,20 +280,19 @@ export function Explorer({
     );
   const planned = plan.items.flatMap((i) => byId.get(i.id) ?? []);
 
-  const all: Checked[] = [...result.matches, ...result.unconfirmed];
   const series = useMemo(() => seriesOf(stops), [stops]);
   const seriesByKey = useMemo(
     () => new Map(series.map((s) => [s.key, s])),
     [series],
   );
   // With no day chosen, a series of dated sessions is one card, not thirty.
-  const collapse = f.date === "";
+  const dayChosen = Boolean(f.date) || f.window?.length;
   const shown = (list: readonly Checked[]) => {
     const seen = new Set<string>();
     return list.flatMap((c) => {
       const k = seriesKey(c.stop.title);
       const s = seriesByKey.get(k);
-      if (collapse && s && c.stop.when.day) {
+      if (!dayChosen && s && c.stop.when.day) {
         if (seen.has(k)) return [];
         seen.add(k);
         return [{ checked: c, series: s }];
@@ -292,44 +354,59 @@ export function Explorer({
 
   // Atlas places most events at the resort's one point, so a pin for each is a
   // stack on one spot: the map shows places, plus whatever is in the day or selected.
+  const all: Checked[] = [...result.matches, ...result.unconfirmed];
   const mapStops = all.flatMap((c) =>
     c.stop.kind === "Event" && c.stop.id !== selected ? [] : [c.stop],
   );
   const selectedStop = selected ? byId.get(selected) : undefined;
-  const dayCards = dated(result.matches);
-  const placeCards = places(result.matches);
+  const dayItems = dated(result.matches);
+  const placeItems = places(result.matches);
   const sureEmpty = result.matches.length === 0;
+  const onMountain = f.mountain === "on";
+  // A day picked, or a secondary filter set, is never hidden behind "More".
+  const secondary =
+    range === "day" ||
+    f.after >= 0 ||
+    f.who !== "any" ||
+    f.where !== "any" ||
+    f.budget !== "any" ||
+    f.nature !== "any";
+  const dayHeading =
+    f.date === today
+      ? "On today"
+      : f.date
+        ? `On ${dayLabel(f.date)}`
+        : f.window?.length
+          ? "This weekend"
+          : "What's on";
 
   return (
-    <div className="space-y-10" data-ready={ready ? "true" : undefined}>
-      <Card className="space-y-2" data-testid="coverage">
-        <p className="text-sm font-bold tracking-wide uppercase">
-          <Source kind="live">Atlas</Source>
-        </p>
-        <p>
-          Atlas holds <strong>{cover.total}</strong> things in SilverStar
-          village: <strong>{cover.withWhen}</strong> with dates or hours,{" "}
-          <strong>{cover.withSetting}</strong> that say indoors or out,{" "}
-          <strong>{cover.withPrice}</strong> with a price and{" "}
-          <strong>{cover.withPhoto}</strong> with a photo. Anything it does not
-          say is marked on the card, and a filter never treats &ldquo;not
-          stated&rdquo; as a yes.
-        </p>
-      </Card>
+    <div className="space-y-8" data-ready={ready ? "true" : undefined}>
+      <p className="text-sm opacity-85" data-testid="coverage">
+        <Source kind="live">Atlas</Source> holds <strong>{cover.total}</strong>{" "}
+        things in SilverStar village: <strong>{cover.withWhen}</strong> with
+        dates or hours, <strong>{cover.withSetting}</strong> that say indoors or
+        out, <strong>{cover.withPrice}</strong> with a price,{" "}
+        <strong>{cover.withPhoto}</strong> with a photo. What Atlas doesn&apos;t
+        say is marked on the card, and a filter never reads &ldquo;not
+        stated&rdquo; as a yes.
+      </p>
 
-      <section aria-labelledby="find-h" className="space-y-4">
+      <section aria-labelledby="find-h" className="space-y-3">
         <h2 id="find-h" className="text-2xl font-black">
           Find something to do
         </h2>
         <div className="flex flex-wrap gap-2" role="group" aria-label="When">
           {(
             [
-              ["today", "Today"],
-              ["tonight", "Tonight"],
-              ["upcoming", "Upcoming"],
-              ["day", "Pick a day"],
+              ["today", "Today", onCount.today],
+              ["tomorrow", "Tomorrow", onCount.tomorrow],
+              ["weekend", "This weekend", onCount.weekend],
+              ["tonight", "Tonight", onCount.tonight],
+              ["upcoming", "Coming up", null],
+              ["day", "Pick a day", null],
             ] as const
-          ).map(([r, label]) => (
+          ).map(([r, label, n]) => (
             <button
               key={r}
               type="button"
@@ -339,99 +416,138 @@ export function Explorer({
               onClick={() => setRangeTo(r)}
             >
               {label}
-              {r === "today" || r === "tonight" ? ` (${onCount[r]})` : ""}
+              {n !== null ? ` (${n})` : ""}
             </button>
           ))}
         </div>
         <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label="Places or events"
-          data-testid="nature"
-        >
-          {(
-            [
-              ["any", `Everything (${stops.length})`],
-              ["venue", `Places & venues (${natureCount.venue})`],
-              ["event", `Events & dated (${natureCount.event})`],
-            ] as const
-          ).map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              data-testid={`nature-${v}`}
-              aria-pressed={f.nature === v}
-              className={`${btn} ${f.nature === v ? btnOn : ""}`}
-              onClick={() => setF({ ...f, nature: v })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <label className="text-sm font-semibold">
-            Day
-            <input
-              type="date"
-              min={today}
-              className={`${field} mt-1`}
-              value={f.date}
-              data-testid="filter-date"
-              onChange={(e) => {
-                setRange(e.target.value ? "day" : "upcoming");
-                setF({ ...f, date: e.target.value });
-              }}
-            />
-          </label>
-          <Select
-            label="Time"
-            value={f.after}
-            options={AFTER}
-            onChange={(v) => setF({ ...f, after: v })}
-          />
-          <Select
-            label="Who's coming"
-            value={f.who}
-            options={WHO}
-            onChange={(v) => setF({ ...f, who: v })}
-          />
-          <Select
-            label="Inside or out"
-            value={f.where}
-            options={WHERE}
-            onChange={(v) => setF({ ...f, where: v })}
-          />
-          <Select
-            label="Budget"
-            value={f.budget}
-            options={BUDGET}
-            onChange={(v) => setF({ ...f, budget: v })}
-          />
-        </div>
-        <div
-          className="flex flex-wrap gap-2"
+          className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
           role="group"
           aria-label="Kind of thing"
         >
-          {GROUPS.filter(([, ts]) => ts.some((t) => counts.get(t))).map(
-            ([label, ts]) => {
-              const on = ts.every((t) => f.types.includes(t));
-              const n = ts.reduce((a, t) => a + (counts.get(t) ?? 0), 0);
+          {CATEGORIES.filter((c) => c.types.some((t) => counts.get(t))).map(
+            (c) => {
+              const on = c.types.every((t) => f.types.includes(t));
+              const n = c.types.reduce((a, t) => a + (counts.get(t) ?? 0), 0);
               return (
                 <button
-                  key={label}
+                  key={c.label}
                   type="button"
+                  data-testid="category"
                   aria-pressed={on}
-                  className={`${btn} ${on ? btnOn : ""}`}
-                  onClick={() => toggleGroup(ts)}
+                  className={`${btn} shrink-0 ${on ? btnOn : ""}`}
+                  onClick={() => toggleCategory(c.types)}
                 >
-                  <span aria-hidden="true">{TYPE_EMOJI[ts[0]]}</span> {label} (
-                  {n})
+                  <span aria-hidden="true">{TYPE_EMOJI[c.types[0]]}</span>{" "}
+                  {c.label} ({n})
                 </button>
               );
             },
           )}
-          {isFiltered({ ...f, date: "" }) || f.date !== today ? (
+          <button
+            type="button"
+            data-testid="mountain-only"
+            aria-pressed={onMountain}
+            className={`${btn} shrink-0 ${onMountain ? btnOn : ""}`}
+            onClick={() =>
+              setF((x) => ({ ...x, mountain: onMountain ? "any" : "on" }))
+            }
+          >
+            <span aria-hidden="true">🏔️</span> On the mountain only (
+            {mountainCount})
+          </button>
+        </div>
+
+        <details
+          className="rounded-[20px] p-4 ring-1 ring-white/10"
+          open={moreOpen || secondary}
+          onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+        >
+          <summary className="cursor-pointer text-sm font-bold">
+            More filters
+          </summary>
+          <div className="mt-4 space-y-4">
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Places or events"
+              data-testid="nature"
+            >
+              {(
+                [
+                  ["any", `Everything (${stops.length})`],
+                  ["venue", `Places & venues (${natureCount.venue})`],
+                  ["event", `Events & dated (${natureCount.event})`],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  data-testid={`nature-${v}`}
+                  aria-pressed={f.nature === v}
+                  className={`${btn} ${f.nature === v ? btnOn : ""}`}
+                  onClick={() => setF({ ...f, nature: v })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <label className="text-sm font-semibold">
+                Day
+                <input
+                  type="date"
+                  min={today}
+                  className={`${field} mt-1`}
+                  value={f.date}
+                  data-testid="filter-date"
+                  onChange={(e) => {
+                    setRange(e.target.value ? "day" : "upcoming");
+                    setF({ ...f, date: e.target.value, window: [] });
+                  }}
+                />
+              </label>
+              <Select
+                label="Time"
+                value={f.after}
+                options={AFTER}
+                onChange={(v) => setF({ ...f, after: v })}
+              />
+              <Select
+                label="Who's coming"
+                value={f.who}
+                options={WHO}
+                onChange={(v) => setF({ ...f, who: v })}
+              />
+              <Select
+                label="Inside or out"
+                value={f.where}
+                options={WHERE}
+                onChange={(v) => setF({ ...f, where: v })}
+              />
+              <Select
+                label="Budget"
+                value={f.budget}
+                options={BUDGET}
+                onChange={(v) => setF({ ...f, budget: v })}
+              />
+            </div>
+          </div>
+        </details>
+
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <p className="text-sm" role="status" data-testid="result-count">
+            {result.matches.length} confirmed
+            {result.unconfirmed.length
+              ? ` · ${result.unconfirmed.length} not confirmed`
+              : ""}
+            {result.hidden
+              ? ` · ${result.hidden} left out by your filters`
+              : ""}
+            {f.date ? ` · ${dayLabel(f.date)}` : ""}
+            {f.window?.length ? " · this weekend" : ""}
+          </p>
+          {isNarrowed(f, range) && (
             <button
               type="button"
               className="text-sm underline"
@@ -442,17 +558,35 @@ export function Explorer({
             >
               Clear filters
             </button>
-          ) : null}
+          )}
         </div>
-        <p className="text-sm" role="status" data-testid="result-count">
-          {result.matches.length} confirmed
-          {result.unconfirmed.length
-            ? ` · ${result.unconfirmed.length} not confirmed`
-            : ""}
-          {result.hidden ? ` · ${result.hidden} left out by your filters` : ""}
-          {f.date ? ` · ${dayLabel(f.date)}` : ""}
-        </p>
       </section>
+
+      {/* Planning is early and one tap away: the day opens here, the results stay in view. */}
+      <details
+        id="my-day"
+        data-testid="plan-entry"
+        open={plan.items.length > 0}
+        className="rounded-[20px] p-4 ring-1 ring-white/10"
+      >
+        <summary className="cursor-pointer text-xl font-black">
+          Build your day
+          <span className="ml-2 text-sm font-semibold opacity-80">
+            {plan.items.length
+              ? `${plan.items.length} ${plan.items.length === 1 ? "stop" : "stops"} · arrive, add, see the timing`
+              : "arrive, add stops in order, see how the day fits"}
+          </span>
+        </summary>
+        <div className="mt-4">
+          <MyDay
+            plan={plan}
+            stops={stops}
+            today={today}
+            suggestDate={f.date || (f.window?.[0] ?? "")}
+            onChange={change}
+          />
+        </div>
+      </details>
 
       <div className="lg:hidden" role="group" aria-label="List or map">
         <button
@@ -474,8 +608,10 @@ export function Explorer({
         </button>
       </div>
 
-      <div className="gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,42%)]">
-        <div className={`space-y-8 ${view === "map" ? "hidden lg:block" : ""}`}>
+      <div className="gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,34%)]">
+        <div
+          className={`min-w-0 space-y-10 ${view === "map" ? "hidden lg:block" : ""}`}
+        >
           {sureEmpty && (
             <Card data-testid="nothing-confirmed" className="space-y-1">
               <p className="font-bold">
@@ -488,41 +624,42 @@ export function Explorer({
               </p>
             </Card>
           )}
-          {dayCards.length > 0 && (
-            <section aria-labelledby="on-h" className="space-y-3">
-              <h3 id="on-h" className="text-xl font-black">
-                {f.date === today
-                  ? "On today"
-                  : f.date
-                    ? `On ${dayLabel(f.date)}`
-                    : "What's on"}
-              </h3>
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {dayCards.map(({ checked, series: s }) => (
-                  <li key={s?.key ?? checked.stop.id}>{card(checked, s)}</li>
-                ))}
-              </ul>
-            </section>
+          {dayItems.length > 0 && (
+            <Shelf id="on-h" title={dayHeading} count={dayItems.length}>
+              {dayItems.map(({ checked, series: s }) => (
+                <li key={s?.key ?? checked.stop.id} className={ITEM}>
+                  {card(checked, s)}
+                </li>
+              ))}
+            </Shelf>
           )}
-          {placeCards.length > 0 && (
-            <section aria-labelledby="places-h" className="space-y-3">
-              <h3 id="places-h" className="text-xl font-black">
-                Places to eat, drink and play
-              </h3>
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {placeCards.map(({ checked }) => (
-                  <li key={checked.stop.id}>{card(checked)}</li>
+          {CATEGORIES.map((cat) => {
+            const items = placeItems.filter(({ checked }) =>
+              cat.types.includes(checked.stop.type),
+            );
+            if (!items.length) return null;
+            return (
+              <Shelf
+                key={cat.label}
+                id={`cat-${cat.label.replace(/\W+/g, "-").toLowerCase()}`}
+                title={cat.label}
+                count={items.length}
+              >
+                {items.map(({ checked, series: s }) => (
+                  <li key={s?.key ?? checked.stop.id} className={ITEM}>
+                    {card(checked, s)}
+                  </li>
                 ))}
-              </ul>
-            </section>
-          )}
+              </Shelf>
+            );
+          })}
           {result.unconfirmed.length > 0 && !sureEmpty && (
             <details className="space-y-3" data-testid="unconfirmed">
               <summary className="cursor-pointer text-lg font-bold">
                 {result.unconfirmed.length} more Atlas can&apos;t confirm for
                 these filters
               </summary>
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+              <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {shown(result.unconfirmed).map(({ checked, series: s }) => (
                   <li key={s?.key ?? checked.stop.id}>{card(checked, s)}</li>
                 ))}
@@ -530,7 +667,10 @@ export function Explorer({
             </details>
           )}
           {sureEmpty && result.unconfirmed.length > 0 && (
-            <ul className="grid gap-3 sm:grid-cols-2" data-testid="unconfirmed">
+            <ul
+              className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+              data-testid="unconfirmed"
+            >
               {shown(result.unconfirmed).map(({ checked, series: s }) => (
                 <li key={s?.key ?? checked.stop.id}>{card(checked, s)}</li>
               ))}
@@ -593,16 +733,24 @@ export function Explorer({
         </details>
       )}
 
-      <MyDay
-        plan={plan}
-        stops={stops}
-        today={today}
-        suggestDate={f.date}
-        onChange={change}
-      />
-
       <Practical data={data} stays={stops.filter((s) => s.type === "stay")} />
     </div>
+  );
+}
+
+/** Whether any filter, or the range, is narrowing the list. */
+function isNarrowed(f: Filters, range: Range): boolean {
+  return (
+    range !== "upcoming" ||
+    Boolean(f.date) ||
+    Boolean(f.window?.length) ||
+    f.after >= 0 ||
+    f.who !== "any" ||
+    f.where !== "any" ||
+    f.budget !== "any" ||
+    f.nature !== "any" ||
+    f.mountain === "on" ||
+    f.types.length > 0
   );
 }
 
