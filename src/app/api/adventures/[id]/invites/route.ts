@@ -13,6 +13,8 @@ import {
   revokeInvite,
 } from "@/lib/adventures/store";
 import { parseInviteRequest } from "@/lib/adventures/rules";
+import { measure } from "@/lib/measure";
+import { SHARE_EVENTS, shareProps } from "@/lib/seo/share";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -26,7 +28,7 @@ async function ownerSession(id: string) {
   if ("response" in session) return session;
   const view = await adventureFor(session.db, id, session.user.id);
   if (!view || view.role !== "owner") throw new Refused();
-  return session;
+  return { ...session, kind: view.kind };
 }
 
 export async function GET(_request: Request, { params }: Params) {
@@ -55,6 +57,7 @@ export async function POST(request: Request, { params }: Params) {
       session.user.id,
       parsed.value,
     );
+    await measure(SHARE_EVENTS.made, shareProps("adventure", session.kind));
     return NextResponse.json(
       { token, path: `/adventures/join/${token}`, invite },
       { status: 201 },

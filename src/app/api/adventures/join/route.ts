@@ -4,6 +4,8 @@ import { answer, badRequest, bodyOf, visitorDb } from "@/lib/adventures/server";
 import { describeInvite, redeemInvite } from "@/lib/adventures/store";
 import { parseVisibility, TOKEN_PATTERN } from "@/lib/adventures/rules";
 import { adventureKind } from "@/lib/adventures/kinds";
+import { measure } from "@/lib/measure";
+import { SHARE_EVENTS, shareProps } from "@/lib/seo/share";
 
 /**
  * Join from a link: `{ token, visibility? }`.
@@ -50,6 +52,7 @@ export async function POST(request: Request) {
         { status: 410 },
       );
     }
+    await measure(SHARE_EVENTS.joined, shareProps("adventure", described.kind));
     return NextResponse.json({ id });
   });
 }

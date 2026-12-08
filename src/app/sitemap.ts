@@ -2,6 +2,9 @@ import type { MetadataRoute } from "next";
 import { listPlaces } from "@/lib/data/atlas-repo";
 import { placeIsIndexable } from "@/lib/seo/indexable";
 import { siteUrl } from "@/lib/seo/site";
+import { MUNICIPALITIES } from "@/domain/discovery/towns";
+import { composeTownPage, townForPage } from "@/domain/towns/townPage";
+import { townPool } from "@/lib/towns/pool";
 
 /**
  * `/sitemap.xml`: the public front doors, then every Atlas place whose page
@@ -36,8 +39,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "daily" as const,
     priority,
   }));
+  const [towns, places] = await Promise.all([townPages(), placePages()]);
+  return [...doors, ...towns, ...places];
+}
+
+/**
+ * Town pages that pass `townIsIndexable`, the same predicate the page's own
+ * `robots` reads. None if Atlas cannot be read.
+ */
+async function townPages(): Promise<MetadataRoute.Sitemap> {
   try {
-    const places = (await listPlaces())
+    const pool = await townPool();
+    return MUNICIPALITIES.flatMap((candidate) => {
+      const town = townForPage(candidate.id);
+      if (!town || !composeTownPage(town, pool).indexable) return [];
+      return [
+        {
+          url: siteUrl(`/places/in/${town.id}`),
+          changeFrequency: "weekly" as const,
+          priority: 0.7,
+        },
+      ];
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function placePages(): Promise<MetadataRoute.Sitemap> {
+  try {
+    return (await listPlaces())
       .filter(placeIsIndexable)
       .slice(0, MAX_PLACES)
       .map((p) => ({
@@ -45,8 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "weekly" as const,
         priority: 0.5,
       }));
-    return [...doors, ...places];
   } catch {
-    return doors;
+    return [];
   }
 }

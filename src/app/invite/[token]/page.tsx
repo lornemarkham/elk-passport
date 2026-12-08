@@ -2,9 +2,17 @@ import type { Metadata } from "next";
 import { currentUser } from "@/lib/auth/currentUser";
 import { describeInvite } from "@/lib/collaboration/invites";
 import { InviteLanding } from "@/components/boards/InviteLanding";
+import { inviteTitle } from "@/lib/seo/inviteCard";
 
 export const metadata: Metadata = {
-  title: "You've been invited — Passport",
+  title: "You've been invited — Go Have a Day",
+  robots: { index: false },
+  openGraph: {
+    title: inviteTitle("shared board"),
+    description: "Open the link to see the plan and who's going.",
+    siteName: "Go Have a Day",
+    type: "website",
+  },
 };
 
 /**
