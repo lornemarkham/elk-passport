@@ -562,3 +562,17 @@ test("desktop: an owner's pending pin is on their map, under Coldstream, and nob
   }
   await owner.close();
 });
+
+test("an approved display offers a poster code that opens its own page", async ({
+  page,
+}) => {
+  await page.goto("/christmas/lights/seed-kelowna-stuart-park");
+  const poster = page.getByTestId("pin-poster-qr");
+  await expect(poster).toBeVisible();
+  await poster.getByRole("button", { name: "Make a poster code" }).click();
+  const code = poster.getByRole("img", { name: /QR code that opens/ });
+  await expect(code).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect(poster).toContainText(
+    "/christmas/lights/seed-kelowna-stuart-park",
+  );
+});
