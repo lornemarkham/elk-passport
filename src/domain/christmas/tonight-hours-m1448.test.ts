@@ -248,3 +248,11 @@ describe("statedCloseOn follows statedHoursOn (M1448 follow-up)", () => {
     expect(statedCloseOn(artsolutely, "2026-12-28")).toBeUndefined();
   });
 });
+
+describe("event page headline (QA-b4aa0778645b3f03)", () => {
+  it("reads its date line through withTodaysHours, as the cards do", async () => {
+    const { readFileSync } = await import("node:fs");
+    const page = readFileSync("src/app/christmas/event/[id]/page.tsx", "utf8");
+    expect(page).toMatch(/withTodaysHours\(read, e, today\)/);
+  });
+});

@@ -52,6 +52,7 @@ import {
   CONFIDENCE_LABEL,
   PHASE_LABEL,
   readWhen,
+  withTodaysHours,
 } from "@/domain/christmas/when";
 import { cn } from "@/lib/utils";
 import { christmasPageFinds, christmasPool } from "../../_server/corpus";
@@ -239,7 +240,9 @@ export default async function ChristmasEventPage({ params }: Props) {
   const title = e?.title ?? subject?.name ?? "Christmas event";
   const reading = e ? readChristmas(e) : null;
   const theme = reading?.themes[0] ? themeById(reading.themes[0]) : undefined;
-  const when = e ? readWhen(e, today, new Date()) : undefined;
+  const read = e ? readWhen(e, today, new Date()) : undefined;
+  // The headline says the hours the page states below (QA-b4aa0778645b3f03).
+  const when = read && e ? withTodaysHours(read, e, today) : read;
   const dateLine =
     when?.line ??
     formatEventWhen(subject?.startTime, subject?.endTime) ??
