@@ -14,10 +14,12 @@ import {
 import { distanceKm } from "@/lib/environment/geo";
 import { ZONE } from "@/domain/experience/eventTime";
 import { legalFormatter } from "@/domain/experience/legalTime";
+import { statedHoursOn } from "@/domain/occasion/hours";
 import {
   isWhenChoice,
   presetDates,
   readWhen,
+  withTodaysHours,
   type WhenChoice,
   type WhenReading,
 } from "./when";
@@ -298,7 +300,11 @@ export function findsIn(
       {
         experience,
         reading,
-        when: readWhen(experience, today, now),
+        when: withTodaysHours(
+          readWhen(experience, today, now),
+          experience,
+          today,
+        ),
         ...(price ? { price } : {}),
         free,
         ...(experience.visitDuration?.minutes
@@ -458,6 +464,43 @@ function todaysHoursOver(e: Experience, now: Date): boolean {
     }
   }
   return end !== undefined && end <= minutes;
+}
+
+/**
+ * **Closed for tonight by its own hours** (QA-09d4b210ae3e75f6): an arena
+ * that states "Friday - Saturday: 8:00 am-4:00 pm" is not somewhere to go
+ * tonight at six. Only stated weekday or dated hours for `today` count.
+ */
+/** Time left before a stated close that still makes it worth setting out. */
+const LAST_ENTRY_MIN = 30;
+
+function closedTonight(e: Experience, today: string, now: Date): boolean {
+  const hours = statedHoursOn(e, today);
+  if (!hours) return false;
+  if (hours.closed) return true;
+  const p = Object.fromEntries(
+    localParts.formatToParts(now).map((x) => [x.type, x.value]),
+  );
+  const minutes = Number(p.hour) * 60 + Number(p.minute);
+  // A close after midnight ("11 am – 1 am") is later than any evening clock.
+  // Closing within the half hour is closed for anyone setting out now.
+  return (
+    hours.closes! > hours.opens! && hours.closes! <= minutes + LAST_ENTRY_MIN
+  );
+}
+
+/**
+ * Tonight's hours are known: its own clock for today, or the hours the
+ * place states for today. A drive is not offered on "times not listed"
+ * (QA-e5d0bc6372c5d353, QA-a7eca20238ef2c5e: two Kelowna events offered for
+ * tonight, 50 km out, with no hours anywhere).
+ */
+function hoursKnownTonight(f: Find, today: string): boolean {
+  return (
+    f.when.phase === "now" ||
+    f.when.phase === "later" ||
+    statedHoursOn(f.experience, today) !== undefined
+  );
 }
 
 /** Over already: its own stated clock end has gone. */
@@ -664,6 +707,14 @@ export function answer(
       drop("finished");
       continue;
     }
+    if (
+      tonight &&
+      context.now &&
+      closedTonight(f.experience, from!, context.now)
+    ) {
+      drop("finished");
+      continue;
+    }
     let unsure = false;
     if (dated) {
       const fits = availableFor(f, from!, to!);
@@ -740,7 +791,8 @@ export function answer(
           !NOT_AN_OUTING.test(f.experience.title) &&
           IDENTITY.has(f.reading.evidence[0]?.field ?? "") &&
           f.when.confidence === "dated" &&
-          f.when.phase !== "finished",
+          f.when.phase !== "finished" &&
+          (!tonight || hoursKnownTonight(f, from!)),
       ),
     )
       .sort((a, b) => a.km! - b.km!)
