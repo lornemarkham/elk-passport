@@ -239,3 +239,12 @@ describe("tonight in Vernon within 10 km (local-tonight)", () => {
     );
   });
 });
+
+describe("statedCloseOn follows statedHoursOn (M1448 follow-up)", () => {
+  it("reads weekday ranges for Open till", async () => {
+    const { statedCloseOn } = await import("@/domain/occasion/hours");
+    expect(statedCloseOn(artsolutely, "2026-12-08")?.minutes).toBe(19 * 60);
+    expect(statedCloseOn(kalTire, "2026-12-12")?.minutes).toBe(16 * 60);
+    expect(statedCloseOn(artsolutely, "2026-12-28")).toBeUndefined();
+  });
+});
