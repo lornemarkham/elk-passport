@@ -5,6 +5,7 @@ import {
   ZONE,
 } from "@/domain/experience/eventTime";
 import { legalFormatter } from "@/domain/experience/legalTime";
+import { clockWords, statedHoursOn } from "@/domain/occasion/hours";
 
 /**
  * **When a Christmas find happens, and how sure Passport may sound.**
@@ -503,4 +504,34 @@ export function whenLabel(
     return shortDay(from);
   }
   return `${shortDay(from)} – ${shortDay(to)}`;
+}
+
+/**
+ * **Today's hours, where the place states them** (QA-267edbaef93fec9c,
+ * QA-09d4b210ae3e75f6: a market and an arena offered for tonight read
+ * "Times not listed" and "dates and hours not listed" while Atlas held the
+ * publisher's own hours). A run of days with no clock of its own, or a
+ * place with no dates, takes today's stated opening hours as its line. Only
+ * for `today` itself — the card says "today" — and only what is stated.
+ */
+export function withTodaysHours(
+  reading: WhenReading,
+  experience: Experience,
+  today: string,
+): WhenReading {
+  const clockless = !reading.line || /· Times? not listed$/.test(reading.line);
+  if (!clockless || reading.confidence === "past") return reading;
+  if (
+    reading.from &&
+    reading.to &&
+    (reading.from > today || reading.to < today)
+  )
+    return reading;
+  const hours = statedHoursOn(experience, today);
+  if (!hours) return reading;
+  const words = hours.closed
+    ? "Closed today, by its own hours"
+    : `Open today ${clockWords(hours.opens!)} – ${clockWords(hours.closes!)}, by its own hours`;
+  const days = reading.line?.replace(/ · Times? not listed$/, "");
+  return { ...reading, line: days ? `${days} · ${words}` : words };
 }

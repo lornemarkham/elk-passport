@@ -636,6 +636,8 @@ export interface CandidateSchedule {
     readonly scope?: string;
     readonly weekdays?: readonly string[];
     readonly closedWeekdays?: readonly string[];
+    /** The season the sentence holds for, `MM-DD` to `MM-DD`, when stated. */
+    readonly between?: { readonly from: string; readonly to: string };
   }[];
   readonly onDate?: {
     readonly date: string;

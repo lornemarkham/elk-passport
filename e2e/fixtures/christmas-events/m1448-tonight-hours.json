@@ -1,0 +1,435 @@
+{
+  "candidates": [
+    {
+      "id": "4da4a4c8-8179-4178-a0d6-f12dd3de570f",
+      "kind": "Place",
+      "name": "Kal Tire Place",
+      "displayName": "Kal Tire Place",
+      "displayNameBasis": "name",
+      "aliases": [],
+      "subtype": "arena",
+      "category": "place",
+      "website": {
+        "url": "https://www.vernon.ca/",
+        "basis": "verified-own-page"
+      },
+      "description": "Kal Tire Place is an NHL and international sized arena with seating for 3,003 and standing room for approximately 500. It provides skating, ringette, and hockey opportunities and serves as the home of the Vernon Vipers and visiting teams of the BCHL. The facility also hosts Junior and Senior Lacrosse games and tournaments when the ice is removed. It can accommodate various events such as concerts, dances, and rodeos.",
+      "heroUrl": "https://www.vernon.ca/sites/default/files/styles/banner_image/public/images/banner/kaltire_place3.jpg?itok=8pTkOC_b",
+      "mediaCount": 5,
+      "coordinates": [-119.278, 50.2752],
+      "containsCount": 0,
+      "regionIds": [],
+      "availability": {
+        "basis": "unstated"
+      },
+      "geography": {
+        "state": "observed",
+        "coordinates": [-119.278, 50.2752],
+        "coordinatesBasis": "observed",
+        "area": {
+          "id": "okanagan",
+          "name": "Okanagan"
+        },
+        "evidence": [
+          {
+            "basis": "held-coordinate",
+            "coordinates": [-119.278, 50.2752],
+            "area": {
+              "id": "okanagan",
+              "name": "Okanagan"
+            }
+          }
+        ]
+      },
+      "identity": {
+        "nameKey": "kal tire place",
+        "sameName": [
+          {
+            "id": "3504202a-7a72-48d4-a04d-afcb241cfe31",
+            "kind": "Organization",
+            "name": "Kal Tire Place",
+            "relation": "undecided",
+            "decided": false,
+            "because": "an Organization and a Place under one name are one venue only when an operates edge is proved (ADR 019, 076); none is held"
+          }
+        ]
+      },
+      "knowledge": {
+        "affordances": [
+          {
+            "name": "Skating",
+            "basis": "stated-activity"
+          },
+          {
+            "name": "Ringette",
+            "basis": "stated-activity"
+          },
+          {
+            "name": "Hockey",
+            "basis": "stated-activity"
+          }
+        ],
+        "features": [
+          "Parking",
+          "Designated disabled parking",
+          "Elevator",
+          "Disabled seating",
+          "In-house listening device system"
+        ],
+        "conditions": [],
+        "practical": [
+          {
+            "label": "Parking capacity",
+            "value": "680 vehicles",
+            "sourceRecordId": "01d826ad-2310-49b7-b6e3-b640a149737b"
+          },
+          {
+            "label": "Event Tractor Trailer & Bus Parking",
+            "value": "available with show power",
+            "sourceRecordId": "01d826ad-2310-49b7-b6e3-b640a149737b"
+          },
+          {
+            "label": "Exhibition space",
+            "value": "1,904 m2 (20,500 sq ft) of column free space",
+            "sourceRecordId": "01d826ad-2310-49b7-b6e3-b640a149737b"
+          },
+          {
+            "label": "Construction hours",
+            "value": "110,000",
+            "sourceRecordId": "01d826ad-2310-49b7-b6e3-b640a149737b"
+          }
+        ],
+        "descriptionAddsKnowledge": true
+      },
+      "environment": {
+        "setting": "unknown",
+        "rain": {
+          "reading": "unknown",
+          "basis": "none"
+        },
+        "exposure": {
+          "value": "indoor",
+          "basis": "derived",
+          "rule": "indoor-rink",
+          "evidence": "subtype: arena"
+        }
+      },
+      "suitability": {
+        "stated": "stated",
+        "statements": [
+          {
+            "about": "access",
+            "says": "provision",
+            "strength": "characterisation",
+            "scope": "part",
+            "of": "Elevator",
+            "text": "Elevator",
+            "basis": "feature"
+          }
+        ]
+      },
+      "schedule": {
+        "stated": "stated",
+        "statements": [
+          {
+            "text": "Hours: Sunday: 8:00 am-4:00 pm; Monday - Thursday: 8:00 am-8:00 pm; Friday - Saturday: 8:00 am-4:00 pm",
+            "scope": "subject",
+            "weekdays": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "basis": "hours"
+          }
+        ]
+      },
+      "activities": {
+        "items": [
+          {
+            "name": "Skating",
+            "basis": "stated-activity",
+            "evidence": [],
+            "derived": {
+              "rule": "indoor-rink",
+              "evidence": "activity: Skating; subject rule: indoor-rink",
+              "exposure": "indoor"
+            }
+          },
+          {
+            "name": "Ringette",
+            "basis": "stated-activity",
+            "evidence": [],
+            "derived": {
+              "rule": "indoor-rink",
+              "evidence": "activity: Ringette",
+              "exposure": "indoor"
+            }
+          },
+          {
+            "name": "Hockey",
+            "basis": "stated-activity",
+            "evidence": [],
+            "derived": {
+              "rule": "indoor-rink",
+              "evidence": "activity: Hockey",
+              "exposure": "indoor"
+            }
+          }
+        ]
+      },
+      "presentationImage": {
+        "url": "https://www.vernon.ca/sites/default/files/styles/banner_image/public/images/banner/kaltire_place3.jpg?itok=8pTkOC_b",
+        "relationship": "exact",
+        "imageClass": "verified-photo",
+        "rights": "not-stated",
+        "depictsEntity": true,
+        "confidence": "high",
+        "source": {
+          "page": "https://www.vernon.ca/parks-recreation/recreation-facilities/kal-tire-place",
+          "host": "www.vernon.ca",
+          "evidence": "caption-names-subject"
+        },
+        "attribution": "Photo of Kal Tire Place, from www.vernon.ca.",
+        "caption": "About Kal Tire Place",
+        "sharedByCandidates": 2
+      },
+      "distance": {
+        "state": "measured",
+        "km": 0.8,
+        "basis": "coordinates",
+        "coordinatesBasis": "observed",
+        "within": true
+      }
+    },
+    {
+      "id": "28cae397-79fd-4403-a805-1d71c995c0b2",
+      "kind": "Event",
+      "name": "Artsolutely 21st Annual Holiday Artisan Market & Fundraiser",
+      "displayName": "Artsolutely 21st Annual Holiday Artisan Market & Fundraiser",
+      "displayNameBasis": "name",
+      "aliases": [],
+      "subtype": "Market",
+      "category": "event",
+      "address": "2704A BC-6",
+      "eventPage": {
+        "url": "https://vernonarts.ca/artsolutely",
+        "voice": "official",
+        "readOn": "2026-11-28"
+      },
+      "description": "Step into Artsolutely and immerse yourself in a holiday market filled with handmade art, local creativity, and one-of-a-kind treasures. Explore the work of 45+ local artists, discover something new each time you visit, and find thoughtful gifts and beautiful pieces you won’t find anywhere else. Discover painting, pottery, fibre arts, glass art, jewelry, and so much more!",
+      "heroUrl": "https://www.tourismvernon.com/sites/default/files/styles/scale_1440/public/2026-11/Artsolutely%20Cover%20Image%20-%202026%20%281%29.png?itok=rn85WVlJ",
+      "mediaCount": 1,
+      "containsCount": 0,
+      "startTime": "2026-11-28T00:00:00.000Z",
+      "endTime": "2026-12-24T00:00:00.000Z",
+      "timePrecision": "day",
+      "eventStatus": {
+        "state": "ongoing",
+        "asOf": "2026-12-08"
+      },
+      "regionIds": [],
+      "availability": {
+        "basis": "event-interval"
+      },
+      "location": {
+        "name": "Vernon Community Arts Centre",
+        "locality": "Vernon",
+        "basis": "stated-venue"
+      },
+      "geography": {
+        "state": "observed",
+        "locality": "Vernon",
+        "localityBasis": "observed",
+        "area": {
+          "id": "okanagan",
+          "name": "Okanagan"
+        },
+        "evidence": [
+          {
+            "basis": "stated-location",
+            "locality": "Vernon",
+            "area": {
+              "id": "okanagan",
+              "name": "Okanagan"
+            },
+            "sourceRecordId": "31cf2d26-cc33-4e94-b9d0-b445a19400e7",
+            "role": "venue"
+          }
+        ]
+      },
+      "occurrence": {
+        "weekdays": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ],
+        "reading": "recurring-in-run",
+        "actionable": true,
+        "because": "a fact states 2026-11-28 to 2026-12-24 as one range, and a weekday pattern recurs inside it"
+      },
+      "knowledge": {
+        "affordances": [],
+        "features": [],
+        "conditions": [],
+        "practical": [
+          {
+            "label": "Admission",
+            "value": "Free admission and parking.",
+            "sourceRecordId": "31cf2d26-cc33-4e94-b9d0-b445a19400e7"
+          },
+          {
+            "label": "Admission",
+            "value": "Free admission and parking",
+            "sourceRecordId": "97af8486-985d-491d-848e-aae2176df31b"
+          },
+          {
+            "label": "Dates as the publisher states them",
+            "value": "Nov 28 - Dec 24, 2026",
+            "sourceRecordId": "31cf2d26-cc33-4e94-b9d0-b445a19400e7"
+          },
+          {
+            "label": "Location",
+            "value": "Vernon Community Arts Centre, 2704A BC-6, Vernon, BC V1T 5G4",
+            "sourceRecordId": "31cf2d26-cc33-4e94-b9d0-b445a19400e7"
+          },
+          {
+            "label": "Hours",
+            "value": "Open Daily Nov 28 to Dec 24. Mon- Fri: 9 am - 7 pm | Sat: 9 am - 5 pm | Sun: 11 am - 4 pm | Dec 24: 9 am - 1 pm",
+            "sourceRecordId": "31cf2d26-cc33-4e94-b9d0-b445a19400e7"
+          }
+        ],
+        "descriptionAddsKnowledge": true
+      },
+      "environment": {
+        "setting": "unknown",
+        "rain": {
+          "reading": "unknown",
+          "basis": "none"
+        },
+        "exposure": {
+          "value": "unknown",
+          "basis": "unknown"
+        }
+      },
+      "suitability": {
+        "stated": "unknown"
+      },
+      "schedule": {
+        "stated": "stated",
+        "statements": [
+          {
+            "text": "Hours: Open Daily Nov 28 to Dec 24. Mon- Fri: 9 am - 7 pm | Sat: 9 am - 5 pm | Sun: 11 am - 4 pm | Dec 24: 9 am - 1 pm",
+            "scope": "subject",
+            "weekdays": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "between": {
+              "from": "11-28",
+              "to": "12-24"
+            },
+            "dated": true,
+            "basis": "key-fact",
+            "sourceRecordId": "31cf2d26-cc33-4e94-b9d0-b445a19400e7",
+            "voice": "tourism-authority",
+            "seenAt": "2026-11-23"
+          },
+          {
+            "text": "Dates as the publisher states them: Open Daily: November 28 – December 24, 2026",
+            "scope": "part",
+            "of": "as publisher states them",
+            "weekdays": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "dated": true,
+            "basis": "key-fact",
+            "sourceRecordId": "97af8486-985d-491d-848e-aae2176df31b",
+            "voice": "official",
+            "seenAt": "2026-11-28"
+          },
+          {
+            "text": "Daily hours: Mon-Fri 9 am - 7 pm; Sat 9 am - 5 pm; Sun 11 am - 4 pm; Dec 24 9 am - 1 pm. Today (Sat Nov 28): 9 am - 5 pm.",
+            "scope": "subject",
+            "weekdays": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "dated": true,
+            "basis": "key-fact",
+            "sourceRecordId": "97af8486-985d-491d-848e-aae2176df31b",
+            "voice": "official",
+            "seenAt": "2026-11-28"
+          },
+          {
+            "text": "Daily hours: Mon-Fri 9 am-7 pm; Sat 9 am-5 pm; Sun 11 am-4 pm; Dec 24 9 am-1 pm",
+            "scope": "subject",
+            "weekdays": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "dated": true,
+            "basis": "key-fact",
+            "sourceRecordId": "5b86dbb7-093e-4e66-aac4-26148b66c763",
+            "voice": "official",
+            "seenAt": "2026-11-28"
+          }
+        ]
+      },
+      "presentationImage": {
+        "url": "https://www.tourismvernon.com/sites/default/files/styles/scale_1440/public/2026-11/Artsolutely%20Cover%20Image%20-%202026%20%281%29.png?itok=rn85WVlJ",
+        "relationship": "exact",
+        "imageClass": "verified-photo",
+        "rights": "licensed",
+        "depictsEntity": true,
+        "confidence": "high",
+        "source": {
+          "page": "https://www.tourismvernon.com/events/artsolutely-21st-annual-holiday-artisan-market-fundraiser",
+          "host": "www.tourismvernon.com",
+          "evidence": "curator"
+        },
+        "attribution": "Official poster for Artsolutely 21st Annual Holiday Artisan Market & Fundraiser, published by Vernon Community Arts Centre (www.tourismvernon.com). Shown with the organizer's permission.",
+        "caption": "Artsolutely 2026 cover graphic",
+        "license": {
+          "name": "Organizer's own event poster (owner policy 2026-11-28)",
+          "author": "Vernon Community Arts Centre"
+        }
+      },
+      "distance": {
+        "state": "measured",
+        "km": 0.4,
+        "basis": "town",
+        "town": "Vernon",
+        "within": true
+      }
+    }
+  ]
+}

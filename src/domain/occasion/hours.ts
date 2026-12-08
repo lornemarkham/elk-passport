@@ -105,3 +105,112 @@ export function clockWords(minutes: number): string {
   const hour = h % 12 === 0 ? 12 : h % 12;
   return `${hour}${m ? `:${String(m).padStart(2, "0")}` : ""} ${half}`;
 }
+
+const MONTH_NAMES = "jan feb mar apr may jun jul aug sep oct nov dec".split(
+  " ",
+);
+
+const DAY_WORD = DAYS.map(([full, short]) => `${full}|${short}`).join("|");
+
+/**
+ * A day mark, one weekday or a run of them, before its hours: "Sun:",
+ * "Monday - Thursday:", "Mon- Fri:", "Sat 9 am" — or one date: "Dec 24:".
+ */
+const MARK = new RegExp(
+  String.raw`\b(?:(${DAY_WORD})\b\.?(?:\s*(?:[-–—]|to)\s*(${DAY_WORD})\b\.?)?|(${MONTH_NAMES.join("|")})[a-z]*\.?\s+(\d{1,2})\b)\s*(?::|(?=\d))`,
+  "gi",
+);
+
+const dayIndex = (word: string): number =>
+  DAYS.findIndex(([full, short]) =>
+    new RegExp(`^(${full}|${short})$`, "i").test(word),
+  );
+
+export interface StatedHours {
+  /** Minutes after midnight; absent with `closed`. */
+  readonly opens?: number;
+  readonly closes?: number;
+  readonly closed?: true;
+  /** The words read, for the page. */
+  readonly quote: string;
+}
+
+/**
+ * **When a place says it opens and closes, on one date — in its own
+ * words** (QA-267edbaef93fec9c: a market stating "Mon- Fri: 9 am - 7 pm"
+ * and an arena stating "Monday - Thursday: 8:00 am-8:00 pm" were shown as
+ * "hours not listed"). Reads weekday runs and a named date ("Dec 24: 9 am -
+ * 1 pm", which wins over its weekday), honours a sentence's stated season
+ * (`between`), and takes the first and last clock in the day's segment. A
+ * sentence it cannot read cleanly returns nothing — unknown, never a guess.
+ */
+export function statedHoursOn(
+  experience: Experience,
+  on: string,
+): StatedHours | undefined {
+  const weekday = weekdayOf(on);
+  const [full] = DAYS[weekday]!;
+  const month = Number(on.slice(5, 7));
+  const date = Number(on.slice(8, 10));
+  const md = on.slice(5);
+  for (const statement of experience.schedule?.statements ?? []) {
+    if (statement.scope && statement.scope !== "subject") continue;
+    const season = statement.between;
+    if (
+      season &&
+      (season.from <= season.to
+        ? md < season.from || md > season.to
+        : md < season.from && md > season.to)
+    )
+      continue;
+    if (statement.closedWeekdays?.includes(full))
+      return { closed: true, quote: statement.text };
+    const text = statement.text;
+    const marks = [...text.matchAll(MARK)];
+    const covers = (m: RegExpMatchArray): number => {
+      if (m[3])
+        return MONTH_NAMES.indexOf(m[3].toLowerCase()) + 1 === month &&
+          Number(m[4]) === date
+          ? 2
+          : 0;
+      const a = dayIndex(m[1]!);
+      const b = m[2] ? dayIndex(m[2]) : a;
+      if (a < 0 || b < 0) return 0;
+      const inRun =
+        a <= b ? weekday >= a && weekday <= b : weekday >= a || weekday <= b;
+      return inRun ? 1 : 0;
+    };
+    let mine = -1;
+    for (let i = 0; i < marks.length; i++)
+      if (covers(marks[i]!) > (mine < 0 ? 0 : covers(marks[mine]!))) mine = i;
+    let segment: string | undefined;
+    let label = "";
+    if (mine >= 0) {
+      const m = marks[mine]!;
+      const from = m.index! + m[0].length;
+      const to = marks[mine + 1]?.index ?? text.length;
+      // A sentence ends the day's hours: "Dec 24 9 am - 1 pm. Today (…)".
+      segment = text
+        .slice(from, to)
+        .split(/\.\s+(?=[A-Z])/)[0]!
+        .replace(/[·|,;]\s*$/, "")
+        .trim();
+      label = m[0].replace(/\s*:$/, "").trim();
+    } else if (marks.length === 0 && statement.weekdays?.includes(full)) {
+      segment = text;
+    }
+    if (segment === undefined) continue;
+    if (/^closed\b/i.test(segment))
+      return { closed: true, quote: `${label} ${segment}`.trim() };
+    const times = [...segment.matchAll(CLOCK)];
+    if (times.length < 2) continue;
+    const first = times[0]!;
+    const last = times[times.length - 1]!;
+    return {
+      opens: minutesOf(first[1]!, first[2], first[3]!),
+      closes: minutesOf(last[1]!, last[2], last[3]!),
+      quote: `${label} ${segment}`.trim(),
+    };
+  }
+  return undefined;
+}
