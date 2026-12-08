@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const currentUser = vi.fn();
 const describeInvite = vi.fn();
 const redeemInvite = vi.fn();
+const measure = vi.fn();
+
+vi.mock("@/lib/measure", () => ({
+  measure: (...args: unknown[]) => measure(...args),
+}));
 
 vi.mock("@/lib/auth/currentUser", () => ({ currentUser: () => currentUser() }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -69,5 +74,22 @@ describe("joining from a link", () => {
     expect((await post({ token: TOKEN })).status).toBe(410);
     describeInvite.mockResolvedValue(null);
     expect((await post({ token: TOKEN })).status).toBe(404);
+  });
+
+  it("counts a join by kind only: no token, id or name", async () => {
+    describeInvite.mockResolvedValue({ state: "valid", kind: "snow-day" });
+    redeemInvite.mockResolvedValue("adv");
+    await post({ token: TOKEN });
+    expect(measure).toHaveBeenCalledWith("Share: joined", {
+      surface: "adventure",
+      kind: "snow-day",
+    });
+  });
+
+  it("counts nothing for a dead link", async () => {
+    describeInvite.mockResolvedValue({ state: "revoked", kind: "day" });
+    redeemInvite.mockResolvedValue(null);
+    await post({ token: TOKEN });
+    expect(measure).not.toHaveBeenCalled();
   });
 });

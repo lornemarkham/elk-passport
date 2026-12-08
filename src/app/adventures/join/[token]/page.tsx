@@ -7,11 +7,38 @@ import { kindLabel } from "@/lib/adventures/kinds";
 import { MARKHAM } from "@/domain/date-night/adventures/markham";
 import { PHOTOS } from "@/domain/date-night/adventures/evenings";
 import { TOKEN_PATTERN } from "@/lib/adventures/rules";
+import { inviteKindLabel, inviteTitle } from "@/lib/seo/inviteCard";
 
-export const metadata: Metadata = {
-  title: "You've been invited — Passport",
-  robots: { index: false },
-};
+/**
+ * The title a shared link unfolds with: the kind, for a link that still
+ * works, and nothing the owner wrote (see `inviteCard`). The picture is
+ * `opengraph-image.tsx` beside this page.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}): Promise<Metadata> {
+  const { token } = await params;
+  const described = TOKEN_PATTERN.test(token)
+    ? await visitorDb()
+        .then((db) => describeInvite(db, token))
+        .catch(() => null)
+    : null;
+  const title = inviteTitle(
+    described?.state === "valid" ? inviteKindLabel(described.kind) : null,
+  );
+  return {
+    title,
+    robots: { index: false },
+    openGraph: {
+      title,
+      description: "Open the link to see the plan and who's going.",
+      siteName: "Go Have a Day",
+      type: "website",
+    },
+  };
+}
 
 /** The landing for an invitation link. Works signed out; joins signed in. */
 /** A texted Date Night link lands on its play: nowhere else is accepted. */

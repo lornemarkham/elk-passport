@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { SITE, siteVerification } from "@/lib/seo/site";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { AdminNavEntry } from "@/components/admin/AdminNavEntry";
@@ -38,10 +39,14 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
+  // Relative Open Graph and canonical URLs resolve against the real origin.
+  metadataBase: new URL(SITE.origin),
   // The name a person reads. The repository, the architecture and every
   // internal document are still Passport; see `Wordmark`.
   title: "Go Have A Day",
   description: "Real places, real dates, and a day worth getting out for.",
+  // Search Console / Bing ownership tags, only when the env says so.
+  verification: siteVerification(),
 };
 
 export default function RootLayout({

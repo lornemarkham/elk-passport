@@ -8,6 +8,9 @@ import { heroImage } from "@/components/place-detail/placeMedia";
 import { PlaceDetailsPage } from "@/components/place-detail/details/PlaceDetailsPage";
 import { placeDetailsFromPlace } from "@/domain/place-details/fromPlace";
 import { safeNext } from "@/lib/auth/safeNext";
+import { placeIsIndexable } from "@/lib/seo/indexable";
+import { placeJsonLd } from "@/lib/seo/jsonLd";
+import { SITE, siteUrl } from "@/lib/seo/site";
 
 type PlacePageProps = {
   params: Promise<{ id: string }>;
@@ -24,10 +27,29 @@ export async function generateMetadata({
 }: PlacePageProps): Promise<Metadata> {
   const { id } = await params;
   const detail = await getPlaceDetail(id);
-  if (!detail) return { title: "Place not found" };
+  if (!detail) return { title: "Place not found", robots: { index: false } };
+  const { place } = detail;
+  // The address without Discovery's `?back=&on=&childAge=` carry-through, so
+  // every way in to a place is one page to a search engine.
+  const url = siteUrl(`/places/${encodeURIComponent(place.id)}`);
+  const description = place.description || undefined;
   return {
-    title: `${detail.place.name} — Passport`,
-    description: detail.place.description || undefined,
+    title: `${place.name} — ${SITE.name}`,
+    description,
+    alternates: { canonical: url },
+    // Thin pages stay usable and shareable; they just are not offered to a
+    // search index. See `placeIsIndexable`.
+    robots: placeIsIndexable(place)
+      ? { index: true, follow: true }
+      : { index: false, follow: true },
+    openGraph: {
+      type: "website",
+      siteName: SITE.name,
+      title: place.name,
+      description,
+      url,
+      ...(place.imageUrl ? { images: [{ url: place.imageUrl }] } : {}),
+    },
   };
 }
 
@@ -163,6 +185,16 @@ export default async function PlacePage({
 
   return (
     <main className="min-h-screen bg-white">
+      {placeIsIndexable(place) && (
+        <script
+          type="application/ld+json"
+          // Only what Atlas states about the place; `<` is escaped so a
+          // description can never close the script tag.
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(placeJsonLd(place)).replace(/</g, "\\u003c"),
+          }}
+        />
+      )}
       <PlaceDetailsPage
         model={model}
         {...(back ? { back } : {})}
