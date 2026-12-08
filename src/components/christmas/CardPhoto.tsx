@@ -48,6 +48,20 @@ export function CardPhoto({
   // again once mounted so that failure still gives way to the next one.
   const check = useCallback(
     (img: HTMLImageElement | null) => {
+      // A labelled stand-in (a venue's or an illustrative photo) is shown once
+      // on a page: the first card in reading order keeps it; a later card for
+      // a different listing gives way to text (QA-ee557e4c).
+      if (img && src && img.hasAttribute("data-stand-in")) {
+        const first = Array.from(
+          document.querySelectorAll<HTMLImageElement>("img[data-stand-in]"),
+        ).find((i) => i.getAttribute("src") === src);
+        const of = (i: Element) =>
+          i.closest("[data-find]")?.getAttribute("data-find");
+        if (first && first !== img && of(first) && of(first) !== of(img)) {
+          setBroken((prev) => new Set(prev).add(src));
+          return;
+        }
+      }
       if (img && src && img.complete && img.naturalWidth === 0)
         setBroken((prev) => new Set(prev).add(src));
     },
@@ -78,6 +92,7 @@ export function CardPhoto({
       {/* eslint-disable-next-line @next/next/no-img-element -- Atlas-hosted, outside the Next image pipeline */}
       <img
         ref={check}
+        {...(picture.label ? { "data-stand-in": "" } : {})}
         src={picture.src}
         alt={picture.label ? picture.alt || picture.label : picture.alt}
         title={picture.label}
