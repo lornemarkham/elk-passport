@@ -19,7 +19,7 @@ vi.mock("@/lib/data/atlas-repo", () => ({
   listDiscoveryDistances: async () => null,
 }));
 
-import { AGE_WAIT_MS, christmasPageFinds } from "./corpus";
+import { AGE_WAIT_MS, christmasPageFinds, DAY_WAIT_MS } from "./corpus";
 
 const ask = {
   at: "vernon",
@@ -96,5 +96,68 @@ describe("christmasPageFinds with a bound age", () => {
     reads.get("4/2026-12-20")!([]);
     await expect(answer).resolves.not.toHaveProperty("ageUnchecked");
     expect(after).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **A cold single day is bound the same way** (QA-87b3740486a25462). A
+ * desktop customer chose Tonight and then 10 km; the day's own Atlas read was
+ * cold, the address never changed, and they read every date and distance.
+ */
+describe("christmasPageFinds with a bound day", () => {
+  const tonight = { at: "vernon", km: 10, ages: [], from: today, to: today };
+
+  it("answers from the undated slice at the wait, and says the day is unchecked", async () => {
+    const reads = atlas();
+    const answer = christmasPageFinds(tonight, today, { boundDay: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect([...reads.keys()].sort()).toEqual(["-/-", `-/${today}`]);
+    reads.get("-/-")!([]);
+    await vi.advanceTimersByTimeAsync(DAY_WAIT_MS);
+    await expect(answer).resolves.toMatchObject({ dayUnchecked: today });
+    // The day keeps filling for the next look.
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers the day, and says nothing, when it is back in time", async () => {
+    const reads = atlas();
+    const answer = christmasPageFinds(tonight, today, { boundDay: true });
+    await vi.advanceTimersByTimeAsync(0);
+    reads.get(`-/${today}`)!([]);
+    await expect(answer).resolves.not.toHaveProperty("dayUnchecked");
+  });
+
+  it("keeps the day when only the age is cold", async () => {
+    const reads = atlas();
+    const answer = christmasPageFinds(ask, today, {
+      boundAge: true,
+      boundDay: true,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect([...reads.keys()].sort()).toEqual([
+      "-/-",
+      "-/2026-12-20",
+      "4/2026-12-20",
+    ]);
+    reads.get("-/2026-12-20")!([]);
+    await vi.advanceTimersByTimeAsync(AGE_WAIT_MS);
+    const value = await answer;
+    expect(value).toMatchObject({ ageUnchecked: 4 });
+    expect(value).not.toHaveProperty("dayUnchecked");
+  });
+
+  it("drops both when the age and the day are cold", async () => {
+    const reads = atlas();
+    const answer = christmasPageFinds(ask, today, {
+      boundAge: true,
+      boundDay: true,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    reads.get("-/-")!([]);
+    await vi.advanceTimersByTimeAsync(AGE_WAIT_MS);
+    await expect(answer).resolves.toMatchObject({
+      ageUnchecked: 4,
+      dayUnchecked: "2026-12-20",
+    });
   });
 });

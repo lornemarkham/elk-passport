@@ -185,6 +185,11 @@ type PageFinds = Awaited<ReturnType<typeof christmasFinds>> & {
    * (`AGE_WAIT_MS`): nothing in this answer is set aside for that age.
    */
   readonly ageUnchecked?: number;
+  /**
+   * The single day asked, where Atlas's reading of it was not back in time
+   * (`DAY_WAIT_MS`): only finds with their own dates are offered as on.
+   */
+  readonly dayUnchecked?: string;
 };
 
 /**
@@ -199,6 +204,20 @@ type PageFinds = Awaited<ReturnType<typeof christmasFinds>> & {
 export const AGE_WAIT_MS = 6_000;
 
 /**
+ * **How long a page waits for Atlas's reading of a single day**
+ * (QA-87b3740486a25462). A day is its own Atlas corpus read, like an age:
+ * on production (2026-12-09) a desktop customer chose Tonight and then
+ * "Within 10 km", the page stayed dimmed on the old answer past the journey
+ * robot's 15 s for each, the address never changed, and they went on reading
+ * every date and every distance. `warmTonight` fills Tonight behind the first
+ * page, but not before a quick customer asks. Past this wait the page
+ * answers from the undated slice — every event still filtered by its own
+ * dates, so the answer is a subset of the full one (Tonight drops what is
+ * unconfirmed) — says so, and the day keeps filling for the next look.
+ */
+export const DAY_WAIT_MS = AGE_WAIT_MS;
+
+/**
  * **`christmasFinds` for the Christmas page itself**: the same finds and the
  * restaurants within reach, read through the shared slice on Vercel. Its
  * `experiences` hold only those — the page reads nothing else from them.
@@ -209,25 +228,74 @@ export const AGE_WAIT_MS = 6_000;
  * then a cold age-less day read of its own (23.7 s measured), and a warm
  * age-less day still cost the whole wait. Whichever read did not answer is
  * kept behind the response — the verdict for the next look, or the age-less
- * slice warm for the next cold age.
+ * slice warm for the next cold age. With `boundDay`, a single day's reading
+ * is waited for only `DAY_WAIT_MS` the same way (`dayUnchecked`).
  */
 export async function christmasPageFinds(
   ask: SliceAsk,
   today: string,
-  options: { readonly boundAge?: boolean } = {},
+  options: { readonly boundAge?: boolean; readonly boundDay?: boolean } = {},
 ): Promise<PageFinds> {
   const read = (a: SliceAsk) =>
     process.env.VERCEL ? sharedFinds(a, today) : christmasFinds(a, today);
   if (process.env.VERCEL) warmTonight(ask, today);
-  const age = youngest({ ...ask, themes: [], budget: "any" });
-  if (!options.boundAge || age === undefined) return read(ask);
-  const aged = read(ask);
-  const ageless = read({ ...ask, ages: [] });
+  const full = { ...ask, themes: [], budget: "any" as const };
+  const age = options.boundAge ? youngest(full) : undefined;
+  const day = options.boundDay ? askedDay(full) : undefined;
+  if (age === undefined && day === undefined) return read(ask);
+  const asked = read(ask);
+  // Without the age: the day still read (M1506). Without the day as well:
+  // the undated slice, the one every first look reads, the finds still cut
+  // to the days in the hand. Whichever is back when the wait is over answers,
+  // the day kept where it can be.
+  const ageless =
+    age !== undefined ? settles(read({ ...ask, ages: [] })) : null;
+  const undated =
+    day !== undefined
+      ? read(withoutDays(age !== undefined ? { ...ask, ages: [] } : ask))
+      : null;
   // Not the answer when the verdict is in time: never an unhandled failure.
-  ageless.catch(() => undefined);
-  const { value, late } = await answerWithin(aged, AGE_WAIT_MS, () => ageless);
-  keep(late ? aged : ageless);
-  return late ? { ...value, ageUnchecked: age } : value;
+  ageless?.read.catch(() => undefined);
+  undated?.catch(() => undefined);
+  const wait = Math.max(
+    age !== undefined ? AGE_WAIT_MS : 0,
+    day !== undefined ? DAY_WAIT_MS : 0,
+  );
+  const fallback = async (): Promise<PageFinds> => {
+    if (ageless && (ageless.done() || !undated)) {
+      if (undated) keep(undated);
+      return { ...(await ageless.read), ageUnchecked: age! };
+    }
+    if (ageless) keep(ageless.read);
+    return {
+      ...(await undated!),
+      ...(age !== undefined ? { ageUnchecked: age } : {}),
+      dayUnchecked: day!,
+    };
+  };
+  const { value, late } = await answerWithin(asked, wait, fallback);
+  if (late) keep(asked);
+  else {
+    if (ageless) keep(ageless.read);
+    if (undated) keep(undated);
+  }
+  return value;
+}
+
+/** The ask without its days: the slice Atlas answers without `on`. */
+function withoutDays(ask: SliceAsk): SliceAsk {
+  const { from: _from, to: _to, ...rest } = ask;
+  return rest;
+}
+
+/** A read, and whether it has already answered (successfully). */
+function settles<T>(read: Promise<T>) {
+  let ok = false;
+  read.then(
+    () => (ok = true),
+    () => undefined,
+  );
+  return { read, done: () => ok };
 }
 
 /** A read that is still Atlas's to give: let it finish and be kept. */

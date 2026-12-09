@@ -62,6 +62,7 @@ export function Finder({
   pinsOn,
   outage,
   ageUnchecked,
+  dayUnchecked = false,
   lights,
   evening,
   eveningFor = "day",
@@ -84,6 +85,11 @@ export function Finder({
    * aside for it yet (QA-dca7ad3551639201).
    */
   readonly ageUnchecked?: number;
+  /**
+   * Atlas's reading of the day was not back in time: only finds with their
+   * own dates are offered as on (QA-87b3740486a25462).
+   */
+  readonly dayUnchecked?: boolean;
   /** The community map's displays, rendered by the server. */
   readonly lights?: ReactNode;
   /** Dinner open that evening (a single day asked), rendered by the server. */
@@ -207,6 +213,26 @@ export function Finder({
         >
           Still checking the organisers&apos; age rules for a {ageUnchecked}
           -year-old, so nothing below is set aside for age yet.{" "}
+          <Link
+            href={linkFor({})}
+            className="font-semibold underline underline-offset-2"
+          >
+            Check again
+          </Link>
+        </p>
+      )}
+
+      {dayUnchecked && !outage && (
+        <p
+          role="status"
+          data-testid="day-unchecked"
+          className="rounded-[22px] bg-[#fdf3dc] p-4 text-base text-[#5c4210]"
+        >
+          Still checking which places are open{" "}
+          {/^(Tonight|Tomorrow)$/.test(when)
+            ? when.toLowerCase()
+            : `on ${when}`}
+          , so below are only the events with their own dates.{" "}
           <Link
             href={linkFor({})}
             className="font-semibold underline underline-offset-2"
