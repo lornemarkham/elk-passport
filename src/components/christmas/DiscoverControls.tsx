@@ -87,6 +87,13 @@ export function DiscoverControls({
       (showing.get("from") || showing.get("to") ? "dates" : "any"))
     : current;
 
+  // A narrower radius is answered at once for what is already on the page:
+  // while the server reads, a card beyond the asked distance is not shown
+  // as if it were within it (QA-ae4a7fae07d8f89c: "Within 5 km" over a 14 km
+  // card for as long as a cold Atlas took). The answer replaces all of it.
+  const pendingKm = showing ? Number(shownKm) : undefined;
+  useEffect(() => hideBeyond(pendingKm, km), [pendingKm, km]);
+
   const go = (label: string, change: (q: URLSearchParams) => void) => {
     const next = new URLSearchParams(
       region.pending && asked.current !== null ? asked.current : settled,
@@ -233,4 +240,26 @@ export function DiscoverControls({
       )}
     </div>
   );
+}
+
+/**
+ * Hold back every card farther than `asked` km while a narrower distance is
+ * loading; the returned cleanup shows them again. Cards say how far they are
+ * (`data-km`); one with no measured distance is left alone.
+ */
+export function hideBeyond(
+  asked: number | undefined,
+  shown: number,
+): (() => void) | undefined {
+  if (asked === undefined || !(asked < shown)) return undefined;
+  const held: HTMLElement[] = [];
+  for (const card of document.querySelectorAll<HTMLElement>("[data-km]")) {
+    if (Number(card.dataset.km) > asked && card.style.display !== "none") {
+      card.style.display = "none";
+      held.push(card);
+    }
+  }
+  return () => {
+    for (const card of held) card.style.display = "";
+  };
 }

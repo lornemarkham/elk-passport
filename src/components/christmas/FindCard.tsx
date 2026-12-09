@@ -14,7 +14,7 @@ import {
 import { CardPhoto } from "./CardPhoto";
 import { eventHref } from "@/domain/christmas/eventPage";
 import { whereLine } from "@/domain/discovery/compose";
-import { distanceText } from "@/domain/discovery/proximity";
+import { distanceText, distanceTo } from "@/domain/discovery/proximity";
 import { ageBecause, ageLine } from "@/domain/discovery/suitability";
 import {
   directionsOf,
@@ -101,6 +101,7 @@ export function FindCard({
       : find.reading.themes[0];
   const where = distinctWhere(tidyWhere(whereLine(e) ?? ""));
   const farText = distanceText(e, origin);
+  const kmAway = distanceTo(e, origin);
   // "In Vernon" beside "Vernon" says the town twice.
   const far =
     farText && /^In (.+)$/.test(farText) && where.includes(farText.slice(3))
@@ -125,6 +126,7 @@ export function FindCard({
       )}
       data-testid={feature ? "find-feature" : "find-card"}
       data-find={e.id}
+      {...(kmAway !== undefined ? { "data-km": kmAway.toFixed(1) } : {})}
     >
       <CardPhoto
         experience={e}
