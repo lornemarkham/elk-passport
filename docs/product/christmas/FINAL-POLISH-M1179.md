@@ -52,6 +52,10 @@ Atlas data changing between the two reads (the record was given its picture on
 
 - Opening hours for restaurants, cafés and pubs (Atlas holds stated hours on a
   small share; the rest read "Hours not listed").
-- Pins near the lights map (real pins make the map card richer).
 - Event times for whole-day stamps and per-venue occurrences (see M1175 table).
 - Daily hours for multi-day runs: until Atlas states them they read "Ongoing".
+
+**Not an Atlas gap (M1457, 2026-12-08):** pins on the lights map are Passport
+submissions (`src/app/christmas/_server/lights.ts`, reviewed through
+`/christmas/lights/review`). Atlas holds 2 Okanagan lights records and both have
+coordinates. More pins come from people submitting lights, not from Atlas.

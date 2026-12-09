@@ -80,6 +80,14 @@ createServer((req, res) => {
       }),
     );
   }
+  // Atlas's Places catalogue, empty: the subject page (`/passport/<id>`) a
+  // village card links to reads it for its "Keep exploring" pictures, and
+  // production has one. Nothing in the village is a catalogue Place here, so
+  // the page falls through to the candidate above, as it does live (M1440).
+  if (pathname === "/places") {
+    res.writeHead(200);
+    return res.end("[]");
+  }
   const name = routes[pathname];
   if (!name || mode === "absent") {
     res.writeHead(404);

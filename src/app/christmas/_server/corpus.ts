@@ -202,7 +202,13 @@ export const AGE_WAIT_MS = 6_000;
  * restaurants within reach, read through the shared slice on Vercel. Its
  * `experiences` hold only those — the page reads nothing else from them.
  * With `boundAge`, an age's verdict is waited for only `AGE_WAIT_MS`
- * (`ageUnchecked` says when it was not).
+ * (`ageUnchecked` says when it was not). The age-less read it falls back on
+ * starts alongside the aged one, not after the wait: on production
+ * (2026-12-08) a cold family ask streamed its finder at 29–58 s, the wait and
+ * then a cold age-less day read of its own (23.7 s measured), and a warm
+ * age-less day still cost the whole wait. Whichever read did not answer is
+ * kept behind the response — the verdict for the next look, or the age-less
+ * slice warm for the next cold age.
  */
 export async function christmasPageFinds(
   ask: SliceAsk,
@@ -215,17 +221,21 @@ export async function christmasPageFinds(
   const age = youngest({ ...ask, themes: [], budget: "any" });
   if (!options.boundAge || age === undefined) return read(ask);
   const aged = read(ask);
-  const { value, late } = await answerWithin(aged, AGE_WAIT_MS, () =>
-    read({ ...ask, ages: [] }),
-  );
-  if (!late) return value;
+  const ageless = read({ ...ask, ages: [] });
+  // Not the answer when the verdict is in time: never an unhandled failure.
+  ageless.catch(() => undefined);
+  const { value, late } = await answerWithin(aged, AGE_WAIT_MS, () => ageless);
+  keep(late ? aged : ageless);
+  return late ? { ...value, ageUnchecked: age } : value;
+}
+
+/** A read that is still Atlas's to give: let it finish and be kept. */
+function keep(read: Promise<unknown>) {
   try {
-    // The verdict is still Atlas's to give: let it finish and be kept.
-    after(() => aged.catch(() => undefined));
+    after(() => read.catch(() => undefined));
   } catch {
     // Outside a request (a script): nothing to keep.
   }
-  return { ...value, ageUnchecked: age };
 }
 
 async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
