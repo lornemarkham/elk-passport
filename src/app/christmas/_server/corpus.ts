@@ -21,6 +21,7 @@ import {
   answerWithin,
   christmasSlice,
   READING_KM,
+  SLICE_PIECE,
   sliceKey,
   tonightKey,
 } from "@/domain/christmas/slice";
@@ -113,7 +114,7 @@ class PoolOutage extends Error {
  * locally and in the suites the page reads exactly as before.
  */
 // Overridable only so the stitching can be exercised on a small corpus.
-const PIECE = Number(process.env.CHRISTMAS_SLICE_PIECE) || 150;
+const PIECE = Number(process.env.CHRISTMAS_SLICE_PIECE) || SLICE_PIECE;
 
 type SliceAsk = Pick<Ask, "at" | "km" | "ages" | "from" | "to">;
 
@@ -241,8 +242,16 @@ function keep(read: Promise<unknown>) {
 async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
   try {
     const shared = await sharedSlice(sliceKey(ask));
-    // Pieces from two fills: read once, directly, rather than mix them.
-    if (!shared) return christmasFinds(ask, today);
+    // Pieces from two fills: read once, directly, rather than mix them. Said,
+    // because that read is a cold Atlas corpus read for whoever asked
+    // (M1518: a day's second read on production took 45 s, its first 28 s).
+    if (!shared) {
+      console.warn(
+        "[christmas] shared slice pieces are from two fills, reading directly:",
+        JSON.stringify(sliceKey(ask)),
+      );
+      return christmasFinds(ask, today);
+    }
     // One slice serves every How far; the dining is cut to this one.
     const town = townById(ask.at);
     const experiences = christmasSlice(
