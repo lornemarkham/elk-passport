@@ -101,7 +101,6 @@ export function DiscoverControls({
   const pendingKm = showing ? Number(shownKm) : undefined;
   useEffect(() => hideBeyond(pendingKm, km), [pendingKm, km]);
 
-
   // The categories (`useThemes`) change the address in place, with
   // `history.replaceState`, and the router learns of it a beat later. A
   // choice made in that beat must build on the browser's address, not the
