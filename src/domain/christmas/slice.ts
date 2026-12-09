@@ -48,6 +48,17 @@ export const READING_KM: number = DISTANCES[0];
 export const SLICE_KM: number = DISTANCES[DISTANCES.length - 1];
 
 /**
+ * **How many subjects one stored piece of the shared slice holds** (M1225).
+ * One Data Cache item holds at most 2 MB ("items larger won't be cached",
+ * Vercel's limits table), so `corpus.ts` stores the slice in pieces of this
+ * many. Measured 2026-12-09 on the production corpus (10,051 subjects):
+ * Vernon's whole slice is 1,521 subjects and 3.07 MB, its largest piece
+ * 363 KB; an age's `forAge` and a day's `onDate` add under 50 KB a piece.
+ * The whole slice is bound by nothing here — only a piece must fit.
+ */
+export const SLICE_PIECE = 150;
+
+/**
  * **What the shared slice depends on, and nothing else** — so changing How
  * far, or the older child's age, or the days of a range, reads the slice
  * already filled instead of making a cold one (QA-01511970097ceab3). Atlas is

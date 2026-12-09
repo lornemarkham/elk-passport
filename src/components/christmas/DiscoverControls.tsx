@@ -101,9 +101,16 @@ export function DiscoverControls({
   const pendingKm = showing ? Number(shownKm) : undefined;
   useEffect(() => hideBeyond(pendingKm, km), [pendingKm, km]);
 
+  // The categories (`useThemes`) change the address in place, with
+  // `history.replaceState`, and the router learns of it a beat later. A
+  // choice made in that beat must build on the browser's address, not the
+  // router's, or it drops the last category chosen (journey C: lights, then
+  // food, then This weekend answered with lights alone).
   const go = (label: string, change: (q: URLSearchParams) => void) => {
     const next = new URLSearchParams(
-      region.pending && asked.current !== null ? asked.current : settled,
+      region.pending && asked.current !== null
+        ? asked.current
+        : window.location.search,
     );
     next.delete("all");
     change(next);

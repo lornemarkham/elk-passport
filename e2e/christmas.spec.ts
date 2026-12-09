@@ -459,7 +459,14 @@ test("when every picture fails, no broken image or empty frame is left", async (
     "/christmas/for/family?at=kelowna",
   ]) {
     await page.goto(path);
-    await expect(page.getByTestId("find-card").first()).toBeVisible();
+    // The ways are dated: on the committed 2026-10-11 corpus every Christmas
+    // event placed near Kelowna has passed by December (the last, Craft
+    // Culture Holiday Market, ended Dec 4), so a way may honestly say it has
+    // nothing. That is a fixture fact; the front page always has cards, and
+    // an empty way is still checked for broken frames.
+    await expect(
+      page.getByTestId("find-card").or(page.getByTestId("way-empty")).first(),
+    ).toBeVisible();
     // Not "networkidle": the page keeps a request open while it streams.
     await page.waitForLoadState("load");
     await page.waitForTimeout(1500);
