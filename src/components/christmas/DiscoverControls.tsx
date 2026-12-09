@@ -13,6 +13,7 @@ import {
   type WhenChoice,
 } from "@/domain/christmas/when";
 import { rememberDistance } from "./RememberDistance";
+import { setPendingAsk } from "./pendingAsk";
 
 const cell =
   "flex min-w-0 flex-col justify-center rounded-2xl bg-white/12 px-3 py-1.5 ring-1 ring-white/25";
@@ -73,8 +74,14 @@ export function DiscoverControls({
   const asked = useRef<string | null>(null);
   const settled = params.toString();
   useEffect(() => {
-    if (asked.current === settled) asked.current = null;
+    if (asked.current === settled) {
+      asked.current = null;
+      setPendingAsk(null);
+    }
   }, [settled]);
+  useEffect(() => {
+    if (!region.pending) setPendingAsk(null);
+  }, [region.pending]);
   // …and the menus say that choice while it loads, rather than springing
   // back to the old one for as long as Atlas takes (QA-461f05c7daf72c2e: a
   // desktop customer chose 10 km and watched "Within 30 km" for 18 s).
@@ -101,6 +108,7 @@ export function DiscoverControls({
     next.delete("all");
     change(next);
     asked.current = next.toString();
+    setPendingAsk(asked.current);
     setAsking(asked.current);
     region.start(label, () =>
       router.push(`${pathname}?${next.toString()}`, { scroll: false }),

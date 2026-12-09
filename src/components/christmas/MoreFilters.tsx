@@ -1,5 +1,5 @@
-import Form from "next/form";
 import { SlidersHorizontal } from "lucide-react";
+import { MoreFiltersForm } from "./MoreFiltersForm";
 import { SubmitButton } from "@/components/loading/SubmitButton";
 import { DEFAULT_KM, HOURS, type Ask } from "@/domain/christmas/discover";
 
@@ -49,21 +49,21 @@ export function MoreFilters({
           )}
         </span>
       </summary>
-      <Form
-        action="/christmas"
-        scroll={false}
-        className="mt-2 grid gap-4 rounded-[24px] bg-white p-5 text-[var(--gh-ink)] ring-1 ring-black/5 sm:grid-cols-2 lg:grid-cols-3"
-      >
-        {ask.at && <input type="hidden" name="at" value={ask.at} />}
+      <MoreFiltersForm className="mt-2 grid gap-4 rounded-[24px] bg-white p-5 text-[var(--gh-ink)] ring-1 ring-black/5 sm:grid-cols-2 lg:grid-cols-3">
+        {ask.at && <input type="hidden" name="at" value={ask.at} data-carry />}
         {ask.km !== DEFAULT_KM && (
-          <input type="hidden" name="km" value={ask.km} />
+          <input type="hidden" name="km" value={ask.km} data-carry />
         )}
         {ask.when ? (
-          <input type="hidden" name="when" value={ask.when} />
+          <input type="hidden" name="when" value={ask.when} data-carry />
         ) : (
           <>
-            {ask.from && <input type="hidden" name="from" value={ask.from} />}
-            {ask.to && <input type="hidden" name="to" value={ask.to} />}
+            {ask.from && (
+              <input type="hidden" name="from" value={ask.from} data-carry />
+            )}
+            {ask.to && (
+              <input type="hidden" name="to" value={ask.to} data-carry />
+            )}
           </>
         )}
         <label className="space-y-1">
@@ -138,7 +138,7 @@ export function MoreFilters({
         >
           Apply
         </SubmitButton>
-      </Form>
+      </MoreFiltersForm>
     </details>
   );
 }
