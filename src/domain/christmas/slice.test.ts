@@ -11,6 +11,7 @@ import {
   christmasSlice,
   READING_KM,
   SLICE_KM,
+  SLICE_PIECE,
   sliceKey,
   tonightKey,
 } from "./slice";
@@ -49,8 +50,16 @@ describe("christmasSlice", () => {
         );
       }
       expect(slice.length).toBeLessThan(pool.length / 2);
-      // Small enough to share between server instances (2 MB a cache item).
-      expect(JSON.stringify(slice).length).toBeLessThan(1_800_000);
+      // Shared between server instances in pieces of SLICE_PIECE subjects,
+      // and one Data Cache item holds 2 MB: a piece must fit, the whole
+      // slice need not (3 MB on the 2026-12-08 production corpus, M1518).
+      const pieces = Array.from(
+        { length: Math.ceil(slice.length / SLICE_PIECE) },
+        (_, i) =>
+          JSON.stringify(slice.slice(i * SLICE_PIECE, (i + 1) * SLICE_PIECE))
+            .length,
+      );
+      expect(Math.max(...pieces)).toBeLessThan(1_800_000);
     });
   }
 });
