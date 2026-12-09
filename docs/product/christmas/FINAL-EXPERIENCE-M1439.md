@@ -79,3 +79,9 @@ on a real window. Only the page and the drawn image were checked, not a scan.
   for the release runner. Production is verified only when the live
   `/christmas/lights/<approved id>` page shows **Make a poster code** and the
   phone layout fits the Build button without scrolling.
+
+## Follow-up M1444 (2026-12-08)
+
+- **Phone fit, production, real Chromium** (Playwright, `https://gohaveaday.com/christmas/lights`): "Build My Lights Tour" bottom edge is 767.5 px on 390×844 and 703 px on 360×740, so it is on screen with no scroll. Desktop 1280×800 is below the fold (946 px); not a phone item.
+- **Consistency:** `src/domain/christmas` vitest, 40 files, 444 passed (includes `consistency-m1179.test.ts`).
+- **Desktop map e2e:** three parallel runs of lights + journeys + final-polish specs against a fresh `next start` on 3131: one run had the desktop map `data-ready` wait fail (first run, cold server), the next two passed 10/10. `data-ready` is set on MapLibre's `load`, which waits for the style fetched over the network, so a slow style fetch is the likely cause. Not changed.
