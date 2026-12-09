@@ -212,3 +212,51 @@ test.describe("F — a phone, from a business card's QR code", () => {
     await expect(page).not.toHaveURL(/\/auth/);
   });
 });
+
+/** Cards in the finder, whatever shelf they sit on. */
+const cardsOf = (page: Page) =>
+  page
+    .getByTestId("finder")
+    .locator('[data-testid="find-feature"], [data-testid="find-card"]');
+
+test("G — a family with a 4 and a 7 year old: free, two hours, the weekend", async ({
+  page,
+}) => {
+  await page.goto(
+    "/christmas?at=vernon&when=weekend&ages=4%2C+7&budget=free&hours=2",
+  );
+  await expect(
+    page.getByRole("heading", { level: 1, name: /Christmas around/ }),
+  ).toBeVisible();
+  await expect(page.getByTestId("when-select")).toHaveValue("weekend");
+  await expect(page).not.toHaveURL(/\/auth/);
+  if (!WITH_ATLAS) return;
+  await expect(page.getByTestId("finder")).toBeVisible({ timeout: 30_000 });
+  // Something to do, and nothing made for adults only.
+  expect(await cardsOf(page).count()).toBeGreaterThanOrEqual(2);
+  await expect(page.getByTestId("finder")).not.toContainText(
+    /adults only|19\+|18\+|21\+|19 and over|wine tasting|brewery/i,
+  );
+  // The family's answers survive a change of day.
+  await page.getByTestId("when-select").selectOption("tomorrow");
+  await expect(page).toHaveURL(/ages=4/);
+  await expect(page).toHaveURL(/budget=free/);
+  await expect(page).toHaveURL(/hours=2/);
+});
+
+test("H — a low budget: free only, and what can't be confirmed free is said, not hidden", async ({
+  page,
+}) => {
+  await page.goto("/christmas?at=vernon&budget=free#discover");
+  await expect(page.getByTestId("discover-controls")).toBeVisible();
+  if (!WITH_ATLAS) return;
+  await expect(page.getByTestId("finder")).toBeVisible({ timeout: 30_000 });
+  expect(await cardsOf(page).count()).toBeGreaterThan(0);
+  const left = page.getByTestId("budget-left-out");
+  if (await left.count()) {
+    // Listings that don't say are offered back, one tap away.
+    await page.getByTestId("show-not-free-link").click();
+    await expect(page).not.toHaveURL(/budget=free/);
+    await expect(page.getByTestId("budget-left-out")).toHaveCount(0);
+  }
+});
