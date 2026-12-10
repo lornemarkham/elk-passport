@@ -256,3 +256,40 @@ describe("event page headline (QA-b4aa0778645b3f03)", () => {
     expect(page).toMatch(/withTodaysHours\(read, e, today\)/);
   });
 });
+
+describe("a Saturdays-only run is not on tonight (QA-f79aaa6869effe8a)", () => {
+  const saturdays = near(2, {
+    id: "saturdays",
+    kind: "Event",
+    title: "Downtown Vernon Christmas Saturdays",
+    startTime: "2026-12-05T00:00:00.000Z",
+    endTime: "2026-12-19T00:00:00.000Z",
+    timePrecision: "day",
+    occurrence: {
+      weekdays: ["saturday"],
+      reading: "recurring-in-run",
+      actionable: true,
+      because: "14 days, with a weekday pattern stated",
+    },
+  } as Partial<Experience>);
+  const tonight = (today: string, now: Date) =>
+    answer(
+      findsIn([saturdays], today, now),
+      readAsk({ at: "vernon", when: "tonight", km: "10" }, { today }),
+      { today, now },
+    );
+  const offered = (a: ReturnType<typeof tonight>) =>
+    a.shelves.flatMap((s) => s.finds.map((f) => f.experience.id));
+
+  it("is not offered on a Wednesday evening", () => {
+    expect(
+      offered(tonight("2026-12-09", new Date("2026-12-10T02:30:00Z"))),
+    ).toEqual([]);
+  });
+
+  it("is still offered on the Saturday itself", () => {
+    expect(
+      offered(tonight("2026-12-12", new Date("2026-12-13T01:00:00Z"))),
+    ).toEqual(["saturdays"]);
+  });
+});
