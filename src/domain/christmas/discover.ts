@@ -14,6 +14,7 @@ import {
 import { distanceKm } from "@/lib/environment/geo";
 import { ZONE } from "@/domain/experience/eventTime";
 import { legalFormatter } from "@/domain/experience/legalTime";
+import { ruledOutOn } from "@/domain/discovery/recurrence";
 import { statedHoursOn } from "@/domain/occasion/hours";
 import {
   isWhenChoice,
@@ -397,6 +398,28 @@ const FIELD_RANK = {
  *          dates at all — never offered as on
  * ```
  */
+/**
+ * A stated weekday pattern ("Saturdays", Dec 5 – 19) is not on a Wednesday,
+ * whatever its run says (QA-f79aaa6869effe8a). Misses only when every day
+ * asked is ruled out; a long window is left to its dates.
+ */
+function patternMissesEveryDay(
+  e: Experience,
+  from: string,
+  to: string,
+): boolean {
+  if (!e.occurrence?.weekdays?.length && !e.occurrence?.days?.length)
+    return false;
+  const end = Date.parse(`${to}T12:00:00Z`);
+  let t = Date.parse(`${from}T12:00:00Z`);
+  if (Number.isNaN(t) || Number.isNaN(end) || end - t > 14 * 864e5)
+    return false;
+  for (; t <= end; t += 864e5) {
+    if (!ruledOutOn(e, new Date(t).toISOString().slice(0, 10))) return false;
+  }
+  return true;
+}
+
 export function availableFor(
   f: Find,
   from: string,
@@ -409,6 +432,7 @@ export function availableFor(
   }
   const w = f.when;
   if (w.confidence === "past") return "no";
+  if (patternMissesEveryDay(f.experience, from, to)) return "no";
   if (w.from && w.to) {
     if (w.from > to || w.to < from) return "no";
     return w.confidence === "dated" ? "yes" : "maybe";

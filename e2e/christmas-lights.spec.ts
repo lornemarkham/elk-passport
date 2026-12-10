@@ -17,6 +17,18 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
+// The map's `load` waits on a style fetched from OpenFreeMap; a slow fetch was
+// the suspected cause of the cold-server `data-ready` flake (M1495). The pins
+// are DOM markers, so an empty style keeps every assertion and drops the network.
+test.beforeEach(async ({ context }) => {
+  await context.route("https://tiles.openfreemap.org/**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ version: 8, sources: {}, layers: [] }),
+    }),
+  );
+});
+
 const IDENTITY = process.env.E2E_LIGHTS_IDENTITY === "1";
 const RUN = Date.now().toString(36);
 const NIGHT = "2026-12-05";
