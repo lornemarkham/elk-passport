@@ -12,6 +12,7 @@ import {
   whenChoicesFor,
   type WhenChoice,
 } from "@/domain/christmas/when";
+import { THEMES_CHANGED } from "./discoveryState";
 import { rememberDistance } from "./RememberDistance";
 
 const cell =
@@ -102,10 +103,34 @@ export function DiscoverControls({
     change(next);
     asked.current = next.toString();
     setAsking(asked.current);
+    lastLabel.current = label;
     region.start(label, () =>
       router.push(`${pathname}?${next.toString()}`, { scroll: false }),
     );
   };
+
+  // The mirror of that beat (M1600): a category chosen while a choice here
+  // is still loading rewrites the address in place, and the router drops
+  // the navigation it was waiting for (This weekend, then food, answered
+  // with food and no weekend). The choice still loading is asked again,
+  // carrying the categories as they now are.
+  const lastLabel = useRef("");
+  const keep = useRef<() => void>(() => {});
+  useEffect(() => {
+    keep.current = () => {
+      if (!region.pending || asked.current === null) return;
+      const theme = new URLSearchParams(window.location.search).get("theme");
+      go(lastLabel.current, (q) => {
+        if (theme) q.set("theme", theme);
+        else q.delete("theme");
+      });
+    };
+  });
+  useEffect(() => {
+    const onThemes = () => keep.current();
+    window.addEventListener(THEMES_CHANGED, onThemes);
+    return () => window.removeEventListener(THEMES_CHANGED, onThemes);
+  }, []);
 
   const pickWhen = (value: string) => {
     if (value === "dates") return setChoosing(true);
