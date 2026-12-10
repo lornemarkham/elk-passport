@@ -93,7 +93,6 @@ import { useLocation } from "@/lib/location/useLocation";
 import { LocationBar } from "@/components/location/LocationBar";
 import { useHoldWhile } from "@/components/loading/Pending";
 import { DiscoverySections } from "./DiscoverySections";
-import { FeaturedHosts } from "./FeaturedHosts";
 import { LocalFavourites } from "@/components/featured/LocalFavouriteCard";
 import { favouritesNear } from "@/domain/featured/locals";
 import { LocalInsiders } from "@/components/insiders/LocalInsiders";
@@ -2089,9 +2088,6 @@ export function DiscoveryListView({
                           listings={insiders}
                           said={session.ask ?? []}
                         />
-                        {/* Hosts are a city thing; on a named site they
-                            answer nothing the page asked. */}
-                        {!onSite && <FeaturedHosts />}
                         {/* Tall cards: only once there are two shelves to
                             sit between, so a page that is still arriving
                             (one shelf) never opens on them. */}
