@@ -292,14 +292,23 @@ export function hideBeyond(
   shown: number,
 ): (() => void) | undefined {
   if (asked === undefined || !(asked < shown)) return undefined;
-  const held: HTMLElement[] = [];
-  for (const card of document.querySelectorAll<HTMLElement>("[data-km]")) {
-    if (Number(card.dataset.km) > asked && card.style.display !== "none") {
-      card.style.display = "none";
-      held.push(card);
+  const held = new Set<HTMLElement>();
+  const sweep = () => {
+    for (const card of document.querySelectorAll<HTMLElement>("[data-km]")) {
+      if (Number(card.dataset.km) > asked && card.style.display !== "none") {
+        card.style.display = "none";
+        held.add(card);
+      }
     }
-  }
+  };
+  sweep();
+  // The page streams: a card that arrives after the choice (a cold Atlas
+  // answers the finder seconds later) is held back the same way
+  // (QA-b0c9c4367a27e5c5, QA-68fbfb7c6819649a: 21 km cards under "Within 10 km").
+  const watch = new MutationObserver(sweep);
+  watch.observe(document.body, { childList: true, subtree: true });
   return () => {
+    watch.disconnect();
     for (const card of held) card.style.display = "";
   };
 }

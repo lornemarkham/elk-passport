@@ -25,6 +25,19 @@ describe("hideBeyond (QA-ae4a7fae07d8f89c)", () => {
     expect(shown("b")).toBe("");
   });
 
+  it("holds back a card that streams in after the choice", async () => {
+    const shown = cards();
+    const undo = hideBeyond(5, 30)!;
+    const late = document.createElement("article");
+    late.dataset.km = "21.0";
+    late.id = "d";
+    document.body.appendChild(late);
+    await Promise.resolve();
+    expect(shown("d")).toBe("none");
+    undo();
+    expect(shown("d")).toBe("");
+  });
+
   it("does nothing for a wider or unchanged distance", () => {
     const shown = cards();
     expect(hideBeyond(50, 30)).toBeUndefined();
