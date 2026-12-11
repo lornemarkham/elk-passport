@@ -293,3 +293,28 @@ describe("a Saturdays-only run is not on tonight (QA-f79aaa6869effe8a)", () => {
     ).toEqual(["saturdays"]);
   });
 });
+
+describe("a dated run with no clock is not on tonight (QA-29cb7f444cce26f1)", () => {
+  const sleigh = near(18, {
+    id: "sleigh",
+    kind: "Event",
+    title: "Christmas Sleigh Rides",
+    startTime: "2026-12-11T00:00:00.000Z",
+    endTime: "2026-12-30T00:00:00.000Z",
+    timePrecision: "day",
+  } as Partial<Experience>);
+  const ask = (when: string) =>
+    answer(
+      findsIn([sleigh], "2026-12-11", new Date("2026-12-12T01:00:00Z")),
+      readAsk({ at: "vernon", when, km: "20" }, { today: "2026-12-11" }),
+      { today: "2026-12-11", now: new Date("2026-12-12T01:00:00Z") },
+    );
+  const offered = (a: ReturnType<typeof ask>) =>
+    a.shelves.flatMap((s) => s.finds.map((f) => f.experience.id));
+
+  it("is left out of tonight, and kept for other days", () => {
+    expect(offered(ask("tonight"))).toEqual([]);
+    expect(offered(ask("tonight"))).not.toContain("sleigh");
+    expect(offered(ask("weekend"))).toEqual(["sleigh"]);
+  });
+});

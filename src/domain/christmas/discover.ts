@@ -739,6 +739,18 @@ export function answer(
       drop("finished");
       continue;
     }
+    // An event run with no clock anywhere is not somewhere to go tonight
+    // (QA-29cb7f444cce26f1: 18 km of sleigh rides, "Times not listed").
+    if (
+      tonight &&
+      f.experience.kind === "Event" &&
+      f.experience.timePrecision !== "minute" &&
+      !f.experience.occurrence?.weekdays?.length &&
+      !hoursKnownTonight(f, from!)
+    ) {
+      drop("no-hours");
+      continue;
+    }
     let unsure = false;
     if (dated) {
       const fits = availableFor(f, from!, to!);
