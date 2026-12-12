@@ -287,10 +287,10 @@ describe("a Saturdays-only run is not on tonight (QA-f79aaa6869effe8a)", () => {
     ).toEqual([]);
   });
 
-  it("is still offered on the Saturday itself", () => {
+  it("is not offered on its Saturday either: no hours means nobody can know it is open (QA-cff28495261420ae)", () => {
     expect(
       offered(tonight("2026-12-12", new Date("2026-12-13T01:00:00Z"))),
-    ).toEqual(["saturdays"]);
+    ).toEqual([]);
   });
 });
 
