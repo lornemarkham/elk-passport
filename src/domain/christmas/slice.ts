@@ -101,6 +101,22 @@ export function tonightKey(
 }
 
 /**
+ * **The slice a weekend, tomorrow or any range will ask for, while the page
+ * answers one day** (QA-4749e7385b7645fd). A range asks Atlas no day
+ * (`askedDay`), so it reads the undated slice with the same youngest age;
+ * a page opened on a single day (Tonight, a chosen date) never filled it,
+ * and the first "This weekend" waited on a cold corpus read. Nothing to warm
+ * when the page already asks no day.
+ */
+export function rangeKey(
+  ask: Pick<Ask, "at" | "km" | "ages" | "from" | "to">,
+): ReturnType<typeof sliceKey> | null {
+  if (sliceKey(ask).from === undefined) return null;
+  const key = sliceKey(ask);
+  return { at: key.at, km: key.km, ages: key.ages };
+}
+
+/**
  * **The first answer if it is back in time, else another** (QA-dca7ad3551639201).
  * `late` says which. The first read is never cancelled — its caller decides
  * whether to keep it going — and its failure after the wait is swallowed

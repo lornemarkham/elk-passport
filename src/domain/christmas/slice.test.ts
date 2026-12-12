@@ -13,6 +13,7 @@ import {
   SLICE_KM,
   SLICE_PIECE,
   sliceKey,
+  rangeKey,
   tonightKey,
 } from "./slice";
 
@@ -117,6 +118,29 @@ describe("sliceKey", () => {
 
   it("reads Atlas's distances once per town, at the smallest radius", () => {
     expect(READING_KM).toBe(Math.min(...DISTANCES));
+  });
+});
+
+describe("rangeKey", () => {
+  const undated = { at: "vernon", km: 30, ages: [4] };
+
+  it("is the slice a weekend asks for, from a page opened on one day", () => {
+    const day = { ...undated, from: "2026-12-04", to: "2026-12-04" };
+    expect(rangeKey(day)).toEqual(
+      sliceKey({
+        ...undated,
+        from: "2026-12-12",
+        to: "2026-12-13",
+      }),
+    );
+    expect(rangeKey(day)).not.toHaveProperty("from");
+  });
+
+  it("warms nothing when the page already asks no day", () => {
+    expect(rangeKey(undated)).toBeNull();
+    expect(
+      rangeKey({ ...undated, from: "2026-12-12", to: "2026-12-13" }),
+    ).toBeNull();
   });
 });
 
