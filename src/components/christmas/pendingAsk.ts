@@ -47,3 +47,23 @@ export function carryPending(form: HTMLFormElement): () => void {
     for (const input of stale) input.disabled = false;
   };
 }
+
+/**
+ * The address a More filters Apply has asked for. Apply is a form navigation,
+ * so the browser's address does not move until the page commits; a When or
+ * How far choice made in that gap would build on the old address and drop
+ * the ages, budget and hours just applied. It is believed for a short while
+ * and forgotten as soon as the router's address changes.
+ */
+let submitted: { query: string; at: number } | null = null;
+const SUBMIT_LIFE_MS = 15_000;
+
+export function setSubmittedAsk(query: string | null): void {
+  submitted = query === null ? null : { query, at: Date.now() };
+}
+
+export function submittedAsk(): string | null {
+  if (submitted === null) return null;
+  if (Date.now() - submitted.at > SUBMIT_LIFE_MS) submitted = null;
+  return submitted?.query ?? null;
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import Form from "next/form";
-import { carryPending } from "./pendingAsk";
+import { carryPending, setSubmittedAsk } from "./pendingAsk";
 
 /**
  * The More filters form. Its hidden inputs say the page's When / How far as
@@ -22,6 +22,10 @@ export function MoreFiltersForm({
       className={className}
       onSubmit={(e) => {
         const restore = carryPending(e.currentTarget);
+        const sent = new URLSearchParams();
+        for (const [k, v] of new FormData(e.currentTarget))
+          if (typeof v === "string") sent.append(k, v);
+        setSubmittedAsk(sent.toString());
         queueMicrotask(restore);
       }}
     >

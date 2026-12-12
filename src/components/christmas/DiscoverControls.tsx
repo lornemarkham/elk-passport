@@ -14,7 +14,7 @@ import {
 } from "@/domain/christmas/when";
 import { THEMES_CHANGED } from "./discoveryState";
 import { rememberDistance } from "./RememberDistance";
-import { setPendingAsk } from "./pendingAsk";
+import { setPendingAsk, setSubmittedAsk, submittedAsk } from "./pendingAsk";
 
 const cell =
   "flex min-w-0 flex-col justify-center rounded-2xl bg-white/12 px-3 py-1.5 ring-1 ring-white/25";
@@ -75,6 +75,7 @@ export function DiscoverControls({
   const asked = useRef<string | null>(null);
   const settled = params.toString();
   useEffect(() => {
+    setSubmittedAsk(null); // the address moved: Apply, if any, has landed
     if (asked.current === settled) {
       asked.current = null;
       setPendingAsk(null);
@@ -111,7 +112,7 @@ export function DiscoverControls({
     const next = new URLSearchParams(
       region.pending && asked.current !== null
         ? asked.current
-        : window.location.search,
+        : (submittedAsk() ?? window.location.search),
     );
     next.delete("all");
     change(next);

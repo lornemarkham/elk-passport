@@ -639,3 +639,24 @@ test("Apply on More filters keeps a When still loading (QA-e17a9bf39e8ebb2e)", a
     /when=weekend.*budget=free|budget=free.*when=weekend/,
   );
 });
+
+test("A When chosen right after Apply keeps what Apply set", async ({
+  page,
+}) => {
+  await page.goto("/christmas?at=vernon&who=family#discover");
+  // Apply's answer is slow, so the address has not moved when When is chosen.
+  await page.route(/\/christmas\?.*ages=/, async (route) => {
+    if (route.request().url().includes("when=")) return route.continue();
+    await new Promise((r) => setTimeout(r, 4000));
+    await route.continue();
+  });
+  await page.getByTestId("more-filters").locator("summary").click();
+  await page.locator('input[name="ages"]').fill("4, 7");
+  await page.locator('select[name="budget"]').selectOption("free");
+  await page.getByTestId("more-submit").click();
+  await page.getByTestId("when-select").selectOption("weekend");
+  await page.waitForTimeout(6000);
+  await expect(page).toHaveURL(/when=weekend/);
+  await expect(page).toHaveURL(/budget=free/);
+  await expect(page).toHaveURL(/ages=4/);
+});
