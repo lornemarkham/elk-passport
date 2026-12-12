@@ -221,8 +221,8 @@ export const NONA_LIGHTS: FeaturedEvent = {
     "Related: NONA's Lights for Kids BBQ and Santa photos, Friday December 4, about 4–6:30 PM at the NONA Child Development Centre (by-donation BBQ).",
   ],
   source: {
-    label: "City of Vernon events",
-    href: "https://www.vernon.ca/node/875921",
+    label: "NONA Child Development Centre",
+    href: "https://nona-cdc.com/nona-lights-for-kids/",
     kind: "official",
   },
   lat: 50.267,
