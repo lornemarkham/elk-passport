@@ -318,3 +318,29 @@ describe("a dated run with no clock is not on tonight (QA-29cb7f444cce26f1)", ()
     expect(offered(ask("weekend"))).toEqual(["sleigh"]);
   });
 });
+
+describe("a one-night listing stamped with a placeholder clock is not on tonight (M1771 follow-up)", () => {
+  // Midnight to 11:59 p.m. Vancouver (UTC-7) on Sat Dec 12: minute precision
+  // on paper, no time stated in fact. Card reads "Sat, Dec 12 · Time not listed".
+  const concert = near(3, {
+    id: "allen",
+    kind: "Event",
+    title: "Andrew Allen – All Hearts Come Home Christmas Concert",
+    startTime: "2026-12-12T07:00:00.000Z",
+    endTime: "2026-12-13T06:59:00.000Z",
+    timePrecision: "minute",
+  } as Partial<Experience>);
+  const ask = (when: string) =>
+    answer(
+      findsIn([concert], "2026-12-12", new Date("2026-12-13T01:00:00Z")),
+      readAsk({ at: "vernon", when, km: "10" }, { today: "2026-12-12" }),
+      { today: "2026-12-12", now: new Date("2026-12-13T01:00:00Z") },
+    );
+  const offered = (a: ReturnType<typeof ask>) =>
+    a.shelves.flatMap((s) => s.finds.map((f) => f.experience.id));
+
+  it("is left out of tonight and kept for other days", () => {
+    expect(offered(ask("tonight"))).toEqual([]);
+    expect(offered(ask("weekend"))).toEqual(["allen"]);
+  });
+});

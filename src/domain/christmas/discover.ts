@@ -17,6 +17,7 @@ import { legalFormatter } from "@/domain/experience/legalTime";
 import { ruledOutOn } from "@/domain/discovery/recurrence";
 import { statedHoursOn } from "@/domain/occasion/hours";
 import {
+  clockIsPlaceholder,
   isWhenChoice,
   presetDates,
   readWhen,
@@ -746,7 +747,10 @@ export function answer(
     if (
       tonight &&
       f.experience.kind === "Event" &&
-      f.experience.timePrecision !== "minute" &&
+      // A midnight-to-11:59 "clock" is a placeholder, not a time
+      // (Andrew Allen, "Time not listed", still offered under Today).
+      (f.experience.timePrecision !== "minute" ||
+        clockIsPlaceholder(f.experience)) &&
       !hoursKnownTonight(f, from!)
     ) {
       drop("no-hours");
