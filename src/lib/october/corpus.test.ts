@@ -95,6 +95,7 @@ describe("octoberCandidates off Vercel", () => {
     const read = await octoberCandidates();
     expect(read.candidates.map((c) => c.id)).toEqual(corpus.map((c) => c.id));
     expect(cacheReads).not.toHaveBeenCalled();
+    expect(read.via).toBeUndefined();
   });
 });
 
@@ -109,6 +110,19 @@ describe("octoberCandidates on Vercel", () => {
     // Two pieces of two: both read, the first before it knew how many.
     expect(cacheReads).toHaveBeenCalledTimes(2);
     expect(store.size).toBe(2);
+    // Both pieces were computed while this request waited: a miss, said.
+    expect(read.via).toMatch(
+      /^shared in \d+\.\d s, 2 pieces filled from Atlas$/,
+    );
+  });
+
+  it("says when the pieces were already there", async () => {
+    const { octoberCandidates } = await load();
+    await octoberCandidates();
+    const { octoberCandidates: second } = await load();
+    const read = await second();
+    expect(read.candidates.map((c) => c.id)).toEqual(sliceIds);
+    expect(read.via).toMatch(/^shared in \d+\.\d s$/);
   });
 
   it("answers the next request from memory while fresh, and refreshes behind it once stale", async () => {
@@ -118,11 +132,13 @@ describe("octoberCandidates on Vercel", () => {
     cacheReads.mockClear();
     const again = await octoberCandidates();
     expect(again.candidates.map((c) => c.id)).toEqual(sliceIds);
+    expect(again.via).toBe("memory, 0 s old");
     expect(cacheReads).not.toHaveBeenCalled();
     expect(after).not.toHaveBeenCalled();
     vi.advanceTimersByTime(FRESH_MS);
     const stale = await octoberCandidates();
     expect(stale.candidates.map((c) => c.id)).toEqual(sliceIds);
+    expect(stale.via).toBe("memory, 600 s old, refreshing");
     expect(after).toHaveBeenCalledTimes(1);
     expect(cacheReads).toHaveBeenCalled();
   });
@@ -131,7 +147,8 @@ describe("octoberCandidates on Vercel", () => {
     atlas.mockResolvedValue({ candidates: [], outage: "unreachable" });
     const { octoberCandidates } = await load();
     const read = await octoberCandidates();
-    expect(read).toEqual({ candidates: [], outage: "unreachable" });
+    expect(read).toMatchObject({ candidates: [], outage: "unreachable" });
+    expect(read.via).toMatch(/^outage in \d+\.\d s$/);
     expect(store.size).toBe(0);
     // Atlas back: the next request fills, nothing remembered from the outage.
     atlas.mockResolvedValue({ candidates: corpus });
@@ -151,6 +168,7 @@ describe("octoberCandidates on Vercel", () => {
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("pieces are from two fills"),
     );
+    expect(read.via).toMatch(/^direct in \d+\.\d s, pieces from two fills$/);
     warn.mockRestore();
   });
 
@@ -169,6 +187,7 @@ describe("octoberCandidates on Vercel", () => {
       expect.stringContaining("shared slice unavailable"),
       "data cache down",
     );
+    expect(read.via).toMatch(/^direct in \d+\.\d s, data cache down$/);
     warn.mockRestore();
   });
 });
@@ -204,6 +223,9 @@ describe("withKept", () => {
       const topped = await withKept(read, ["cafe", "a", "nowhere"]);
       expect(ids(topped)).toEqual([...sliceIds, "park", "cafe"]);
       expect(topped.outage).toBeUndefined();
+      expect(topped.via).toMatch(
+        /^shared in \d+\.\d s, 2 pieces filled from Atlas; kept top-up in \d+\.\d s$/,
+      );
       expect(atlas).toHaveBeenCalledTimes(filled + 1);
       // The read it was given is untouched: it is the slice other requests share.
       expect(ids(read)).toEqual(sliceIds);
@@ -212,14 +234,21 @@ describe("withKept", () => {
     it("leaves an unknown id unknown", async () => {
       const { octoberCandidates, withKept } = await load();
       const read = await octoberCandidates();
-      expect(await withKept(read, ["nowhere"])).toBe(read);
+      const topped = await withKept(read, ["nowhere"]);
+      expect(ids(topped)).toEqual(sliceIds);
+      expect(topped.via).toMatch(/; kept top-up in \d+\.\d s$/);
     });
 
     it("keeps what the slice said when Atlas will not answer the direct read", async () => {
       const { octoberCandidates, withKept } = await load();
       const read = await octoberCandidates();
       atlas.mockResolvedValue({ candidates: [], outage: "unreachable" });
-      expect(await withKept(read, ["cafe"])).toBe(read);
+      const topped = await withKept(read, ["cafe"]);
+      expect(ids(topped)).toEqual(sliceIds);
+      expect(topped.outage).toBeUndefined();
+      expect(topped.via).toMatch(
+        /; kept top-up in \d+\.\d s, Atlas did not answer$/,
+      );
     });
 
     it("passes an outage through untouched", async () => {

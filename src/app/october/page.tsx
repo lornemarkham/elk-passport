@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OctoberReadNote } from "@/components/october/shell/ReadNote";
 import Link from "next/link";
 import { currentUser } from "@/lib/auth/currentUser";
 import { octoberCandidates, withKept } from "@/lib/october/corpus";
@@ -349,6 +350,7 @@ export default async function OctoberHomePage({
   return (
     <SkyWash phase={lightPhase}>
       <main className="mx-auto max-w-5xl px-4 pt-10 pb-24 sm:px-6">
+        <OctoberReadNote via={atlas.via} />
         <header>
           <p className="text-sm text-[#e9e6da]/40">{todayLabel}</p>
           <h1 className="font-heading mt-1 text-4xl tracking-tight text-[#f3efe4] sm:text-5xl">

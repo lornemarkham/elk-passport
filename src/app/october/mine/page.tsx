@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OctoberReadNote } from "@/components/october/shell/ReadNote";
 import Link from "next/link";
 import { WhatSheRemembers } from "@/components/october/shell/WhatSheRemembers";
 import { currentUser } from "@/lib/auth/currentUser";
@@ -64,11 +65,12 @@ export default async function MyOctoberPage() {
     octoberCandidates(),
     reactionsFor(user),
   ]);
-  const { candidates } = await withKept(shared, namedInAtlas(things));
+  const { candidates, via } = await withKept(shared, namedInAtlas(things));
   const experiences = candidates.map(candidateToExperience);
 
   return (
     <>
+      <OctoberReadNote via={via} />
       <MyOctober
         things={things}
         experiences={experiences}

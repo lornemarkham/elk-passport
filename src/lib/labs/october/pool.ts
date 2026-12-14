@@ -91,6 +91,8 @@ export interface Pool {
   readonly simulated?: string;
   /** Set when Atlas did not answer. Surfaces must say so rather than show 0. */
   readonly outage?: AtlasFailure;
+  /** How the Atlas read was come by on Vercel (`OctoberRead.via`, M1832). */
+  readonly via?: string;
   /** Counts for the lab report, not for a traveller. */
   readonly census: {
     readonly atlas: number;
@@ -187,6 +189,7 @@ export async function octoberPool(sim?: string): Promise<Pool> {
     now,
     ...(scenario ? { simulated: scenario.label } : {}),
     ...(atlas.outage ? { outage: atlas.outage } : {}),
+    ...(atlas.via ? { via: atlas.via } : {}),
     census: {
       atlas: fromAtlas.length,
       movie: CATALOGUE.length,

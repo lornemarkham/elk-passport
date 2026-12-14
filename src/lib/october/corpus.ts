@@ -57,17 +57,32 @@ async function slicedPool(): Promise<DiscoveryCandidate[]> {
   return octoberSlice(candidates);
 }
 
+/**
+ * **Pieces this instance has computed from Atlas, started and finished.** The
+ * Data Cache runs the function below on a miss (the request waits for it) and
+ * on a stale hit (served stale, refreshed behind the answer), and nothing on
+ * the outside tells those apart: a cold instance that stalled for 30 s and
+ * one that answered in a second look the same in the HTML. Counted so the
+ * answer can say which it was (`via`, M1832).
+ */
+const fills = { started: 0, finished: 0 };
+
 const sharedPiece = unstable_cache(
   async (piece: number) => {
-    const slice = await slicedPool();
-    const stamp = createHash("sha1")
-      .update(slice.map((c) => c.id).join("\n"))
-      .digest("hex");
-    return {
-      stamp,
-      pieces: Math.max(1, Math.ceil(slice.length / PIECE)),
-      items: slice.slice(piece * PIECE, (piece + 1) * PIECE),
-    };
+    fills.started += 1;
+    try {
+      const slice = await slicedPool();
+      const stamp = createHash("sha1")
+        .update(slice.map((c) => c.id).join("\n"))
+        .digest("hex");
+      return {
+        stamp,
+        pieces: Math.max(1, Math.ceil(slice.length / PIECE)),
+        items: slice.slice(piece * PIECE, (piece + 1) * PIECE),
+      };
+    } finally {
+      fills.finished += 1;
+    }
   },
   ["october-slice-piece-m1830"],
   { revalidate: 600 },
@@ -114,7 +129,20 @@ export interface OctoberRead {
   readonly candidates: DiscoveryCandidate[];
   /** Absent when Atlas answered, whatever it answered with. */
   readonly outage?: AtlasFailure;
+  /**
+   * **How this instance came by the read, for the page to print** (M1832):
+   * `memory`, `shared` (the Data Cache pieces, with how many this request
+   * had to fill from Atlas and how many are refreshing behind it), `direct`
+   * (the fallback, and why), or `outage`; each with how long it took. Only
+   * on Vercel, where the stall this answers for happens and no function log
+   * is readable from here. `OctoberReadNote` prints it; `octoberReadVia`
+   * in a probe reads it.
+   */
+  readonly via?: string;
 }
+
+const seconds = (since: number) =>
+  `${((performance.now() - since) / 1000).toFixed(1)} s`;
 
 /**
  * **The corpus October's front door reads** — `discoveryCandidates`, through
@@ -125,28 +153,54 @@ export interface OctoberRead {
  */
 export async function octoberCandidates(): Promise<OctoberRead> {
   if (!process.env.VERCEL) return discoveryCandidates();
+  const since = performance.now();
+  const before = { ...fills };
   try {
     if (held) {
-      if (Date.now() - held.at >= FRESH_MS) keep(fill());
-      return { candidates: held.candidates };
+      const age = Date.now() - held.at;
+      const stale = age >= FRESH_MS;
+      if (stale) keep(fill());
+      return {
+        candidates: held.candidates,
+        via: `memory, ${Math.round(age / 1000)} s old${stale ? ", refreshing" : ""}`,
+      };
     }
     const shared = await fill();
-    if (shared) return { candidates: shared };
+    if (shared) {
+      // Finished while this request waited: a miss this instance paid for.
+      // Started and not finished: a stale piece refreshing behind the answer.
+      const filled = fills.finished - before.finished;
+      const refreshing = fills.started - before.started - filled;
+      return {
+        candidates: shared,
+        via:
+          `shared in ${seconds(since)}` +
+          (filled ? `, ${filled} pieces filled from Atlas` : "") +
+          (refreshing ? `, ${refreshing} pieces refreshing` : ""),
+      };
+    }
     // Pieces from two fills: read once, directly, rather than mix them.
     // Said, because that read is a cold Atlas corpus read for whoever asked.
     console.warn(
       "[october] shared slice pieces are from two fills, reading directly",
     );
-    return discoveryCandidates();
+    const direct = await discoveryCandidates();
+    return {
+      ...direct,
+      via: `direct in ${seconds(since)}, pieces from two fills`,
+    };
   } catch (error) {
     if (error instanceof PoolOutage) {
-      return { candidates: [], outage: error.reason };
+      return {
+        candidates: [],
+        outage: error.reason,
+        via: `outage in ${seconds(since)}`,
+      };
     }
-    console.warn(
-      "[october] shared slice unavailable, reading directly:",
-      error instanceof Error ? error.message : error,
-    );
-    return discoveryCandidates();
+    const why = error instanceof Error ? error.message : String(error);
+    console.warn("[october] shared slice unavailable, reading directly:", why);
+    const direct = await discoveryCandidates();
+    return { ...direct, via: `direct in ${seconds(since)}, ${why}` };
   }
 }
 
@@ -170,11 +224,13 @@ export async function withKept(
   const have = new Set(read.candidates.map((c) => c.id));
   const missing = [...new Set(kept)].filter((id) => !have.has(id));
   if (missing.length === 0) return read;
+  const since = performance.now();
   const whole = await discoveryCandidates();
-  if (whole.outage) return read;
+  const via = `${read.via ?? "read"}; kept top-up in ${seconds(since)}`;
+  if (whole.outage) return { ...read, via: `${via}, Atlas did not answer` };
   const extra = withReferents(missing, whole.candidates).filter(
     (c) => !have.has(c.id),
   );
-  if (extra.length === 0) return read;
-  return { candidates: [...read.candidates, ...extra] };
+  if (extra.length === 0) return { ...read, via };
+  return { candidates: [...read.candidates, ...extra], via };
 }
