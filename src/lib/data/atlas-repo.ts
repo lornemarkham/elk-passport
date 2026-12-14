@@ -507,6 +507,20 @@ export async function discoveryCandidates(): Promise<{
   }
 }
 
+/**
+ * **Whether this instance holds a usable copy of the discovery corpus**
+ * (M1834) — the plain read, no age and no day, younger than `USABLE_MS`. The
+ * October slice store asks before it computes a shared slice: an instance
+ * that holds the corpus cuts one in milliseconds, and one that does not
+ * would read 11 MB from Atlas first, which is the stall the store exists to
+ * avoid. Says nothing about whether the copy is fresh; a stale-but-usable
+ * copy is refreshed behind the next reader exactly as before.
+ */
+export function holdsDiscoveryCandidates(): boolean {
+  const hit = corpusHeld.values.get("discovery/candidates");
+  return hit !== undefined && Date.now() - hit.at < USABLE_MS;
+}
+
 export interface AtlasRegion {
   id: string;
   name: string;

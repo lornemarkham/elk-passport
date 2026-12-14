@@ -2,7 +2,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import { after } from "next/server";
-import { discoveryCandidates } from "@/lib/data/atlas-repo";
+import {
+  discoveryCandidates,
+  holdsDiscoveryCandidates,
+} from "@/lib/data/atlas-repo";
 import type { DiscoveryCandidate } from "@/lib/data/types";
 import type { AtlasFailure } from "@/lib/data/atlasAuth";
 import {
@@ -13,7 +16,7 @@ import {
 
 /**
  * **October's slice of the corpus, shared between server instances** (M1830,
- * after M1767 / M1770 / M1813).
+ * after M1767 / M1770 / M1813; restored M1834).
  *
  * `iamoctober.com/` is `/october/discover`, and its pool read the whole Atlas
  * corpus through this instance's memory alone (`atlas-repo` `cached`).
@@ -26,13 +29,30 @@ import {
  * This is the Christmas remedy (`christmas/_server/corpus.ts`, M1225): what
  * the door keeps of the corpus (`octoberSlice`) is stored in the Data Cache
  * in pieces of `PIECE` subjects, because one item holds at most 2 MB and
- * Vercel silently declines anything larger. Each piece carries a stamp of
- * the whole slice it was cut from; pieces from two fills are never stitched.
- * Ten minutes fresh, served stale while it refreshes. An outage is thrown,
- * so it is never stored. A cold instance fills its memory from the pieces
- * (one or two seconds) instead of from Atlas, and a warm one answers from
- * memory exactly as before. Only on Vercel: locally and in the suites the
- * pool reads exactly as it did.
+ * Vercel silently declines anything larger. A cold instance fills its memory
+ * from the pieces (one or two seconds) instead of from Atlas, and a warm one
+ * answers from memory. Only on Vercel: locally and in the suites the pool
+ * reads exactly as it did.
+ *
+ * **How the pieces are kept** (M1834, from what `data-october-read` said in
+ * production on 2026-12-14). The first cut stored each piece with its own
+ * ten-minute life, each recomputing the whole slice on its own; so every ten
+ * minutes whichever request found them stale paid 35 recomputations and
+ * writes before its answer closed (11–13 s), six instances at once did so
+ * from corpus copies of different ages, their writes interleaved, and the
+ * next cold instance found pieces from two fills and fell back to a 35 s
+ * direct read. Now a piece is keyed by the **stamp** of the slice it was cut
+ * from and never changes, and a small **index** per ten-minute bucket names
+ * the stamp and the piece count: a reader can only ever stitch one fill. An
+ * index is computed once, in the foreground, by the first request of its
+ * bucket on an instance that already **holds the corpus**
+ * (`holdsDiscoveryCandidates`): a few milliseconds and, when the corpus has
+ * changed, the piece writes. An instance that does not hold it never reads
+ * Atlas for the slice: it takes the newest index of the last `LOOKBACK`
+ * buckets instead, which is at most an hour behind and is what `/` answered
+ * with ten minutes ago. Only when no bucket of that hour has an index does a
+ * cold instance read the corpus itself, as it did before any of this. An
+ * outage is thrown, so it is never stored.
  *
  * Home (`/october`) and My October read the same slice (M1831), topped up
  * with the kept things it leaves behind (`withKept`). Explore does not: see
@@ -44,6 +64,12 @@ const PIECE = Number(process.env.OCTOBER_SLICE_PIECE) || OCTOBER_SLICE_PIECE;
 /** How long this instance's copy of the slice answers without a cache read. */
 export const FRESH_MS = 600_000;
 
+/** One index per this long; the slice shared between instances is at most this stale. */
+export const BUCKET_MS = 600_000;
+
+/** How many earlier buckets an instance without the corpus looks back through. */
+export const LOOKBACK = 6;
+
 /** Atlas did not answer: said, never cached as "nothing is on". */
 class PoolOutage extends Error {
   constructor(readonly reason: AtlasFailure) {
@@ -51,62 +77,131 @@ class PoolOutage extends Error {
   }
 }
 
-async function slicedPool(): Promise<DiscoveryCandidate[]> {
-  const { candidates, outage } = await discoveryCandidates();
-  if (outage) throw new PoolOutage(outage);
-  return octoberSlice(candidates);
+/** This instance holds no corpus and was not told to read one: not its fill to make. */
+class ColdInstance extends Error {
+  constructor() {
+    super("cold instance");
+  }
+}
+
+/** The slice this instance cuts is not the one the index names. */
+class StampMoved extends Error {
+  constructor() {
+    super("stamp moved");
+  }
 }
 
 /**
- * **Pieces this instance has computed from Atlas, started and finished.** The
- * Data Cache runs the function below on a miss (the request waits for it) and
- * on a stale hit (served stale, refreshed behind the answer), and nothing on
- * the outside tells those apart: a cold instance that stalled for 30 s and
- * one that answered in a second look the same in the HTML. Counted so the
- * answer can say which it was (`via`, M1832).
+ * **Computations this instance made for the Data Cache, counted** so the
+ * answer can say what this request paid for (`via`, M1832): nothing on the
+ * outside tells a hit from a miss, and the function logs are not readable
+ * from here.
  */
-const fills = { started: 0, finished: 0 };
+const made = { index: 0, pieces: 0 };
 
-const sharedPiece = unstable_cache(
-  async (piece: number) => {
-    fills.started += 1;
-    try {
-      const slice = await slicedPool();
-      const stamp = createHash("sha1")
-        .update(slice.map((c) => c.id).join("\n"))
-        .digest("hex");
-      return {
-        stamp,
-        pieces: Math.max(1, Math.ceil(slice.length / PIECE)),
-        items: slice.slice(piece * PIECE, (piece + 1) * PIECE),
-      };
-    } finally {
-      fills.finished += 1;
-    }
+/** The last resort is under way: a cold instance may read the corpus. */
+let forcing = false;
+
+/** Atlas would not answer this read's cut: asked once, not once per bucket. */
+let refused: PoolOutage | undefined;
+
+async function cut(): Promise<{ stamp: string; slice: DiscoveryCandidate[] }> {
+  if (refused) throw refused;
+  if (!forcing && !holdsDiscoveryCandidates()) throw new ColdInstance();
+  const { candidates, outage } = await discoveryCandidates();
+  if (outage) throw (refused = new PoolOutage(outage));
+  const slice = octoberSlice(candidates);
+  const stamp = createHash("sha1")
+    .update(slice.map((c) => c.id).join("\n"))
+    .digest("hex");
+  return { stamp, slice };
+}
+
+const sharedIndex = unstable_cache(
+  async (bucket: number) => {
+    const { stamp, slice } = await cut();
+    made.index += 1;
+    return {
+      bucket,
+      stamp,
+      pieces: Math.max(1, Math.ceil(slice.length / PIECE)),
+    };
   },
-  ["october-slice-piece-m1830"],
-  { revalidate: 600 },
+  ["october-slice-index-m1834"],
+  { revalidate: false },
 );
 
-async function sharedSlice(): Promise<DiscoveryCandidate[] | null> {
-  const first = await sharedPiece(0);
-  const rest = await Promise.all(
-    Array.from({ length: first.pieces - 1 }, (_, i) => sharedPiece(i + 1)),
+const sharedPiece = unstable_cache(
+  async (stamp: string, piece: number) => {
+    const fresh = await cut();
+    if (fresh.stamp !== stamp) throw new StampMoved();
+    made.pieces += 1;
+    return fresh.slice.slice(piece * PIECE, (piece + 1) * PIECE);
+  },
+  ["october-slice-piece-m1834"],
+  { revalidate: false },
+);
+
+async function stitch(bucket: number): Promise<DiscoveryCandidate[]> {
+  const index = await sharedIndex(bucket);
+  const pieces = await Promise.all(
+    Array.from({ length: index.pieces }, (_, i) => sharedPiece(index.stamp, i)),
   );
-  if (rest.some((r) => r.stamp !== first.stamp)) return null;
-  return [first, ...rest].flatMap((r) => r.items);
+  return pieces.flat();
+}
+
+/** What a shared read came to: the slice, and how far back it had to look. */
+interface Shared {
+  readonly candidates: DiscoveryCandidate[];
+  /** Buckets behind the current one; 0 when this bucket's index served. */
+  readonly back: number;
+  /** The last resort: nothing shared stood, so this instance read the corpus. */
+  readonly forced: boolean;
+}
+
+/**
+ * The newest index this instance can stitch, this bucket's first; and if no
+ * bucket of the last hour has one it can use, the corpus itself, once. A
+ * bucket whose index this instance may not cut (cold), whose pieces are not
+ * the slice it cuts (stamp moved), or whose cut Atlas would not answer is
+ * passed over; the last resort says the outage, if that is what it finds.
+ */
+async function sharedSlice(): Promise<Shared> {
+  const now = Math.floor(Date.now() / BUCKET_MS);
+  refused = undefined;
+  for (let back = 0; back <= LOOKBACK; back += 1) {
+    try {
+      return { candidates: await stitch(now - back), back, forced: false };
+    } catch (error) {
+      if (
+        error instanceof ColdInstance ||
+        error instanceof StampMoved ||
+        error instanceof PoolOutage
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+  forcing = true;
+  try {
+    return { candidates: await stitch(now), back: 0, forced: true };
+  } finally {
+    forcing = false;
+    refused = undefined;
+  }
 }
 
 /** This instance's copy of the slice, and the fill under way, if one is. */
 let held: { at: number; candidates: DiscoveryCandidate[] } | undefined;
-let filling: Promise<DiscoveryCandidate[] | null> | undefined;
+let filling: Promise<Shared> | undefined;
 
-function fill(): Promise<DiscoveryCandidate[] | null> {
+function fill(): Promise<Shared> {
   if (!filling) {
     filling = sharedSlice()
-      .then((candidates) => {
-        if (candidates) held = { at: Date.now(), candidates };
-        return candidates;
+      .then((shared) => {
+        held = { at: Date.now(), candidates: shared.candidates };
+        return shared;
       })
       .finally(() => {
         filling = undefined;
@@ -115,7 +210,7 @@ function fill(): Promise<DiscoveryCandidate[] | null> {
   return filling;
 }
 
-/** A refresh that is still the Data Cache's to give: let it finish. */
+/** A refresh behind the answer: let it finish, say nothing if it fails. */
 function keep(read: Promise<unknown>) {
   try {
     after(() => read.catch(() => undefined));
@@ -131,12 +226,12 @@ export interface OctoberRead {
   readonly outage?: AtlasFailure;
   /**
    * **How this instance came by the read, for the page to print** (M1832):
-   * `memory`, `shared` (the Data Cache pieces, with how many this request
-   * had to fill from Atlas and how many are refreshing behind it), `direct`
-   * (the fallback, and why), or `outage`; each with how long it took. Only
-   * on Vercel, where the stall this answers for happens and no function log
-   * is readable from here. `OctoberReadNote` prints it; `octoberReadVia`
-   * in a probe reads it.
+   * `memory`, `shared` (the Data Cache index and pieces, with whether this
+   * request cut the slice itself, how many pieces it wrote, and how many
+   * buckets back it had to look), `direct` (the fallback, and why), or
+   * `outage`; each with how long it took. Only on Vercel, where the stall
+   * this answers for happens and no function log is readable from here.
+   * `OctoberReadNote` prints it; `octoberReadVia` in a probe reads it.
    */
   readonly via?: string;
 }
@@ -154,7 +249,7 @@ const seconds = (since: number) =>
 export async function octoberCandidates(): Promise<OctoberRead> {
   if (!process.env.VERCEL) return discoveryCandidates();
   const since = performance.now();
-  const before = { ...fills };
+  const before = { ...made };
   try {
     if (held) {
       const age = Date.now() - held.at;
@@ -166,28 +261,21 @@ export async function octoberCandidates(): Promise<OctoberRead> {
       };
     }
     const shared = await fill();
-    if (shared) {
-      // Finished while this request waited: a miss this instance paid for.
-      // Started and not finished: a stale piece refreshing behind the answer.
-      const filled = fills.finished - before.finished;
-      const refreshing = fills.started - before.started - filled;
-      return {
-        candidates: shared,
-        via:
-          `shared in ${seconds(since)}` +
-          (filled ? `, ${filled} pieces filled from Atlas` : "") +
-          (refreshing ? `, ${refreshing} pieces refreshing` : ""),
-      };
-    }
-    // Pieces from two fills: read once, directly, rather than mix them.
-    // Said, because that read is a cold Atlas corpus read for whoever asked.
-    console.warn(
-      "[october] shared slice pieces are from two fills, reading directly",
-    );
-    const direct = await discoveryCandidates();
+    const cutHere = made.index - before.index;
+    const written = made.pieces - before.pieces;
     return {
-      ...direct,
-      via: `direct in ${seconds(since)}, pieces from two fills`,
+      candidates: shared.candidates,
+      via:
+        `shared in ${seconds(since)}` +
+        (shared.forced
+          ? ", filled from Atlas by a cold instance"
+          : cutHere
+            ? ", filled from Atlas"
+            : "") +
+        (written ? `, ${written} pieces written` : "") +
+        (shared.back
+          ? `, index ${shared.back} bucket${shared.back > 1 ? "s" : ""} back`
+          : ""),
     };
   } catch (error) {
     if (error instanceof PoolOutage) {

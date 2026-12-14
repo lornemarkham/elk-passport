@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * **October's front door reads the shared slice on Vercel** (M1830): pieces
- * stitched from one fill, an outage never stored, a second instance of the
- * same request answered from this instance's memory, and every failure of
- * the shared slice falling back to the direct read the door made before.
+ * **October's front door reads the shared slice on Vercel** (M1830, kept as
+ * M1834 keeps it): one index per ten-minute bucket naming a stamp, pieces
+ * keyed by that stamp so a reader can only ever stitch one fill, the index
+ * cut only by an instance that holds the corpus, an older bucket for one
+ * that does not, the corpus itself only when no bucket of the hour has an
+ * index, an outage never stored, a second request answered from this
+ * instance's memory, and every other failure of the shared slice falling
+ * back to the direct read the door made before.
  */
 vi.mock("server-only", () => ({}));
 const after = vi.fn((fn: () => unknown) => void fn());
@@ -25,8 +29,10 @@ vi.mock("next/cache", () => ({
 }));
 
 const atlas = vi.fn();
+const holds = vi.fn(() => true);
 vi.mock("@/lib/data/atlas-repo", () => ({
   discoveryCandidates: () => atlas(),
+  holdsDiscoveryCandidates: () => holds(),
 }));
 
 const event = (id: string, venue?: string) => ({
@@ -70,9 +76,22 @@ const corpus = [
 ];
 const sliceIds = ["a", "hall", "b", "c"];
 
+const indexKey = (bucket: number) =>
+  JSON.stringify([["october-slice-index-m1834"], [bucket]]);
+const pieceKey = (stamp: string, piece: number) =>
+  JSON.stringify([["october-slice-piece-m1834"], [stamp, piece]]);
+const ids = (read: { candidates: { id: string }[] }) =>
+  read.candidates.map((c) => c.id);
+
 async function load() {
   vi.resetModules();
   return import("./corpus");
+}
+
+/** The bucket a fresh load reads first. */
+async function bucketNow() {
+  const { BUCKET_MS } = await load();
+  return Math.floor(Date.now() / BUCKET_MS);
 }
 
 beforeEach(() => {
@@ -81,6 +100,8 @@ beforeEach(() => {
   after.mockClear();
   atlas.mockReset();
   atlas.mockResolvedValue({ candidates: corpus });
+  holds.mockReset();
+  holds.mockReturnValue(true);
   vi.stubEnv("OCTOBER_SLICE_PIECE", "2");
 });
 afterEach(() => {
@@ -93,7 +114,7 @@ describe("octoberCandidates off Vercel", () => {
     vi.stubEnv("VERCEL", "");
     const { octoberCandidates } = await load();
     const read = await octoberCandidates();
-    expect(read.candidates.map((c) => c.id)).toEqual(corpus.map((c) => c.id));
+    expect(ids(read)).toEqual(corpus.map((c) => c.id));
     expect(cacheReads).not.toHaveBeenCalled();
     expect(read.via).toBeUndefined();
   });
@@ -102,27 +123,47 @@ describe("octoberCandidates off Vercel", () => {
 describe("octoberCandidates on Vercel", () => {
   beforeEach(() => vi.stubEnv("VERCEL", "1"));
 
-  it("stitches the slice from pieces of one fill, in corpus order", async () => {
+  it("cuts this bucket's index and its pieces when it holds the corpus, in corpus order", async () => {
     const { octoberCandidates } = await load();
     const read = await octoberCandidates();
-    expect(read.candidates.map((c) => c.id)).toEqual(sliceIds);
+    expect(ids(read)).toEqual(sliceIds);
     expect(read.outage).toBeUndefined();
-    // Two pieces of two: both read, the first before it knew how many.
-    expect(cacheReads).toHaveBeenCalledTimes(2);
-    expect(store.size).toBe(2);
-    // Both pieces were computed while this request waited: a miss, said.
+    // One index and two pieces of two, all written by this request, and said.
+    expect(store.size).toBe(3);
+    const index = store.get(indexKey(await bucketNow())) as {
+      stamp: string;
+      pieces: number;
+    };
+    expect(index.pieces).toBe(2);
+    expect(store.has(pieceKey(index.stamp, 1))).toBe(true);
     expect(read.via).toMatch(
-      /^shared in \d+\.\d s, 2 pieces filled from Atlas$/,
+      /^shared in \d+\.\d s, filled from Atlas, 2 pieces written$/,
     );
   });
 
-  it("says when the pieces were already there", async () => {
+  it("stitches what another instance wrote, and says it paid for nothing", async () => {
     const { octoberCandidates } = await load();
     await octoberCandidates();
+    holds.mockReturnValue(false);
+    atlas.mockClear();
     const { octoberCandidates: second } = await load();
     const read = await second();
-    expect(read.candidates.map((c) => c.id)).toEqual(sliceIds);
+    expect(ids(read)).toEqual(sliceIds);
     expect(read.via).toMatch(/^shared in \d+\.\d s$/);
+    expect(atlas).not.toHaveBeenCalled();
+  });
+
+  it("writes no new pieces for a bucket whose slice has the stamp of the last", async () => {
+    vi.useFakeTimers();
+    const { octoberCandidates, BUCKET_MS } = await load();
+    await octoberCandidates();
+    vi.advanceTimersByTime(BUCKET_MS);
+    const { octoberCandidates: later } = await load();
+    const read = await later();
+    expect(ids(read)).toEqual(sliceIds);
+    // A second index, the same two pieces.
+    expect(store.size).toBe(4);
+    expect(read.via).toMatch(/^shared in \d+\.\d s, filled from Atlas$/);
   });
 
   it("answers the next request from memory while fresh, and refreshes behind it once stale", async () => {
@@ -131,16 +172,84 @@ describe("octoberCandidates on Vercel", () => {
     await octoberCandidates();
     cacheReads.mockClear();
     const again = await octoberCandidates();
-    expect(again.candidates.map((c) => c.id)).toEqual(sliceIds);
+    expect(ids(again)).toEqual(sliceIds);
     expect(again.via).toBe("memory, 0 s old");
     expect(cacheReads).not.toHaveBeenCalled();
     expect(after).not.toHaveBeenCalled();
     vi.advanceTimersByTime(FRESH_MS);
     const stale = await octoberCandidates();
-    expect(stale.candidates.map((c) => c.id)).toEqual(sliceIds);
+    expect(ids(stale)).toEqual(sliceIds);
     expect(stale.via).toBe("memory, 600 s old, refreshing");
     expect(after).toHaveBeenCalledTimes(1);
     expect(cacheReads).toHaveBeenCalled();
+  });
+
+  describe("an instance that does not hold the corpus", () => {
+    beforeEach(() => holds.mockReturnValue(false));
+
+    it("takes the newest earlier bucket's index rather than read Atlas", async () => {
+      vi.useFakeTimers();
+      holds.mockReturnValue(true);
+      const { octoberCandidates, BUCKET_MS } = await load();
+      await octoberCandidates();
+      holds.mockReturnValue(false);
+      atlas.mockClear();
+      vi.advanceTimersByTime(2 * BUCKET_MS);
+      const { octoberCandidates: cold } = await load();
+      const read = await cold();
+      expect(ids(read)).toEqual(sliceIds);
+      expect(atlas).not.toHaveBeenCalled();
+      expect(read.via).toMatch(/^shared in \d+\.\d s, index 2 buckets back$/);
+      // Nothing was written for the bucket it could not cut.
+      expect(store.has(indexKey(await bucketNow()))).toBe(false);
+    });
+
+    it("reads the corpus itself only when no bucket of the hour has an index", async () => {
+      const { octoberCandidates } = await load();
+      const read = await octoberCandidates();
+      expect(ids(read)).toEqual(sliceIds);
+      expect(atlas).toHaveBeenCalled();
+      expect(store.size).toBe(3);
+      expect(read.via).toMatch(
+        /^shared in \d+\.\d s, filled from Atlas by a cold instance, 2 pieces written$/,
+      );
+    });
+
+    it("passes over a bucket whose pieces are not the slice it would cut", async () => {
+      vi.useFakeTimers();
+      const { octoberCandidates, BUCKET_MS } = await load();
+      const now = await bucketNow();
+      // Last bucket: a whole fill. This bucket: an index whose pieces nobody wrote.
+      holds.mockReturnValue(true);
+      vi.setSystemTime((now - 1) * BUCKET_MS);
+      await octoberCandidates();
+      vi.setSystemTime(now * BUCKET_MS + 1);
+      store.set(indexKey(now), { stamp: "moved", pieces: 1 });
+      holds.mockReturnValue(false);
+      atlas.mockClear();
+      const { octoberCandidates: cold } = await load();
+      const read = await cold();
+      expect(ids(read)).toEqual(sliceIds);
+      expect(atlas).not.toHaveBeenCalled();
+      expect(read.via).toMatch(/^shared in \d+\.\d s, index 1 bucket back$/);
+    });
+
+    it("reads directly when even the last resort cuts a slice the index does not name", async () => {
+      const now = await bucketNow();
+      store.set(indexKey(now), { stamp: "moved", pieces: 1 });
+      const { octoberCandidates } = await load();
+      const warn = vi
+        .spyOn(console, "warn")
+        .mockImplementation(() => undefined);
+      const read = await octoberCandidates();
+      expect(ids(read)).toEqual(corpus.map((c) => c.id));
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("shared slice unavailable"),
+        "stamp moved",
+      );
+      expect(read.via).toMatch(/^direct in \d+\.\d s, stamp moved$/);
+      warn.mockRestore();
+    });
   });
 
   it("says an outage and stores nothing", async () => {
@@ -153,36 +262,19 @@ describe("octoberCandidates on Vercel", () => {
     // Atlas back: the next request fills, nothing remembered from the outage.
     atlas.mockResolvedValue({ candidates: corpus });
     const next = await octoberCandidates();
-    expect(next.candidates.map((c) => c.id)).toEqual(sliceIds);
-  });
-
-  it("reads directly rather than stitch pieces from two fills", async () => {
-    const { octoberCandidates } = await load();
-    const key = (piece: number) =>
-      JSON.stringify([["october-slice-piece-m1830"], [piece]]);
-    store.set(key(0), { stamp: "one", pieces: 2, items: [corpus[1]] });
-    store.set(key(1), { stamp: "two", pieces: 2, items: [corpus[3]] });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const read = await octoberCandidates();
-    expect(read.candidates.map((c) => c.id)).toEqual(corpus.map((c) => c.id));
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("pieces are from two fills"),
-    );
-    expect(read.via).toMatch(/^direct in \d+\.\d s, pieces from two fills$/);
-    warn.mockRestore();
+    expect(ids(next)).toEqual(sliceIds);
   });
 
   it("reads directly when the Data Cache itself fails", async () => {
     const { octoberCandidates } = await load();
-    const key = JSON.stringify([["october-slice-piece-m1830"], [0]]);
-    // A piece that cannot be read: the stand-in throws from the store.
-    store.set(key, undefined);
+    const key = indexKey(await bucketNow());
+    // An index that cannot be read: the stand-in throws from the store.
     cacheReads.mockImplementation((k: string) => {
       if (k === key) throw new Error("data cache down");
     });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const read = await octoberCandidates();
-    expect(read.candidates.map((c) => c.id)).toEqual(corpus.map((c) => c.id));
+    expect(ids(read)).toEqual(corpus.map((c) => c.id));
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("shared slice unavailable"),
       "data cache down",
@@ -193,9 +285,6 @@ describe("octoberCandidates on Vercel", () => {
 });
 
 describe("withKept", () => {
-  const ids = (read: { candidates: { id: string }[] }) =>
-    read.candidates.map((c) => c.id);
-
   it("is the read itself off Vercel", async () => {
     vi.stubEnv("VERCEL", "");
     const { octoberCandidates, withKept } = await load();
@@ -224,7 +313,7 @@ describe("withKept", () => {
       expect(ids(topped)).toEqual([...sliceIds, "park", "cafe"]);
       expect(topped.outage).toBeUndefined();
       expect(topped.via).toMatch(
-        /^shared in \d+\.\d s, 2 pieces filled from Atlas; kept top-up in \d+\.\d s$/,
+        /^shared in \d+\.\d s, filled from Atlas, 2 pieces written; kept top-up in \d+\.\d s$/,
       );
       expect(atlas).toHaveBeenCalledTimes(filled + 1);
       // The read it was given is untouched: it is the slice other requests share.
