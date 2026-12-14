@@ -1,5 +1,5 @@
 import "server-only";
-import { discoveryCandidates } from "@/lib/data/atlas-repo";
+import { octoberCandidates } from "@/lib/october/corpus";
 import { candidateToExperience } from "@/domain/experience/atlasMapper";
 import type { Experience } from "@/domain/experience/types";
 import { daysOn, happeningWithin, localDay } from "@/domain/october/calendar";
@@ -110,7 +110,7 @@ export async function octoberPool(sim?: string): Promise<Pool> {
   const { from, to } = octoberWindow(now);
 
   const [atlas, page, user] = await Promise.all([
-    discoveryCandidates(),
+    octoberCandidates(),
     keptOnThisPage(),
     currentUser().catch(() => null),
   ]);
