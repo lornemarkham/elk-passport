@@ -5,7 +5,11 @@ import { after } from "next/server";
 import { discoveryCandidates } from "@/lib/data/atlas-repo";
 import type { DiscoveryCandidate } from "@/lib/data/types";
 import type { AtlasFailure } from "@/lib/data/atlasAuth";
-import { octoberSlice, OCTOBER_SLICE_PIECE } from "@/domain/october/slice";
+import {
+  octoberSlice,
+  withReferents,
+  OCTOBER_SLICE_PIECE,
+} from "@/domain/october/slice";
 
 /**
  * **October's slice of the corpus, shared between server instances** (M1830,
@@ -29,6 +33,10 @@ import { octoberSlice, OCTOBER_SLICE_PIECE } from "@/domain/october/slice";
  * (one or two seconds) instead of from Atlas, and a warm one answers from
  * memory exactly as before. Only on Vercel: locally and in the suites the
  * pool reads exactly as it did.
+ *
+ * Home (`/october`) and My October read the same slice (M1831), topped up
+ * with the kept things it leaves behind (`withKept`). Explore does not: see
+ * `octoberSlice`.
  */
 // Overridable only so the stitching can be exercised on a small corpus.
 const PIECE = Number(process.env.OCTOBER_SLICE_PIECE) || OCTOBER_SLICE_PIECE;
@@ -101,6 +109,13 @@ function keep(read: Promise<unknown>) {
   }
 }
 
+/** What a surface gets of the corpus: Atlas's answer, or that it gave none. */
+export interface OctoberRead {
+  readonly candidates: DiscoveryCandidate[];
+  /** Absent when Atlas answered, whatever it answered with. */
+  readonly outage?: AtlasFailure;
+}
+
 /**
  * **The corpus October's front door reads** — `discoveryCandidates`, through
  * the shared slice on Vercel. Its `candidates` hold only what `octoberSlice`
@@ -108,11 +123,7 @@ function keep(read: Promise<unknown>) {
  * Whatever goes wrong with the shared slice falls back to the direct read,
  * which is exactly the read the door made before.
  */
-export async function octoberCandidates(): Promise<{
-  readonly candidates: DiscoveryCandidate[];
-  /** Absent when Atlas answered, whatever it answered with. */
-  readonly outage?: AtlasFailure;
-}> {
+export async function octoberCandidates(): Promise<OctoberRead> {
   if (!process.env.VERCEL) return discoveryCandidates();
   try {
     if (held) {
@@ -137,4 +148,33 @@ export async function octoberCandidates(): Promise<{
     );
     return discoveryCandidates();
   }
+}
+
+/**
+ * **The read, plus the kept things it does not hold** (M1831). Home and My
+ * October look each thing a person kept up by id in what they read, and a
+ * kept Place or Organization has no date, so the slice leaves it behind.
+ * Those few ids are picked out of one direct read — instance-cached, so an
+ * instance pays it once, and only a signed-in person with an undated kept
+ * thing asks for it — together with the venue and whole each refers to, and
+ * appended in corpus order. Nothing else changes: with every kept thing
+ * already in `read`, or off Vercel where `read` is the whole corpus, this
+ * is `read`. An id the corpus does not hold stays unknown, as it did; and
+ * if Atlas will not answer the direct read, what the slice said stands.
+ */
+export async function withKept(
+  read: OctoberRead,
+  kept: Iterable<string>,
+): Promise<OctoberRead> {
+  if (!process.env.VERCEL || read.outage) return read;
+  const have = new Set(read.candidates.map((c) => c.id));
+  const missing = [...new Set(kept)].filter((id) => !have.has(id));
+  if (missing.length === 0) return read;
+  const whole = await discoveryCandidates();
+  if (whole.outage) return read;
+  const extra = withReferents(missing, whole.candidates).filter(
+    (c) => !have.has(c.id),
+  );
+  if (extra.length === 0) return read;
+  return { candidates: [...read.candidates, ...extra] };
 }

@@ -52,7 +52,13 @@ const place = (id: string) => ({
   containsCount: 0,
   regionIds: [],
 });
-/** Three dated, one venue, two the door never reads. */
+/** Undated, at a venue the slice does not hold either: what a person kept. */
+const organization = (id: string, venue: string) => ({
+  ...place(id),
+  kind: "Organization",
+  location: { placeId: venue, basis: "located-at" },
+});
+/** Three dated, one venue, three the door never reads. */
 const corpus = [
   place("shop"),
   event("a", "hall"),
@@ -60,6 +66,7 @@ const corpus = [
   event("b"),
   place("park"),
   event("c"),
+  organization("cafe", "park"),
 ];
 const sliceIds = ["a", "hall", "b", "c"];
 
@@ -70,7 +77,7 @@ async function load() {
 
 beforeEach(() => {
   store.clear();
-  cacheReads.mockClear();
+  cacheReads.mockReset();
   after.mockClear();
   atlas.mockReset();
   atlas.mockResolvedValue({ candidates: corpus });
@@ -163,5 +170,64 @@ describe("octoberCandidates on Vercel", () => {
       "data cache down",
     );
     warn.mockRestore();
+  });
+});
+
+describe("withKept", () => {
+  const ids = (read: { candidates: { id: string }[] }) =>
+    read.candidates.map((c) => c.id);
+
+  it("is the read itself off Vercel", async () => {
+    vi.stubEnv("VERCEL", "");
+    const { octoberCandidates, withKept } = await load();
+    const read = await octoberCandidates();
+    expect(await withKept(read, ["shop", "nowhere"])).toBe(read);
+    expect(atlas).toHaveBeenCalledTimes(1);
+  });
+
+  describe("on Vercel", () => {
+    beforeEach(() => vi.stubEnv("VERCEL", "1"));
+
+    it("is the read itself when every kept thing is in it", async () => {
+      const { octoberCandidates, withKept } = await load();
+      const read = await octoberCandidates();
+      const filled = atlas.mock.calls.length;
+      expect(await withKept(read, ["a", "c", "a"])).toBe(read);
+      expect(await withKept(read, [])).toBe(read);
+      expect(atlas).toHaveBeenCalledTimes(filled);
+    });
+
+    it("adds a kept thing the slice left behind, with what it refers to, from one direct read", async () => {
+      const { octoberCandidates, withKept } = await load();
+      const read = await octoberCandidates();
+      const filled = atlas.mock.calls.length;
+      const topped = await withKept(read, ["cafe", "a", "nowhere"]);
+      expect(ids(topped)).toEqual([...sliceIds, "park", "cafe"]);
+      expect(topped.outage).toBeUndefined();
+      expect(atlas).toHaveBeenCalledTimes(filled + 1);
+      // The read it was given is untouched: it is the slice other requests share.
+      expect(ids(read)).toEqual(sliceIds);
+    });
+
+    it("leaves an unknown id unknown", async () => {
+      const { octoberCandidates, withKept } = await load();
+      const read = await octoberCandidates();
+      expect(await withKept(read, ["nowhere"])).toBe(read);
+    });
+
+    it("keeps what the slice said when Atlas will not answer the direct read", async () => {
+      const { octoberCandidates, withKept } = await load();
+      const read = await octoberCandidates();
+      atlas.mockResolvedValue({ candidates: [], outage: "unreachable" });
+      expect(await withKept(read, ["cafe"])).toBe(read);
+    });
+
+    it("passes an outage through untouched", async () => {
+      atlas.mockResolvedValue({ candidates: [], outage: "unreachable" });
+      const { octoberCandidates, withKept } = await load();
+      const read = await octoberCandidates();
+      expect(await withKept(read, ["cafe"])).toBe(read);
+      expect(atlas).toHaveBeenCalledTimes(1);
+    });
   });
 });

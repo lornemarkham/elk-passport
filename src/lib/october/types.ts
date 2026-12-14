@@ -29,6 +29,20 @@ export type OctoberKind =
   | "Doing";
 export type OctoberState = "ahead" | "lived";
 
+/**
+ * **The ids among these rows that a corpus read can resolve** — the five
+ * Atlas kinds. A `Movie` or a `Doing` names a row in Passport's own
+ * catalogues, so asking Atlas for it only costs a read that finds nothing
+ * (`withKept`, M1831).
+ */
+export function namedInAtlas(
+  things: readonly { entityId: string; entityKind: OctoberKind }[],
+): string[] {
+  return things
+    .filter((t) => t.entityKind !== "Movie" && t.entityKind !== "Doing")
+    .map((t) => t.entityId);
+}
+
 export interface OctoberThing {
   entityId: string;
   entityKind: OctoberKind;

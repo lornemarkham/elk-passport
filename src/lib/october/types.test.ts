@@ -1,7 +1,12 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { OCTOBER_KINDS, isOctoberKind, type OctoberKind } from "./types";
+import {
+  OCTOBER_KINDS,
+  isOctoberKind,
+  namedInAtlas,
+  type OctoberKind,
+} from "./types";
 
 /**
  * **The two halves of one contract, checked against each other.**
@@ -154,5 +159,21 @@ describe("a new kind is never a reason to loosen a policy", () => {
     ]) {
       expect(doingMigration, kind).toContain(`'${kind}'`);
     }
+  });
+});
+
+describe("namedInAtlas", () => {
+  it("names the Atlas kinds and leaves Passport's own catalogues out", () => {
+    expect(
+      namedInAtlas([
+        { entityId: "haunt", entityKind: "Event" },
+        { entityId: "the-shining", entityKind: "Movie" },
+        { entityId: "farm", entityKind: "Organization" },
+        { entityId: "carve-a-pumpkin", entityKind: "Doing" },
+        { entityId: "park", entityKind: "Place" },
+        { entityId: "tour", entityKind: "Activity" },
+        { entityId: "trail", entityKind: "Experience" },
+      ]),
+    ).toEqual(["haunt", "farm", "park", "tour", "trail"]);
   });
 });
