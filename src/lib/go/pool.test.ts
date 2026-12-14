@@ -72,4 +72,34 @@ describe("forTheBrowser", () => {
     expect(ids(full).length).toBeGreaterThan(0);
     expect(ids(forTheBrowser(full))).toEqual(ids(full));
   });
+
+  it("drops the season note and exposure prose, keeps what the day reads (QA-84e63b14151e33b8)", () => {
+    const candidate = {
+      ...CANDIDATES[0]!,
+      environment: {
+        setting: "unknown",
+        rain: { reading: "sheltered", basis: "derived" },
+        exposure: {
+          value: "indoor",
+          basis: "derived",
+          rule: "cinema",
+          evidence: "subtype: cinema",
+        },
+        season: {
+          date: "2026-12-14",
+          value: "generally-suitable",
+          basis: "derived",
+          rule: "cinema",
+          evidence: "subtype: cinema",
+          note: "A cinema is an indoor activity.",
+        },
+      },
+    } as unknown as DiscoveryCandidate;
+    const [slim] = forTheBrowser(dayPool([candidate], []));
+    const env = slim!.environment as unknown as Record<string, unknown>;
+
+    expect(env.season).toBeUndefined();
+    expect(env.exposure).toEqual({ value: "indoor" });
+    expect(env.rain).toEqual({ reading: "sheltered", basis: "derived" });
+  });
 });

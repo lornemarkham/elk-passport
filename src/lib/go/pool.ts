@@ -47,10 +47,28 @@ export function dayPool(
 export function forTheBrowser(pool: readonly Experience[]): Experience[] {
   return pool.map((e) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { presentationImage, geography, ...rest } = e;
-    if (!geography) return rest;
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { evidence, ...place } = geography;
-    return { ...rest, geography: place };
+    const { presentationImage, geography, environment, ...rest } = e;
+    const slim: Experience = { ...rest };
+    if (geography) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { evidence, ...place } = geography;
+      slim.geography = place;
+    }
+    if (environment) {
+      // The day reads `setting`, `rain`, `statements` and `exposure.value`.
+      // `season` (the per-day "generally suitable" note on every place) and
+      // the rule/evidence prose behind `exposure` were 2.9 MB of a 25 MB
+      // page that timed out a phone's page load (QA-84e63b14151e33b8).
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { season, exposure, ...kept } =
+        environment as typeof environment & {
+          season?: unknown;
+        };
+      slim.environment = {
+        ...kept,
+        ...(exposure ? { exposure: { value: exposure.value } } : {}),
+      } as typeof environment;
+    }
+    return slim;
   });
 }
