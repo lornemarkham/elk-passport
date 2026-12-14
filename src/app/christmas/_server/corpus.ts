@@ -20,6 +20,7 @@ import {
 import {
   answerWithin,
   christmasSlice,
+  rangeKey,
   READING_KM,
   SLICE_PIECE,
   sliceKey,
@@ -160,21 +161,24 @@ const warmed = new Map<string, number>();
 /**
  * **Tonight's slice, filled after this answer is sent** (`tonightKey`): the
  * first "Tonight" of the day reads it warm instead of waiting on Atlas.
- * Once per town, day and ages per instance every ten minutes; a slice
+ * The undated slice a weekend or other range reads is warmed too
+ * (`rangeKey`) when the page opens on one day. Once per town, day and ages
+ * per instance every ten minutes; a slice
  * already in the Data Cache costs one cache read. Never in the way of the
  * answer: any failure here is the Tonight visitor's ordinary cold read.
  */
 function warmTonight(ask: SliceAsk, today: string) {
-  const key = tonightKey(ask, today);
-  if (!key) return;
-  const id = JSON.stringify(key);
-  const now = Date.now();
-  if (now - (warmed.get(id) ?? 0) < 600_000) return;
-  warmed.set(id, now);
-  try {
-    after(() => sharedSlice(key).catch(() => undefined));
-  } catch {
-    // Outside a request (a script): nothing to warm.
+  for (const key of [tonightKey(ask, today), rangeKey(ask)]) {
+    if (!key) continue;
+    const id = JSON.stringify(key);
+    const now = Date.now();
+    if (now - (warmed.get(id) ?? 0) < 600_000) continue;
+    warmed.set(id, now);
+    try {
+      after(() => sharedSlice(key).catch(() => undefined));
+    } catch {
+      // Outside a request (a script): nothing to warm.
+    }
   }
 }
 

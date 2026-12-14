@@ -107,6 +107,48 @@ test("C — several interests at once, changed without losing the place or the d
   ).toEqual([...want].sort());
 });
 
+test("C′ — a category chosen while a new day is still loading is kept", async ({
+  page,
+}) => {
+  // The mirror of journey C's race (M1520): there a When choice followed a
+  // category within a beat; here a category follows a When choice while its
+  // answer is still on the way. Holding the answer back makes the beat long.
+  await page.goto("/christmas?at=vernon#discover");
+  if (!WITH_ATLAS) return;
+  const want = (await offered(page)).filter((t) =>
+    ["markets", "lights", "food"].includes(t),
+  );
+  test.skip(want.length < 2, "needs two categories offered in Vernon");
+  const [first, second] = want;
+  await page.getByTestId(`chip-${first}`).click();
+  await expect(page).toHaveURL(new RegExp(`theme=${first}`));
+
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(
+    (url) => url.searchParams.get("when") === "weekend",
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  await page.getByTestId("when-select").selectOption("weekend");
+  await page.getByTestId(`chip-${second}`).click();
+  release();
+
+  await expect(page).toHaveURL(/when=weekend/);
+  await expect
+    .poll(() =>
+      new URL(page.url()).searchParams.get("theme")?.split(",").sort(),
+    )
+    .toEqual([first, second].sort());
+  await expect(page).toHaveURL(/at=vernon/);
+  await expect(page.getByTestId(`chip-${second}`)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
 test("D — a romantic Christmas evening: dinner and the lights, replaced, started and lived", async ({
   page,
 }) => {

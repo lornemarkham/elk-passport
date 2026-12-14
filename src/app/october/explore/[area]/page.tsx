@@ -56,6 +56,11 @@ export default async function OctoberAreaPage({
   // same here, and this surface already says a keyword lens found whatever it
   // shows — so it takes the candidates and leaves the admission to the two
   // lanes that lead with it.
+  //
+  // The whole corpus, deliberately, not the slice Home and Discover share
+  // (`lib/october/corpus`): the lens finds mostly undated Organizations and
+  // Places — 23 of pumpkin-day's 24 on the 2026-12-08 production corpus —
+  // which the slice leaves behind (M1831).
   const [{ candidates }, page] = await Promise.all([
     area.terms?.length ? discoveryCandidates() : { candidates: [] },
     // One read for the area, not one per card.

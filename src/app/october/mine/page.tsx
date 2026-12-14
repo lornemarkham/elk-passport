@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { OctoberReadNote } from "@/components/october/shell/ReadNote";
 import Link from "next/link";
 import { WhatSheRemembers } from "@/components/october/shell/WhatSheRemembers";
 import { currentUser } from "@/lib/auth/currentUser";
 import { octoberThingsFor } from "@/lib/october/octoberThings";
-import { discoveryCandidates } from "@/lib/data/atlas-repo";
+import { namedInAtlas } from "@/lib/october/types";
+import { octoberCandidates, withKept } from "@/lib/october/corpus";
 import { candidateToExperience } from "@/domain/experience/atlasMapper";
 import { MyOctober } from "@/components/october/MyOctober";
 import { reactionsFor } from "@/lib/movies/reactions";
@@ -55,15 +57,20 @@ export default async function MyOctoberPage() {
     );
   }
 
-  const [things, candidates, reactions] = await Promise.all([
+  const [things, shared, reactions] = await Promise.all([
     octoberThingsFor(user),
-    discoveryCandidates().then((a) => a.candidates),
+    // The slice the front door shares on Vercel, not the whole corpus through
+    // this one instance (M1830, M1831); every row here is looked up by id, so
+    // the kept things the slice has no date for are topped up.
+    octoberCandidates(),
     reactionsFor(user),
   ]);
+  const { candidates, via } = await withKept(shared, namedInAtlas(things));
   const experiences = candidates.map(candidateToExperience);
 
   return (
     <>
+      <OctoberReadNote via={via} />
       <MyOctober
         things={things}
         experiences={experiences}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OctoberReadNote } from "@/components/october/shell/ReadNote";
 import { octoberPool } from "@/lib/labs/october/pool";
 import { localDay, weekendDays } from "@/domain/october/calendar";
 import type { Days } from "@/lib/labs/october/filters";
@@ -81,6 +82,7 @@ export async function OctoberDiscoverySurface({
         </div>
 
         {pool.outage ? <Unanswered /> : null}
+        <OctoberReadNote via={pool.via} />
 
         <OctoberDiscovery
           possibilities={pool.possibilities}

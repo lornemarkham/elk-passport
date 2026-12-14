@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { OctoberReadNote } from "@/components/october/shell/ReadNote";
 import Link from "next/link";
 import { currentUser } from "@/lib/auth/currentUser";
-import { discoveryCandidates } from "@/lib/data/atlas-repo";
+import { octoberCandidates, withKept } from "@/lib/october/corpus";
 import { candidateToExperience } from "@/domain/experience/atlasMapper";
 import type { Experience } from "@/domain/experience/types";
 import {
@@ -12,6 +13,7 @@ import {
 import { OCTOBER_AREAS, hrefForArea } from "@/domain/october/areas";
 import { octoberNow } from "@/domain/october/octoberWindow";
 import { octoberThingsFor } from "@/lib/october/octoberThings";
+import { namedInAtlas } from "@/lib/october/types";
 import { reactionsFor } from "@/lib/movies/reactions";
 import {
   Card,
@@ -97,15 +99,21 @@ export default async function OctoberHomePage({
   const now = octoberNow(realNow);
   const user = await currentUser();
 
-  const [atlas, things, reactions, profile] = await Promise.all([
+  const [shared, things, reactions, profile] = await Promise.all([
     // Atlas being unreachable is an ordinary outcome, not a crash: October
     // still has films, the Video Store and your own things. What it must not
-    // become is an empty month — `discoveryCandidates` keeps the difference.
-    discoveryCandidates(),
+    // become is an empty month — `octoberCandidates` keeps the difference,
+    // and on Vercel reads the slice the front door shares rather than the
+    // whole corpus through this one instance (M1830, M1831).
+    octoberCandidates(),
     user ? octoberThingsFor(user) : Promise.resolve([]),
     user ? reactionsFor(user) : Promise.resolve([]),
     user ? profileFor(user).catch(() => null) : Promise.resolve(null),
   ]);
+  // Your October is looked up by id below, and a kept Place has no date for
+  // the slice to keep it by: those few are topped up so they resolve as they
+  // always did.
+  const atlas = await withKept(shared, namedInAtlas(things));
   const experiences = atlas.candidates.map(candidateToExperience);
 
   // **The same candidate has to mean the same thing here as it does on
@@ -342,6 +350,7 @@ export default async function OctoberHomePage({
   return (
     <SkyWash phase={lightPhase}>
       <main className="mx-auto max-w-5xl px-4 pt-10 pb-24 sm:px-6">
+        <OctoberReadNote via={atlas.via} />
         <header>
           <p className="text-sm text-[#e9e6da]/40">{todayLabel}</p>
           <h1 className="font-heading mt-1 text-4xl tracking-tight text-[#f3efe4] sm:text-5xl">
