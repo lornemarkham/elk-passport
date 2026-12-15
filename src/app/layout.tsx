@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { AdminNavEntry } from "@/components/admin/AdminNavEntry";
 import { GlobalHeader } from "@/components/shell/GlobalHeader";
+import { PageFeedback } from "@/components/feedback/PageFeedback";
 import { Measurement } from "@/components/analytics/Measurement";
 
 const fraunces = Fraunces({
@@ -63,6 +64,7 @@ export default function RootLayout({
         <QueryProvider>
           <GlobalHeader />
           {children}
+          <PageFeedback />
         </QueryProvider>
         <Toaster />
         <AdminNavEntry />
