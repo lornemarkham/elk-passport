@@ -236,3 +236,46 @@ covered by unit tests with a stand-in store (`corpus.test.ts`), not by a real
 cold instance. After the release, read `data-village-read` on production; a
 value starting `shared` on a slow first read is the fix working, and
 `village-unavailable` with no note is the deadline still being missed.
+
+## 11. M1901 — what production said after M1899 shipped (2026-12-15)
+
+`d6fce0c` went live at 11:23Z (release `passport-d6fce0c`, GitHub main
+`92be97e`, `dpl_9MAjB1txp8o8xwEdtF5nKNnEySCK`). Read on production between
+13:21Z and 13:43Z:
+
+- **One visitor at a time** (4 reads at 13:21Z, 3 at 13:43Z after 17 idle
+  minutes): 0.8–2.2 s, `data-village-read="memory, … s old"`, the village
+  listed. Every one landed on a warm instance, so none of them tested the cold
+  path.
+- **Many at once** (three bursts of 8–14 parallel reads, 32 in all): 14
+  answered from memory in 1–3 s; 6 answered `shared in 2.4–5.5 s`, and 5 of
+  those 6 said `filled from Atlas by a cold instance`; **12 took 9–10 s and
+  printed "Atlas isn't answering for the village"** with no note. One read
+  said `shared in 2.4 s, 4 pieces written`: an index was there and 4 of its 29
+  pieces were not.
+- The same burst on `/discovery` (6 reads): 26–36 s each, all
+  `filled from Atlas by a cold instance`, one `outage in 31.8 s; read again`.
+
+So the fix is half proven. A cold instance now reads the shared store and
+says how; what it did not find, in these bursts, was a complete index to
+stitch, so it read Atlas after all, and when Atlas took longer than 9 s the
+village was lost exactly as before. Not established: why the index or its
+pieces were missing. Two readings fit, neither tested: (a) the index is only
+cut by an instance that read Atlas itself, an instance that stitched never
+cuts one, so on a quiet site the newest index ages past the hour's lookback
+and the next cold arrival pays for Atlas in the foreground; (b) a burst
+arrives while another instance is still writing its pieces. The bursts were
+this mission's own, so (b) may be an artefact of the measurement. No code was
+changed: the store is shared with October, Discovery and Christmas, and a
+change to it without the cause would be a guess.
+
+Unchanged the same hour: 135 village stops (Restaurants 45 on the chip, 10
+dining cards on the default view, Après & pubs 2), 21 cards saying "Hours and
+dates: Atlas doesn't say", Sesh Wars "warming up".
+
+**Sesh Wars' tables are not a routine step.** `sesh-wars-migration.sql` opens
+real riders' video uploads: a Storage bucket that is metered past 1 GB (about
+50 clips) and that the rollback leaves in place, a self-declared 13–17 age
+band, and a moderators table someone must fill. ADR 019 says "Awaits the
+owner" and `docs/product/snow/SESH-WARS.md` §9 lists the plan, the age model
+and the moderator as the owner's calls. It stays with the owner.
