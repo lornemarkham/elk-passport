@@ -1,6 +1,9 @@
 import "server-only";
-import { listDiscoveryCandidates } from "@/lib/data/atlas-repo";
-import { sharedSlice } from "@/lib/data/sharedSlice";
+import {
+  discoveryCandidates,
+  listDiscoveryCandidates,
+} from "@/lib/data/atlas-repo";
+import { sharedSlice, type SliceRead } from "@/lib/data/sharedSlice";
 import type { DiscoveryCandidate } from "@/lib/data/types";
 
 /**
@@ -78,4 +81,32 @@ export async function discoveryPageCandidates(
     candidates: read.candidates,
     ...(read.via ? { via: read.via } : {}),
   };
+}
+
+/**
+ * **The same shared corpus, for a surface that says an outage instead of
+ * throwing it** (M1899: SilverStar's village).
+ *
+ * On 2026-12-15 a cold production instance took 9.3 s over
+ * `/snow/silverstar` and then printed "Atlas isn't answering for the
+ * village": its village read was `discoveryCandidates()`, the whole corpus
+ * from Atlas, and it missed the page's 9 s deadline. The next three reads,
+ * warm, took about a second and listed 27 cards. Atlas had answered; the
+ * instance had not waited long enough.
+ *
+ * This is the store above, not a second one, on purpose. The front door and
+ * the guardian keep its index fresh every few minutes, so a cold instance on
+ * a quieter page finds pieces to stitch; a store of the village's own would
+ * be cut only when a warm instance happened to serve the mountain.
+ *
+ * When the shared read says Atlas did not answer, this asks
+ * `discoveryCandidates` once more (a stale copy if the instance holds one,
+ * otherwise the outage, said). Off Vercel it is `discoveryCandidates`.
+ */
+export async function discoveryPool(): Promise<SliceRead> {
+  if (!process.env.VERCEL) return discoveryCandidates();
+  const read = await store.read();
+  if (!read.outage) return read;
+  const again = await discoveryCandidates();
+  return { ...again, ...(read.via ? { via: `${read.via}; read again` } : {}) };
 }

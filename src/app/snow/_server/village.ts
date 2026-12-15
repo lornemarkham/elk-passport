@@ -1,5 +1,6 @@
 import "server-only";
-import { discoveryCandidates } from "@/lib/data/atlas-repo";
+import { discoveryPool } from "@/lib/discovery/corpus";
+import type { SliceRead } from "@/lib/data/sharedSlice";
 import { candidateToExperience } from "@/domain/experience/atlasMapper";
 import { otherStops, villageStops, type Stop } from "@/domain/silverstar/stops";
 import type { AtlasMountain } from "./mountain";
@@ -7,8 +8,10 @@ import type { AtlasMountain } from "./mountain";
 /**
  * **SilverStar's village, as Atlas holds it, ready for a visitor.**
  *
- * One read of the corpus Discovery reads (`discoveryCandidates`: Atlas is the
- * only source and Passport keeps no destination database), plus what Atlas's
+ * One read of the corpus Discovery reads (`discoveryPool`: Atlas is the only
+ * source and Passport keeps no destination database; on Vercel a cold
+ * instance stitches the copy Discovery shares instead of asking Atlas for all
+ * of it, M1899), plus what Atlas's
  * mountain routes say about the resort's own pages. Nothing is added: a stop
  * Atlas has no place for is not on the map, and a practical fact Atlas does
  * not hold is a missing link, said so.
@@ -31,6 +34,11 @@ export interface VillageData {
   readonly activities: readonly Link[];
   /** Whether Atlas's mountain routes answered, for the "what's missing" line. */
   readonly mountain: "answered" | "not-yet" | "fault";
+  /**
+   * How this instance came by the corpus (`SliceRead.via`), printed as
+   * `data-village-read`. Only on Vercel.
+   */
+  readonly read?: string;
 }
 
 const norm = (n: string): string =>
@@ -42,9 +50,9 @@ const norm = (n: string): string =>
 
 export async function villageData(
   mt: AtlasMountain | null,
-  pool?: Awaited<ReturnType<typeof discoveryCandidates>>,
+  pool?: SliceRead,
 ): Promise<VillageData> {
-  const read = pool ?? (await discoveryCandidates());
+  const read = pool ?? (await discoveryPool());
   const experiences = read.outage
     ? []
     : read.candidates.map(candidateToExperience);
@@ -76,5 +84,6 @@ export async function villageData(
       url: l.url,
     })),
     mountain: mt?.route ?? "fault",
+    ...(read.via ? { read: read.via } : {}),
   };
 }

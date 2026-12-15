@@ -154,3 +154,39 @@ describe("discoveryPageCandidates on Vercel", () => {
     expect(read.via).toMatch(/3 pieces written$/);
   });
 });
+
+describe("discoveryPool (M1899: a surface that says an outage)", () => {
+  it("is discoveryCandidates off Vercel", async () => {
+    vi.stubEnv("VERCEL", "");
+    const { discoveryPool } = await load();
+    const read = await discoveryPool();
+    expect(ids(read)).toEqual(corpus.map((c) => c.id));
+    expect(read.via).toBeUndefined();
+    expect(cacheReads).not.toHaveBeenCalled();
+  });
+
+  it("lets a cold instance stitch Discovery's own pieces without asking Atlas", async () => {
+    vi.stubEnv("VERCEL", "1");
+    const { discoveryPageCandidates } = await load();
+    await discoveryPageCandidates();
+    holds.mockReturnValue(false);
+    atlas.mockClear();
+    const { discoveryPool } = await load();
+    const read = await discoveryPool();
+    expect(ids(read)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(read.outage).toBeUndefined();
+    expect(read.via).toMatch(/^shared in \d+\.\d s$/);
+    expect(atlas).not.toHaveBeenCalled();
+  });
+
+  it("says the outage instead of throwing it", async () => {
+    vi.stubEnv("VERCEL", "1");
+    atlas.mockResolvedValue({ candidates: [], outage: "unreachable" });
+    const { discoveryPool } = await load();
+    const read = await discoveryPool();
+    expect(read.candidates).toEqual([]);
+    expect(read.outage).toBe("unreachable");
+    expect(read.via).toMatch(/^outage in \d+\.\d s; read again$/);
+    expect(store.size).toBe(0);
+  });
+});
