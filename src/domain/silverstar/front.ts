@@ -1,4 +1,6 @@
 import { CHALLENGES, type Challenge } from "@/domain/snow/challenges";
+import type { Topic } from "@/domain/snow/day";
+import { snowMomentAt, type SnowMoment } from "@/domain/snow/moment";
 import { addDays, weekendDays } from "./filters";
 import { seriesKey } from "./series";
 import type { Stop, StopType } from "./stops";
@@ -22,16 +24,14 @@ export const seriesTitle = (title: string): string =>
   title.replace(/\s*\([^)]*\)\s*$/, "").trim() || title;
 
 /** What the page leads with, by the resort's clock. */
-export type Moment = "first-chair" | "on-the-hill" | "last-call" | "tonight";
+export type Moment = SnowMoment;
 
-/** Minutes after local midnight → the moment it is on the mountain. */
-export function momentAt(min: number): Moment {
-  if (min < 4 * 60) return "tonight";
-  if (min < 10 * 60) return "first-chair";
-  if (min < 15 * 60) return "on-the-hill";
-  if (min < 18 * 60) return "last-call";
-  return "tonight";
-}
+/**
+ * Minutes after local midnight → the moment it is on the mountain. The table
+ * is Snow's (`SNOW_DAY`), read by the shared `momentFrom`, so the mountain and
+ * Snow's front door never disagree about what time of day it is.
+ */
+export const momentAt = (min: number): Moment => snowMomentAt(min);
 
 export const MOMENT: Record<
   Moment,
@@ -282,3 +282,90 @@ export const MOUNTAIN_QUESTIONS: readonly string[] = [
 /** The People's Pulse create page, with a question filled in. */
 export const pulseHref = (q: string): string =>
   `/labs/pulse/new?q=${encodeURIComponent(q)}`;
+
+/**
+ * **The Sesh Wars door points itself** (M1898). While the competition's tables
+ * are not in the database the door opens the SilverStar demo and says so; the
+ * moment they are, it opens the real competition and the demo becomes the
+ * second link. Nobody edits this page when the migration is applied.
+ */
+export interface SeshDoor {
+  readonly href: string;
+  readonly cta: string;
+  readonly line: string;
+  readonly other: { readonly href: string; readonly label: string };
+}
+
+export const SESH_DEMO = "/snow/sesh-wars/demo/m/silverstar";
+export const SESH_REAL = "/snow/sesh-wars";
+
+export function seshDoor(live: boolean): SeshDoor {
+  return live
+    ? {
+        href: SESH_REAL,
+        cta: "Enter Sesh Wars",
+        line: "The park competition is open. Post a clip on a park feature, answer a challenge, and let the mountain vote its champions.",
+        other: { href: SESH_DEMO, label: "Try the SilverStar demo first" },
+      }
+    : {
+        href: SESH_DEMO,
+        cta: "Play the SilverStar demo",
+        line: "The park competition. The real one opens when it's switched on; the SilverStar demo is fully playable on your phone now, with fictional riders.",
+        other: { href: SESH_REAL, label: "The real Sesh Wars" },
+      };
+}
+
+/** How many chosen cards a crew day starts with, at most. */
+export const CREW_SEED_MAX = 6;
+
+/** One chosen card, as an option on a crew's snow day. */
+export interface CrewSeed {
+  readonly id: string;
+  readonly topic: Topic;
+  readonly label: string;
+}
+
+/** Which of the crew's decisions a kind of stop belongs to. */
+const seedTopic = (t: StopType): Topic =>
+  t === "dining"
+    ? "meals"
+    : t === "drinks" || t === "music"
+      ? "apres"
+      : "activity";
+
+/**
+ * **Chosen cards, as the first options of a crew day** (M1898). Each id is
+ * looked up in the village's own Atlas stops — an id Atlas does not hold on
+ * the mountain is dropped, never trusted from the link — and goes on the list
+ * the crew votes on under meals, après or activities, in Atlas's own name for
+ * it. An option, not a decision: the crew still chooses.
+ */
+export function crewSeeds(
+  stops: readonly Stop[],
+  ids: readonly string[],
+): CrewSeed[] {
+  const byId = new Map(stops.map((s) => [s.id, s]));
+  const seen = new Set<string>();
+  const out: CrewSeed[] = [];
+  for (const id of ids) {
+    const s = byId.get(id);
+    if (!s) continue;
+    const topic = seedTopic(s.type);
+    const label = seriesTitle(s.title).slice(0, 80);
+    const key = `${topic}:${label.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id: s.id, topic, label });
+    if (out.length >= CREW_SEED_MAX) break;
+  }
+  return out;
+}
+
+/** The crew-day link for a mountain day that already has cards in it. */
+export const crewDayHref = (ids: readonly string[]): string => {
+  const base = "/snow/new?mountain=silverstar";
+  const picked = ids.slice(0, CREW_SEED_MAX);
+  return picked.length
+    ? `${base}&with=${picked.map(encodeURIComponent).join(",")}`
+    : base;
+};

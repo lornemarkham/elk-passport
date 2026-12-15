@@ -24,6 +24,10 @@ import {
 } from "@/domain/silverstar/plan";
 import type { Stop } from "@/domain/silverstar/stops";
 import { whenLine } from "../StopCard";
+import { useSavedOnPage } from "./Saved";
+
+/** Said on this window when this phone's SilverStar day changes. */
+export const DAY_CHANGED = "silverstar:day";
 
 const BTN =
   "inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-white/25 bg-white/10 px-3 text-[13px] font-bold backdrop-blur transition hover:bg-white/20 active:scale-95";
@@ -42,9 +46,10 @@ function readPlan(): Plan {
  *
  * - **My day** is the village guide's own day (`PLAN_STORE`, `withStop`), so
  *   what is added here is already in the guide's builder, timed there.
- * - **Save** is the same board path the place page and Discovery use
- *   (`boards-repo`), asked for only when pressed: a front page of thirty cards
- *   must not read the boards thirty times on load.
+ * - **Save** is the same boards the place page and Discovery use. On a page
+ *   inside `SavedOnPage` the boards are read once for every card (signed in)
+ *   or not at all (signed out), so a card shows "Saved" on load; elsewhere the
+ *   boards are asked for only when Save is pressed.
  * - **Who's in?** is the phone's own share sheet (or a copied link) with the
  *   thing, when it is, and the question — texting is the channel (§15.12,
  *   Date Night shared), never a message Passport claims to have sent.
@@ -59,7 +64,9 @@ export function StopActions({
   const [inDay, setInDay] = useState(false);
   const [href, setHref] = useState("/snow/silverstar/explore#my-day");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [savedHere, setSaved] = useState(false);
+  const page = useSavedOnPage();
+  const saved = savedHere || (page?.has(stop.id) ?? false);
 
   useEffect(() => {
     const p = readPlan();
@@ -77,6 +84,7 @@ export function StopActions({
     }
     setInDay(true);
     setHref(planHref(p));
+    window.dispatchEvent(new Event(DAY_CHANGED));
     toast.success(`${stop.title} is in your SilverStar day.`, {
       action: {
         label: "Open my day",
@@ -85,9 +93,28 @@ export function StopActions({
     });
   };
 
+  const askToSignIn = () =>
+    toast("Sign in to keep this", {
+      description: "Your saved things wait for you on any device.",
+      action: {
+        label: "Sign in",
+        onClick: () => {
+          window.location.href = `/auth?next=${encodeURIComponent(window.location.pathname)}`;
+        },
+      },
+    });
+
   const save = async () => {
+    // The page already knows nobody is signed in: no request to be refused.
+    if (page && !page.signedIn) return askToSignIn();
     setSaving(true);
     try {
+      if (page) {
+        await page.save(stop.id);
+        setSaved(true);
+        toast.success("Saved to My Stuff.");
+        return;
+      }
       const boards = await listBoards();
       const stored = getStoredActiveBoardId();
       let board = (stored && boards.find((b) => b.id === stored)) || boards[0];
@@ -100,15 +127,7 @@ export function StopActions({
       toast.success("Saved to My Stuff.");
     } catch (error) {
       if (isSignedOut(error)) {
-        toast("Sign in to keep this", {
-          description: "Your saved things wait for you on any device.",
-          action: {
-            label: "Sign in",
-            onClick: () => {
-              window.location.href = `/auth?next=${encodeURIComponent(window.location.pathname)}`;
-            },
-          },
-        });
+        askToSignIn();
       } else {
         toast.error("Couldn't save that. Please try again.");
       }

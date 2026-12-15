@@ -18,12 +18,15 @@ import {
   hiddenGems,
   pubs,
   pulseHref,
+  seshDoor,
   type Happening,
   type Moment,
 } from "@/domain/silverstar/front";
 import { dayLabel } from "@/domain/silverstar/series";
 import type { Stop } from "@/domain/silverstar/stops";
+import { CrewDayDoor } from "./CrewDayDoor";
 import { Door, Head, More, Shelf } from "./parts";
+import { SavedOnPage } from "./Saved";
 import { PosterCard } from "./PosterCard";
 import { StopActions } from "./StopActions";
 
@@ -93,12 +96,22 @@ export async function MountainFeed({
   village,
   today,
   moment,
+  signedIn,
+  seshLive,
 }: {
   readonly village: Promise<VillageData>;
   readonly today: string;
   readonly moment: Moment;
+  /** Whether somebody is signed in: their saved things are read once. */
+  readonly signedIn: Promise<boolean>;
+  /** Whether the real Sesh Wars is switched on in the database. */
+  readonly seshLive: Promise<boolean>;
 }) {
-  const data = await village;
+  const [data, isSignedIn, sesh] = await Promise.all([
+    village,
+    signedIn,
+    seshLive,
+  ]);
   const stops = data.stops;
   const cal = calendar(stops, today);
   const eat = eatAndApres(stops);
@@ -135,6 +148,7 @@ export async function MountainFeed({
           weekly={weekly}
           twoOfUs={[]}
           bar={[]}
+          seshLive={sesh}
         />
       </section>
     );
@@ -258,7 +272,7 @@ export async function MountainFeed({
     moment === "tonight" ? tonight : moment === "last-call" ? apres : null;
 
   return (
-    <>
+    <SavedOnPage signedIn={isSignedIn}>
       {lead}
       <div id="on" className="scroll-mt-24">
         {cal.today.length > 0 && (
@@ -299,6 +313,7 @@ export async function MountainFeed({
           weekly={weekly}
           twoOfUs={twoOfUs}
           bar={bar}
+          seshLive={sesh}
         />
       </section>
       <Row
@@ -323,7 +338,7 @@ export async function MountainFeed({
         the village), in Atlas&apos;s words; times and dates are the
         organiser&apos;s. Open any card for what Atlas doesn&apos;t say.
       </p>
-    </>
+    </SavedOnPage>
   );
 }
 
@@ -334,13 +349,16 @@ function CrewDoors({
   weekly,
   twoOfUs,
   bar,
+  seshLive,
 }: {
+  readonly seshLive: boolean;
   readonly today: string;
   readonly daily: ReturnType<typeof challengeOfDay>;
   readonly weekly: ReturnType<typeof challengeOfWeek>;
   readonly twoOfUs: readonly Stop[];
   readonly bar: readonly Stop[];
 }) {
+  const sesh = seshDoor(seshLive);
   return (
     <div className="space-y-5 pt-16" data-testid="crew-doors">
       <div>
@@ -352,15 +370,7 @@ function CrewDoors({
         </h2>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Door
-          testId="door-snow-day"
-          href="/snow/new?mountain=silverstar"
-          photo="village"
-          kicker="Snow Day"
-          title="Plan it together."
-          line="Send one link. The crew votes the day, lunch and après, calls predictions and keeps the story — no account needed to start."
-          cta="Start a crew day"
-        />
+        <CrewDayDoor />
         <Door
           testId="door-challenge"
           href="/snow/new?mountain=silverstar"
@@ -379,19 +389,20 @@ function CrewDoors({
         </Door>
         <Door
           testId="door-sesh"
-          href="/snow/sesh-wars/demo/m/silverstar"
+          href={sesh.href}
           tone="from-[#5c1a2b] to-[#120610]"
           emoji="⚔️"
           kicker="Sesh Wars"
           title="Film it. Get challenged. Let the mountain vote."
-          line="The park competition. The real one opens when it's switched on; the SilverStar demo is fully playable on your phone now, with fictional riders."
-          cta="Play the SilverStar demo"
+          line={sesh.line}
+          cta={sesh.cta}
         >
           <Link
-            href="/snow/sesh-wars"
+            href={sesh.other.href}
             className="text-xs font-bold text-white/80 underline"
+            data-testid="door-sesh-other"
           >
-            The real Sesh Wars
+            {sesh.other.label}
           </Link>
         </Door>
         <Door

@@ -5,13 +5,19 @@ import {
   calendar,
   challengeOfDay,
   challengeOfWeek,
+  crewDayHref,
+  crewSeeds,
   dateNightIdeas,
   eatAndApres,
   hiddenGems,
   momentAt,
   pubs,
   pulseHref,
+  seshDoor,
 } from "./front";
+import { momentFrom } from "@/domain/experience/moment";
+import { SNOW_DAY, SNOW_LEAD, snowMomentAt } from "@/domain/snow/moment";
+import { applyAction, newDay } from "@/domain/snow/day";
 import { EMPTY_PLAN, decodePlan, encodePlan, planHref, withStop } from "./plan";
 import { pool } from "./pool.test-helper";
 import { seriesKey } from "./series";
@@ -158,5 +164,112 @@ describe("one SilverStar day for the front page and the guide", () => {
     expect(decodePlan(u.searchParams.get("plan"))).toEqual(
       decodePlan(encodePlan(p)),
     );
+  });
+});
+
+describe("the shared moment (M1898)", () => {
+  it("reads a table in order and wraps the small hours to the night before", () => {
+    const table = [
+      [6 * 60, "night"],
+      [12 * 60, "morning"],
+    ] as const;
+    expect(momentFrom(table, "night", 0)).toBe("night");
+    expect(momentFrom(table, "night", 6 * 60)).toBe("morning");
+    expect(momentFrom(table, "night", 23 * 60)).toBe("night");
+  });
+
+  it("gives Snow's front door and the mountain the same part of the day, every minute", () => {
+    for (let m = 0; m < 24 * 60; m += 15)
+      expect(snowMomentAt(m)).toBe(momentAt(m));
+    expect(SNOW_DAY.map(([until]) => until)).toEqual([240, 600, 900, 1080]);
+  });
+
+  it("leads Snow with one link per moment and claims nothing about lifts or snow being on", () => {
+    for (const lead of Object.values(SNOW_LEAD)) {
+      expect(lead.href.startsWith("/snow")).toBe(true);
+      const words = `${lead.title} ${lead.line} ${lead.cta}`;
+      expect(words).not.toMatch(
+        /\b(open now|lifts? (are|is) (open|turning)|fresh|cm)\b/i,
+      );
+    }
+  });
+});
+
+describe("the Sesh Wars door (M1898)", () => {
+  it("opens the demo until the competition's tables are there, then the real one", () => {
+    const off = seshDoor(false);
+    expect(off.href).toBe("/snow/sesh-wars/demo/m/silverstar");
+    expect(off.other.href).toBe("/snow/sesh-wars");
+    expect(off.line).toMatch(/fictional riders/);
+    const on = seshDoor(true);
+    expect(on.href).toBe("/snow/sesh-wars");
+    expect(on.other.href).toBe("/snow/sesh-wars/demo/m/silverstar");
+    expect(on.line).not.toMatch(/fictional|switched on/);
+  });
+});
+
+describe("a crew day that starts with chosen cards (M1898)", () => {
+  const pub = stops.find((s) => s.nature === "venue" && s.type === "drinks")!;
+  const food = stops.find((s) => s.nature === "venue" && s.type === "dining")!;
+  const dated = stops.find((s) => s.when.day && s.type !== "dining")!;
+
+  it("puts each card under the decision it belongs to, in Atlas's name for it", () => {
+    const seeds = crewSeeds(stops, [pub.id, food.id, dated.id]);
+    expect(seeds.map((s) => s.topic).slice(0, 2)).toEqual(["apres", "meals"]);
+    expect(seeds[0]!.label).toBe(pub.title);
+    expect(seeds).toHaveLength(3);
+  });
+
+  it("drops an id Atlas does not hold on the mountain, and never repeats one", () => {
+    expect(crewSeeds(stops, ["not-a-stop", pub.id, pub.id])).toHaveLength(1);
+    expect(crewSeeds(stops, [])).toEqual([]);
+  });
+
+  it("caps the picks, and the link carries only that many", () => {
+    const many = stops.slice(0, 20).map((s) => s.id);
+    expect(crewSeeds(stops, many).length).toBeLessThanOrEqual(6);
+    expect(crewDayHref([])).toBe("/snow/new?mountain=silverstar");
+    const href = crewDayHref(many);
+    expect(href.split("with=")[1]!.split(",")).toHaveLength(6);
+    // Every id survives the page's own id check (letters, digits, - and _).
+    for (const id of many) expect(id).toMatch(/^[\w-]{1,80}$/);
+  });
+
+  it("every seed is an option the snow day's own rules accept", () => {
+    let day = newDay({
+      id: "d",
+      title: "SilverStar day",
+      now: "2026-12-15T00:00:00Z",
+      host: {
+        id: "h",
+        name: "Ana",
+        discipline: "ski",
+        ability: "intermediate",
+        ownGear: true,
+      },
+    });
+    for (const [i, x] of crewSeeds(stops, [
+      pub.id,
+      food.id,
+      dated.id,
+    ]).entries()) {
+      const r = applyAction(
+        day,
+        {
+          type: "propose",
+          proposal: {
+            id: `p${i}`,
+            topic: x.topic,
+            label: x.label,
+            by: "h",
+            source: "atlas",
+          },
+        },
+        "2026-12-15T00:00:00Z",
+      );
+      expect(r.ok).toBe(true);
+      if (r.ok) day = r.day;
+    }
+    expect(day.proposals).toHaveLength(3);
   });
 });

@@ -133,18 +133,23 @@ events from Dec 17 to March. Engagement: no telemetry exists for this page
 
 ## 6. Backlog (continuing, ranked by customer outcome)
 
+State after M1898 (2026-12-15); §9 says what each "done" is.
+
 1. Production check of the journeys above after every release (`~/scratch/m1891/`
-   recipe; this doc §4).
-2. When Sesh Wars' tables are applied (owner, ADR 019), point the door at the real
-   competition and list SilverStar's park features once published.
-3. A shared "Save" state on load for signed-in visitors (one boards read for the
-   whole page, not per card).
-4. A crew day seeded with a chosen card (Snow Day's `/snow/new` takes a mountain,
-   not an Atlas stop yet).
+   recipe; this doc §4). Continuing.
+2. Sesh Wars: the door now points itself (§9). Still owed: the owner applies
+   `docs/product/snow/sesh-wars-migration.sql` (ADR 019, proposed); then list
+   SilverStar's park features once the resort publishes them.
+3. ~~A shared "Save" state on load for signed-in visitors.~~ Done (§9).
+4. ~~A crew day seeded with a chosen card.~~ Done (§9).
 5. Atlas §5 items as they land: menus/specials, lessons, live music, game nights.
+   Nothing new had landed on 2026-12-15 (production still lists 135 village
+   stops, the M1891 count).
 6. A real Mountain Pulse once the owner says agents may publish one.
-7. Apply the moment pattern (clock → what leads) to other Experiences' front
-   pages; it is a pure function and a table.
+7. The moment pattern on other front pages: done for Snow's own door (§9). Not
+   applied to Christmas (its order is the owner's, already led by "Happening
+   today"), Hockey (led by the game clock) or Date Night (one invitation, one
+   button); each would be that Experience's own product decision.
 
 ## 7. Lessons for every Experience
 
@@ -168,3 +173,37 @@ E2E_VILLAGE=1 E2E_ATLAS=1 E2E_PORT=3120 npx playwright test e2e/silverstar-front
 `SILVERSTAR_NOW=HH:MM` pins the moment. The mountain reading spec is unchanged:
 `node scripts/critic/mountain-mock.mjs 3133 live|stale|absent` +
 `E2E_MOUNTAIN=<mode> npx playwright test e2e/snow-silverstar-page.spec.ts`.
+
+## 9. M1898 — the four connections finished (2026-12-15)
+
+- **The Sesh Wars door points itself.** The page asks the database whether the
+  competition's table is there (`src/app/snow/_server/seshLive.ts`, the same
+  probe `/snow/sesh-wars` uses, remembered 15–60 s, 1.5 s deadline). Not there:
+  the door opens the SilverStar demo and the real one is the second link, as
+  before. There: the door opens `/snow/sesh-wars` and the demo becomes the
+  second link (`seshDoor` in `front.ts`). Nobody edits the page when the
+  migration is applied. Production on 2026-12-15 still answered "warming up".
+- **Saved state is read once.** `SavedOnPage` (`front/Saved.tsx`) wraps the
+  feed with the Pocket's own `useIdeas`: signed in, one boards read marks every
+  card "✓ Saved" on load and a Save writes to the same board; signed out, no
+  board request is made on load or on Save, and Save offers the sign-in.
+- **A crew day starts with what was chosen.** Cards added with **+ My day** go
+  with the crew: the Snow Day door reads this phone's SilverStar day and links
+  `/snow/new?mountain=silverstar&with=<ids>` (six at most). The start page
+  looks each id up in the village's own Atlas stops (an id Atlas does not hold
+  there is dropped) and the new day opens with each as an **option** under
+  Meals, Après or Activities, labelled as Atlas's — for the crew to vote on,
+  never decided for them. Both the one-phone day and the shared day. HYPOTHESIS
+  (the door carries the day, rather than a fourth button on every card);
+  reverse by rendering the plain `Door` again in `MountainFeed.tsx`.
+- **The moment is shared, and Snow's door reads it.** The table lives in
+  `src/domain/snow/moment.ts`, read by `momentFrom`
+  (`src/domain/experience/moment.ts`); SilverStar's `momentAt` and Snow's use
+  the same one. `/snow` shows one lead under the hero — first chair: the snow
+  report; the hill: start today's day; last call: après at SilverStar; tonight:
+  plan the next one — read from the phone's clock after load, so the page stays
+  static. It states no lift, snow or opening fact. HYPOTHESIS; reverse by
+  removing `<SnowMomentLead />` from `src/app/snow/page.tsx`.
+- **`silverstar-food-m1263.spec.ts` no longer follows the calendar.** It runs on
+  the fixture's own day (`e2e/support/fake-clock.mjs`, recipe in the spec) and
+  is skipped otherwise.
