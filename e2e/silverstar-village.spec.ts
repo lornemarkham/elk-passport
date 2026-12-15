@@ -210,7 +210,8 @@ test("the map opens on a phone and puts stops on it", async ({ page }) => {
 test("the flagship page links to the village guide", async ({ page }) => {
   await page.goto("/snow/silverstar");
   await page
-    .getByRole("link", { name: /Plan your day in the village/ })
+    .getByRole("link", { name: "Build my day", exact: true })
+    .first()
     .click();
   await expect(page).toHaveURL(/\/snow\/silverstar\/explore/);
 });

@@ -27,6 +27,7 @@ import {
   clock,
   decodePlan,
   encodePlan,
+  PLAN_STORE as STORE,
   type Plan,
 } from "@/domain/silverstar/plan";
 import {
@@ -57,7 +58,6 @@ const VillageMap = dynamic(() => import("./VillageMap"), {
   ),
 });
 
-const STORE = "silverstar-day-v1";
 type Range = "upcoming" | "today" | "tomorrow" | "weekend" | "tonight" | "day";
 
 const AFTER: readonly (readonly [number, string])[] = [
