@@ -90,6 +90,7 @@ for (const [label, viewport] of [
       await open(page);
       const doors = page.getByTestId("crew-doors");
       // Invite the crew: Snow Day, already at SilverStar.
+      // With nothing chosen yet it is the plain door (see the seeded test).
       await expect(
         doors
           .getByTestId("door-snow-day")
@@ -112,12 +113,64 @@ for (const [label, viewport] of [
           .getByTestId("door-game")
           .getByRole("link", { name: /Find the game/ }),
       ).toHaveAttribute("href", "/hockey");
-      // Sesh Wars: the SilverStar demo plays.
+      // Sesh Wars: this database has no Sesh Wars tables, so the door opens
+      // the SilverStar demo and the real one is the second link (M1898: the
+      // two swap by themselves once the tables are applied).
+      await expect(doors.getByTestId("door-sesh-other")).toHaveAttribute(
+        "href",
+        "/snow/sesh-wars",
+      );
       await doors
         .getByTestId("door-sesh")
         .getByRole("link", { name: /Play the SilverStar demo/ })
         .click();
       await expect(page).toHaveURL(/\/snow\/sesh-wars\/demo\/m\/silverstar/);
+    });
+
+    test(`a chosen card goes with the crew: the snow day starts with it on the list (${label})`, async ({
+      page,
+    }) => {
+      // Signed out, the cards ask the boards nothing on load (M1898).
+      const boards: string[] = [];
+      page.on("request", (r) => {
+        if (new URL(r.url()).pathname.startsWith("/api/boards"))
+          boards.push(r.url());
+      });
+      await open(page);
+      const door = page.getByTestId("door-snow-day");
+      const card = page
+        .getByTestId("row-eat")
+        .getByTestId("poster-card")
+        .first();
+      const name = (
+        await card.locator("a span.block.text-xl").innerText()
+      ).trim();
+      await card.getByTestId("front-add-to-day").click();
+      // The door picks it up at once, without a reload.
+      await expect(door.getByTestId("crew-day-seeded")).toBeVisible();
+      const start = door.getByRole("link", {
+        name: /Start a crew day with your pick/,
+      });
+      await expect(start).toHaveAttribute(
+        "href",
+        /^\/snow\/new\?mountain=silverstar&with=[\w-]+$/,
+      );
+      expect(boards).toEqual([]);
+      await start.click();
+      // The start page looks the pick up in the village's own Atlas stops.
+      await expect(page.getByTestId("new-day-seeds")).toContainText(name, {
+        timeout: 30_000,
+      });
+      await page.getByLabel("Your name").fill("Ana");
+      await page.getByRole("button", { name: "Create the day" }).click();
+      await expect(page.getByTestId("day-title")).toHaveText("SilverStar day");
+      // On the day's dashboard under its own decision (lunch or après), as
+      // an option the crew can still vote on: leading, never locked in.
+      const picked = page
+        .locator('[data-testid="card-meals"], [data-testid="card-apres"]')
+        .filter({ hasText: name });
+      await expect(picked).toBeVisible();
+      await expect(picked).not.toContainText("LOCKED IN");
     });
 
     test(`a Mountain Pulse question opens People's Pulse with the words in (${label})`, async ({

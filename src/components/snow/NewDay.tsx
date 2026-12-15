@@ -15,6 +15,7 @@ import {
   newDay,
   type Action,
   type SnowDay,
+  type Topic,
 } from "@/domain/snow/day";
 import { mountainById } from "@/domain/snow/mountains";
 import {
@@ -35,7 +36,18 @@ export function NewDay({
   again,
   atlasName,
   sharedReady = false,
+  seeds = [],
 }: {
+  /**
+   * Things already chosen for the day (cards picked on SilverStar's front
+   * page, resolved to Atlas's own records by the server): each starts on the
+   * crew's list as an option to vote on.
+   */
+  seeds?: readonly {
+    readonly id: string;
+    readonly topic: Topic;
+    readonly label: string;
+  }[];
   mountainId?: string;
   again?: string;
   atlasName?: string;
@@ -80,6 +92,7 @@ export function NewDay({
         for (const [k, v] of Object.entries({
           mountain: mountainId,
           atlas: atlasName,
+          with: seeds.map((x) => x.id).join(",") || undefined,
         }))
           if (v) back.set(k, v);
         router.push(
@@ -105,11 +118,14 @@ export function NewDay({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action }),
         });
-      if (label) {
+      const seen =
+        label || seeds.length
+          ? ((await (await fetch(`/snow/api/${made.id}`)).json()) as {
+              me: string;
+            })
+          : null;
+      if (label && seen) {
         // The mountain you came from goes on the list as the first option.
-        const seen = (await (await fetch(`/snow/api/${made.id}`)).json()) as {
-          me: string;
-        };
         const proposalId = newId();
         await send({
           type: "propose",
@@ -132,6 +148,19 @@ export function NewDay({
             changeId: newId(),
           });
       }
+      // What was chosen on the mountain's page: options for the crew to vote on.
+      if (seen)
+        for (const x of seeds)
+          await send({
+            type: "propose",
+            proposal: {
+              id: newId(),
+              topic: x.topic,
+              label: x.label,
+              by: seen.me,
+              source: "atlas",
+            },
+          });
       if (ask?.date) await send({ type: "when", date: ask.date.date });
       router.push(`/snow/day/${made.id}`);
     } catch {
@@ -196,6 +225,20 @@ export function NewDay({
           },
         ],
       };
+    if (seeds.length)
+      day = {
+        ...day,
+        proposals: [
+          ...day.proposals,
+          ...seeds.map((x) => ({
+            id: newId(),
+            topic: x.topic,
+            label: x.label,
+            by: hostId,
+            source: "atlas" as const,
+          })),
+        ],
+      };
     if (ask) day = fromAsk(day, ask, hostId, discipline, now);
     // Go Have Another: the crew carries over, the plans and scores do not.
     const before = again ? readDay(again) : null;
@@ -230,6 +273,15 @@ export function NewDay({
         {(mountain || atlasName) && (
           <p className="mt-2 text-sm font-semibold text-[var(--sn-aurora)]">
             Starting with {atlasName ?? mountain?.name} as an option.
+          </p>
+        )}
+        {seeds.length > 0 && (
+          <p
+            className="mt-1 text-sm text-[var(--sn-ice)]/85"
+            data-testid="new-day-seeds"
+          >
+            Your picks go on the crew&apos;s list to vote on:{" "}
+            <strong>{seeds.map((x) => x.label).join(" · ")}</strong>.
           </p>
         )}
       </div>

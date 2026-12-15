@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MountainScene } from "@/components/snow/MountainScene";
 import { GoButton, SnowPage, SoftLink, Card } from "@/components/snow/kit";
 import { MyDays } from "@/components/snow/MyDays";
+import { SnowMomentLead } from "@/components/snow/SnowMomentLead";
 import { SuggestSomething } from "@/components/contributions/SuggestSomething";
 
 export const metadata: Metadata = {
@@ -53,6 +54,7 @@ export default function SnowHome() {
           </section>
 
           <div className="mx-auto max-w-5xl space-y-10 px-5 pb-24">
+            <SnowMomentLead />
             <MyDays />
 
             <Link

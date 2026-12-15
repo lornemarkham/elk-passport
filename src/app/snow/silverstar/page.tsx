@@ -19,6 +19,8 @@ import { wallMinutes } from "@/domain/experience/legalTime";
 import { MOMENT, momentAt } from "@/domain/silverstar/front";
 import { atlasMountain, withDeadline } from "../_server/mountain";
 import { villageData, type VillageData } from "../_server/village";
+import { seshLive } from "../_server/seshLive";
+import { adventureSession } from "@/lib/adventures/server";
 
 export const metadata: Metadata = {
   title: "SilverStar — First chair. Last call. Everything in between.",
@@ -41,6 +43,9 @@ const OFFICIAL: readonly [
 
 /** The village read can take longer than the live conditions on a cold start. */
 const VILLAGE_DEADLINE_MS = 9_000;
+
+/** How long the page waits to learn whether somebody is signed in. */
+const SESSION_DEADLINE_MS = 2_000;
 
 const NONE: VillageData = {
   status: "unavailable",
@@ -96,6 +101,16 @@ export default async function SilverStarPage() {
     VILLAGE_DEADLINE_MS,
     () => NONE,
   );
+  // Neither holds the first screen: both are awaited inside the feed. No
+  // session in time reads as signed out (Save then offers the sign-in).
+  const signedIn = withDeadline(
+    adventureSession()
+      .then(Boolean)
+      .catch(() => false),
+    SESSION_DEADLINE_MS,
+    () => false,
+  );
+  const sesh = seshLive().catch(() => false);
   const mt = await atlasMountain(mountain.id).catch(() => ({
     route: "fault" as const,
     today: null,
@@ -210,7 +225,13 @@ export default async function SilverStarPage() {
         )}
 
         <Suspense fallback={<FeedSkeleton />}>
-          <MountainFeed village={village} today={today} moment={moment} />
+          <MountainFeed
+            village={village}
+            today={today}
+            moment={moment}
+            signedIn={signedIn}
+            seshLive={sesh}
+          />
         </Suspense>
 
         {/* ── Ask the mountain ─────────────────────────────────────── */}
