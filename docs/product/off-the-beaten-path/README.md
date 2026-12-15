@@ -50,3 +50,15 @@ and instructor, Vernon/SilverStar), its AST 1 / sled / guiding offers, and the
 course calendar. Open: the site's $325/$375 vs the "$367.50" payment step; no
 published kit list or prerequisites. When Atlas holds it, set `atlasId` and
 read facts from Atlas.
+
+## M1925 — visual polish (2026-12-15)
+
+- Card and page now lead with real photographs from avaware.ca (Brad's own
+  portrait, action shots), approved by Lorne's brief and recorded in
+  `avaware.media.json` (`role: "person" | "hero"` picks Brad's portrait and the
+  top picture). The drawn ridge is only the fallback when nothing is approved.
+- **Rights, to confirm with Brad:** the photos are Avaware's, taken from its
+  public site for this featured page. Ask Brad to confirm he is happy with them
+  and send originals if he prefers.
+- The "I did this!" contribution pilot is deferred: see HUM-07 in
+  `docs/product/GO-HAVE-A-DAY-ROADMAP.md` §5.10.

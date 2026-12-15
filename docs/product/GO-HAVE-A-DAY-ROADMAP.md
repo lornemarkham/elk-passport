@@ -997,6 +997,72 @@ door depends on. M163 is integrating it.
 
 ---
 
+### 5.10 Human-powered discovery (added 2026-12-15, M1925)
+
+Captured from the Avaware polish brief. **All Proposed, none built, none
+approved.** Several touch doctrine §13/§14 and §15; read the doctrine before
+starting any of them, and do not resolve an open question by building. This is
+human-powered discovery, **not a social network**: a contribution is attached
+to a real thing, never a feed.
+
+**HUM-01 · Human-powered activity discovery.** People who have done a thing
+say so, and that is how the next person finds it. Contributions are enabled
+_selectively_, where they give real value (a course, a guide, an unusual
+place), never on every listing.
+
+- **Status:** Proposed. **Depends:** D-n for the §15 questions on reactions.
+
+**HUM-02 · Personal activity picks and shareable collections.** "My five
+favourite…" as a named, shareable list.
+
+- **Status:** Proposed. **Depends:** BRD-06, BRD-08.
+
+**HUM-03 · Completed adventures in My Stuff.** "I did this!" moves an item to
+_lived_ and keeps the person's own photos and words with it.
+
+- **Status:** Proposed. **Depends:** the saved/wanted/chosen/planned/lived
+  decision in the doctrine; today only October has a lived store.
+
+**HUM-04 · Experience-specific questions and answers.** Ask the host or
+someone who has done it; the host or the Atlas-held business can answer.
+
+- **Status:** Proposed. **Depends:** moderation, reporting, an owner for
+  answers.
+
+**HUM-05 · Community observations (inspired by Avalanche Canada's Mountain
+Information Network).** Structured, dated, located observations from people
+who were there.
+
+- **Hard rule:** a personal observation **never replaces official safety
+  information or professional guidance**. Avalanche content always links to the
+  official forecast first and states that plainly. Needs its own safety review
+  before any build.
+- **Status:** Proposed.
+
+**HUM-06 · Reusable editorial presentation hierarchy.** Four levels, one
+vocabulary for every experience: **Spotlight** (one person or place, a full
+page, as Avaware now is), **Featured** (the card, as `OffBeatenCard`),
+**Discover** (the shelf) and **Quick Find** (the list row).
+
+- **Status:** Partial: Spotlight and Featured exist for Off the Beaten Path
+  (`src/components/featured/`, `src/app/off-the-beaten-path/`); Discover and
+  Quick Find exist elsewhere without a shared name.
+
+**HUM-07 · Avaware "I did this!" pilot (first slice of HUM-01/03/04).** Signed-in
+people add their own experience, photos and short videos, ask a question, edit
+or remove their own entry; every entry moderated and reportable.
+
+- **Deferred 2026-12-15 because it is substantial:** it needs a signed-in
+  author model, a media store for video (Supabase Storage bucket plus a
+  migration, owner-applied; none exists today), size and type validation, a
+  moderation queue and a report path. The existing suggestion queue
+  (`/contribute`, ADR 025) is anonymous, photo-only and has no edit or remove,
+  so it is not a fit. Until then the owner's own footage goes through the
+  approved-media workflow in `docs/product/off-the-beaten-path/README.md`.
+- **Status:** Proposed.
+
+---
+
 ## 6. What can run in parallel, starting now
 
 Here is the state on 2026-10-11:
