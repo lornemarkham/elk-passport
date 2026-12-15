@@ -86,6 +86,7 @@ export default async function SilverStarExplorePage({
             <SoftLink href="/snow/silverstar">The mountain today</SoftLink>
           </div>
         </header>
+        {data.read ? <span hidden data-village-read={data.read} /> : null}
         <Explorer data={data} today={today} />
       </main>
     </SnowPage>

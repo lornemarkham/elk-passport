@@ -129,7 +129,10 @@ export async function MountainFeed({
 
   if (data.status === "unavailable")
     return (
-      <section className="mx-auto max-w-[1480px] px-5 pt-12 lg:px-8">
+      <section
+        className="mx-auto max-w-[1480px] px-5 pt-12 lg:px-8"
+        data-village-read={data.read}
+      >
         <p
           className="rounded-[20px] border border-white/10 p-5 text-[var(--sn-ice)]/85"
           data-testid="village-unavailable"
@@ -273,6 +276,7 @@ export async function MountainFeed({
 
   return (
     <SavedOnPage signedIn={isSignedIn}>
+      {data.read ? <span hidden data-village-read={data.read} /> : null}
       {lead}
       <div id="on" className="scroll-mt-24">
         {cal.today.length > 0 && (

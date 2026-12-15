@@ -144,7 +144,8 @@ State after M1898 (2026-12-15); §9 says what each "done" is.
 4. ~~A crew day seeded with a chosen card.~~ Done (§9).
 5. Atlas §5 items as they land: menus/specials, lessons, live music, game nights.
    Nothing new had landed on 2026-12-15 (production still lists 135 village
-   stops, the M1891 count).
+   stops, the M1891 count; read again at 11:20Z for M1899: 135 stops, 10
+   restaurants, 2 après & pubs).
 6. A real Mountain Pulse once the owner says agents may publish one.
 7. The moment pattern on other front pages: done for Snow's own door (§9). Not
    applied to Christmas (its order is the owner's, already led by "Happening
@@ -207,3 +208,31 @@ E2E_VILLAGE=1 E2E_ATLAS=1 E2E_PORT=3120 npx playwright test e2e/silverstar-front
 - **`silverstar-food-m1263.spec.ts` no longer follows the calendar.** It runs on
   the fixture's own day (`e2e/support/fake-clock.mjs`, recipe in the spec) and
   is skipped otherwise.
+
+## 10. M1899 — a cold instance no longer loses the village (2026-12-15)
+
+Read on production at 11:16Z, after M1898 shipped (b4a3985): the first request
+to `/snow/silverstar` took 9.3 s and printed "Atlas isn't answering for the
+village"; the next three took 0.8–2.3 s and listed 27 cards. Atlas had
+answered. The instance was cold: `villageData` read the whole corpus from
+Atlas (`discoveryCandidates`) and missed the page's 9 s deadline. It is the
+stall October (M1830) and Discovery (M1878) already had.
+
+`villageData` now reads `discoveryPool()` (`src/lib/discovery/corpus.ts`):
+Discovery's own shared slice, the whole corpus kept in the Data Cache as
+pieces. A cold instance stitches the pieces instead of asking Atlas. It is
+Discovery's store and not a village one because the front door and the
+guardian keep that index fresh; a store only the mountain page filled would
+usually be empty when a cold instance needed it. An outage is still said, not
+thrown, and off Vercel the read is unchanged.
+
+Both pages print how the instance came by the corpus, as October and Discovery
+do: `data-village-read` (`memory…`, `shared in 1.2 s`, `direct in …`,
+`outage…`) on `/snow/silverstar` and `/snow/silverstar/explore`. It is absent
+when the 9 s deadline passed first.
+
+Not proven here: the Data Cache exists only on Vercel, so the cold path is
+covered by unit tests with a stand-in store (`corpus.test.ts`), not by a real
+cold instance. After the release, read `data-village-read` on production; a
+value starting `shared` on a slow first read is the fix working, and
+`village-unavailable` with no note is the deadline still being missed.
