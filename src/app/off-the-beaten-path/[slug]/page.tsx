@@ -11,7 +11,10 @@ import {
   upcomingCourses,
 } from "@/domain/featured/offbeaten";
 import { RidgeArt, fmtDay } from "@/components/featured/OffBeatenCard";
+import { BeenThereDoneThat } from "@/components/featured/BeenThereDoneThat";
 import { OffBeatenActions } from "@/components/featured/OffBeatenActions";
+import { readStories } from "@/lib/featured/stories";
+import { publishedStories } from "@/domain/featured/offbeaten/stories";
 import { localDay } from "@/domain/experience/eventTime";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -47,6 +50,10 @@ export default async function FeaturedPage({ params }: Props) {
   const rec = publishedRecommendation(f);
   const upcoming = upcomingCourses(f, today);
   const first = f.person.name.split(" ")[0];
+  // A store that is not ready shows the page without stories, never a 500.
+  const stories = await readStories(f.slug)
+    .then((r) => publishedStories(r.doc))
+    .catch(() => []);
   const heroPhoto = photos.find((p) => p.role === "hero") ?? photos[0];
   const portrait = photos.find((p) => p.role === "person");
   const gallery = photos.filter((p) => p !== portrait);
@@ -151,6 +158,13 @@ export default async function FeaturedPage({ params }: Props) {
             </blockquote>
           </section>
         )}
+
+        <BeenThereDoneThat
+          slug={f.slug}
+          name={f.name}
+          path={pagePath(f)}
+          initial={stories}
+        />
 
         {videos.length > 0 && (
           <section aria-labelledby="vids" data-testid="otbp-videos">

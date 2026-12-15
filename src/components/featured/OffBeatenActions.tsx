@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 import {
   Bookmark,
   BookmarkCheck,
+  CheckCircle2,
   Link2,
   MessageCircle,
   Share2,
 } from "lucide-react";
+
+import { DID_THIS_EVENT } from "./BeenThereDoneThat";
 
 const KEY = "ghad-otbp-saved";
 
@@ -91,6 +94,14 @@ export function OffBeatenActions({
       className="flex flex-wrap items-center gap-2"
       data-testid="otbp-actions"
     >
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event(DID_THIS_EVENT))}
+        className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#0b1d33] px-5 text-base font-bold text-white"
+        data-testid="otbp-did-this"
+      >
+        <CheckCircle2 className="h-5 w-5" aria-hidden /> I did this!
+      </button>
       <button
         type="button"
         onClick={toggle}
