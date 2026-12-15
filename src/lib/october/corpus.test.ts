@@ -77,9 +77,9 @@ const corpus = [
 const sliceIds = ["a", "hall", "b", "c"];
 
 const indexKey = (bucket: number) =>
-  JSON.stringify([["october-slice-index-m1834"], [bucket]]);
+  JSON.stringify([["october-slice-index-m1878"], [bucket]]);
 const pieceKey = (stamp: string, piece: number) =>
-  JSON.stringify([["october-slice-piece-m1834"], [stamp, piece]]);
+  JSON.stringify([["october-slice-piece-m1878"], [stamp, piece]]);
 const ids = (read: { candidates: { id: string }[] }) =>
   read.candidates.map((c) => c.id);
 

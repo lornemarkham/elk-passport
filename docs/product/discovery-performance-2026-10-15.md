@@ -87,6 +87,11 @@ that returns a destination, picks and a made-up town.
   needs the data behind a public, cookieless route (`/api/discovery/pool`) that
   does not exist; anything else (KV, Blob, a Supabase table) needs a store and
   credentials this checkout is forbidden to create. The per-instance cache stays.
+  _Superseded 2026-12-15 (M1878):_ the Data Cache's 2 MB limit is met by
+  storing the corpus in pieces (October's M1830/M1834 store, now
+  `src/lib/data/sharedSlice.ts`). Discovery reads the whole plain corpus
+  through it on Vercel (`src/lib/discovery/corpus.ts`). The per-instance
+  cache still answers a warm instance.
 - **Prerender or snapshot of the corpus** to remove the cold read: rejected. It
   would put a stale copy of Atlas's facts (events, closures) in the repo or
   the build.

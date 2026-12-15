@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { listDiscoveryCandidates } from "@/lib/data/atlas-repo";
+import { discoveryPageCandidates } from "@/lib/discovery/corpus";
 import { forDiscoveryWire } from "@/domain/discovery/wire";
 import { forDiscoveryPool } from "@/domain/discovery/hygiene";
 import { DiscoverySkeleton } from "@/components/discovery-list/DiscoverySkeleton";
@@ -98,8 +98,13 @@ async function DiscoveryBody({
 }) {
   // Every kind Atlas holds, not just Places — `The BullWheel` is an
   // Organization and was invisible here until now.
-  const [candidates, scope, reader, weather, insiders] = await Promise.all([
-    listDiscoveryCandidates(childAge, on),
+  //
+  // **Through the shared slice on Vercel** (M1878): a cold instance stitches
+  // the corpus out of the Data Cache instead of waiting ~26 s on Atlas, which
+  // is what timed the guardian out on `gohaveaday.com/`. `?age=` and `?on=`
+  // still ask Atlas directly (`discoveryPageCandidates`).
+  const [atlas, scope, reader, weather, insiders] = await Promise.all([
+    discoveryPageCandidates(childAge, on),
     // The one call site that decides where Passport is looking.
     activeScope(),
     user,
@@ -123,20 +128,25 @@ async function DiscoveryBody({
   // stand-in photograph — is left out before any of it is sent
   // (`forDiscoveryPool`, owner brief M817).
   const experiences = forDiscoveryPool(
-    candidates.map(candidateToExperience),
+    atlas.candidates.map(candidateToExperience),
     new Date(now),
   ).map(forDiscoveryWire);
 
   return (
-    <DiscoveryListView
-      experiences={experiences}
-      scope={scope}
-      displayName={reader?.displayName ?? null}
-      now={now}
-      today={today}
-      {...(weather ? { weather } : {})}
-      insiders={insiders}
-    />
+    <>
+      {/* How this answer came by its Atlas read, for a probe (M1878, as M1832
+          did for October). Hidden; only on Vercel. */}
+      {atlas.via ? <span hidden data-discovery-read={atlas.via} /> : null}
+      <DiscoveryListView
+        experiences={experiences}
+        scope={scope}
+        displayName={reader?.displayName ?? null}
+        now={now}
+        today={today}
+        {...(weather ? { weather } : {})}
+        insiders={insiders}
+      />
+    </>
   );
 }
 

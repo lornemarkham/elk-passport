@@ -344,3 +344,24 @@ fields no Discovery surface reads. **Nothing is sent less often** — the pool i
 still complete — and a test holds the page to identical output. Measurements
 and the lead/tail split that was deliberately not built:
 `docs/product/discovery-performance-2026-10-15.md`.
+
+**How the server gets the pool** (M1878, 2026-12-15). On Vercel the plain
+corpus (no `?age=`, no `?on=`) is read through the shared slice
+(`src/lib/discovery/corpus.ts` on `src/lib/data/sharedSlice.ts`): stamp-keyed
+immutable pieces of 400 subjects in the Data Cache behind a ten-minute index.
+A cold instance stitches them instead of waiting about 26 s on Atlas, which is
+what timed the guardian's 25 s read out on `gohaveaday.com/` (M1874). The
+page prints how it came by the read as hidden `data-discovery-read`.
+`?age=` and `?on=` still read Atlas directly and can still stall a cold
+instance.
+
+**Scoping the wire to the active area was considered and not built**
+(M1878). Most of the roughly 16 MB page is other areas' subjects (M1874
+counted 11,213 sent: Vancouver 3,415, Okanagan 1,905, then Toronto, Calgary,
+Denver and others). Sending only the active area would change what the page
+claims. The activity explorer counts "near here against everywhere", a
+named-place sentence can be about another town, and every count on the page
+is over the whole pool. That is the decision the 2026-10-15 performance note
+left open: server-side paging or search with Atlas-supplied counts, or accept
+the whole pool. It is still the owner's call. The cold stall no longer
+depends on it.
