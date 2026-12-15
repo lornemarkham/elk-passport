@@ -4,6 +4,9 @@ import { MountainScene } from "@/components/snow/MountainScene";
 import { GoButton, SnowPage, SoftLink, Card } from "@/components/snow/kit";
 import { MyDays } from "@/components/snow/MyDays";
 import { SnowMomentLead } from "@/components/snow/SnowMomentLead";
+import { OffBeatenCard } from "@/components/featured/OffBeatenCard";
+import { offBeatenIn } from "@/domain/featured/offbeaten";
+import { localDay } from "@/domain/experience/eventTime";
 import { SuggestSomething } from "@/components/contributions/SuggestSomething";
 
 export const metadata: Metadata = {
@@ -82,6 +85,17 @@ export default function SnowHome() {
                 Enter
               </span>
             </Link>
+
+            <div className="grid gap-4 md:grid-cols-2" data-testid="snow-otbp">
+              {offBeatenIn("snow").map((f) => (
+                <OffBeatenCard
+                  key={f.slug}
+                  featured={f}
+                  today={localDay(new Date())}
+                  tone="dark"
+                />
+              ))}
+            </div>
 
             <Link
               href="/snow/silverstar"

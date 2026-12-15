@@ -46,6 +46,15 @@ export default async function LocalPage({
           Races in the hills, the Thursday badminton crowd, the jam in the back
           room. Locals tell us; we check it; you go.
         </p>
+        <p className="mt-3 text-sm" data-testid="local-featured">
+          Featured:{" "}
+          <Link
+            className="font-semibold underline"
+            href="/off-the-beaten-path/avaware"
+          >
+            Avaware — avalanche training at SilverStar
+          </Link>
+        </p>
         <div className="mt-5">
           <ShareButton />
         </div>

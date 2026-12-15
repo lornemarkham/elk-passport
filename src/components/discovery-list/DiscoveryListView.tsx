@@ -95,6 +95,7 @@ import { useHoldWhile } from "@/components/loading/Pending";
 import { DiscoverySections } from "./DiscoverySections";
 import { LocalFavourites } from "@/components/featured/LocalFavouriteCard";
 import { favouritesNear } from "@/domain/featured/locals";
+import { FeaturedOffBeaten } from "@/components/featured/FeaturedOffBeaten";
 import { LocalInsiders } from "@/components/insiders/LocalInsiders";
 import type { PublicListing } from "@/domain/insiders/model";
 import { withoutRepeatedIllustrations } from "@/domain/discovery/illustrations";
@@ -2101,6 +2102,9 @@ export function DiscoveryListView({
                                 : FAVOURITES_KM,
                             ).map((x) => x.favourite)}
                           />
+                        )}
+                        {composed.length > 1 && at && (
+                          <FeaturedOffBeaten at={at} />
                         )}
                       </>
                     }
