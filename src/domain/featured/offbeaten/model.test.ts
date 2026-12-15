@@ -52,7 +52,14 @@ describe("featured Off the Beaten Path", () => {
   });
 
   it("publishes no personal footage until someone approved it", () => {
-    expect(publishedMedia(avaware)).toEqual({ videos: [], photos: [] });
+    // Avaware's own website photographs are approved and named; nothing
+    // personal (videos, a recommendation in Lorne's words) is published.
+    const shipped = publishedMedia(avaware);
+    expect(shipped.videos).toEqual([]);
+    expect(shipped.photos.length).toBeGreaterThan(0);
+    expect(shipped.photos.every((p) => mediaApproved(p))).toBe(true);
+    expect(shipped.photos.filter((p) => p.role === "person")).toHaveLength(1);
+    expect(shipped.photos.filter((p) => p.role === "hero")).toHaveLength(1);
     expect(publishedRecommendation(avaware)).toBeUndefined();
     expect(mediaApproved(photo())).toBe(false);
     expect(mediaApproved(photo({ approved: true }))).toBe(false);

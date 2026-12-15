@@ -1,4 +1,4 @@
-import type { Course, FeaturedExperience } from "./model";
+import type { Course, FeaturedExperience, MediaManifest } from "./model";
 import manifest from "./avaware.media.json";
 
 const SITE = "https://www.avaware.ca/";
@@ -168,5 +168,5 @@ export const AVAWARE: FeaturedExperience = {
     { label: "Avaware.ca", url: SITE },
   ],
   in: ["go-have-a-day", "snow", "silverstar"],
-  manifest,
+  manifest: manifest as MediaManifest,
 };

@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import {
+  mediaUrl,
   pagePath,
+  publishedMedia,
   upcomingCourses,
   type FeaturedExperience,
 } from "@/domain/featured/offbeaten";
 
-/** Drawn, not stock: a ridge and a slope. Replaced by real footage once approved. */
+/** Fallback only, drawn not stock: used when no real photo has been approved. */
 export function RidgeArt({ className = "" }: { className?: string }) {
   return (
     <svg
@@ -41,7 +43,9 @@ export function RidgeArt({ className = "" }: { className?: string }) {
 
 /**
  * One card for a featured experience, for SilverStar, Snow Day, Discover and
- * the Off the Beaten Path front. Pure markup; light or dark.
+ * the Off the Beaten Path front. Pure markup; light or dark. The picture is
+ * the person (the first approved photo), never a drawing, unless nothing has
+ * been approved yet.
  */
 export function OffBeatenCard({
   featured: f,
@@ -54,32 +58,53 @@ export function OffBeatenCard({
 }) {
   const next = upcomingCourses(f, today)[0];
   const dark = tone === "dark";
+  const first = f.person.name.split(" ")[0];
+  const photo = publishedMedia(f).photos[0];
+  const muted = dark ? "text-white/75" : "text-black/65";
   return (
     <Link
       href={pagePath(f)}
       data-testid="otbp-card"
-      className={`group block overflow-hidden rounded-2xl ${dark ? "bg-white/10 text-white ring-1 ring-white/20" : "bg-white text-[#111] ring-1 ring-black/10"}`}
+      className={`group flex h-full flex-col overflow-hidden rounded-2xl ${dark ? "bg-white/10 text-white ring-1 ring-white/20" : "bg-white text-[#111] shadow-sm ring-1 ring-black/10"}`}
     >
-      <RidgeArt className="h-32 w-full" />
-      <div className="space-y-2 p-4">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0b1d33]">
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={mediaUrl(f, photo.large ?? photo.file)}
+            alt={photo.alt}
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover object-[55%_30%] transition duration-500 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <RidgeArt className="absolute inset-0 h-full w-full" />
+        )}
+        <span className="absolute top-3 left-3 rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold tracking-[0.14em] text-white uppercase backdrop-blur">
+          Off the beaten path
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col gap-2 p-4 sm:p-5">
         <p
-          className={`text-[11px] font-bold tracking-[0.16em] uppercase ${dark ? "text-white/70" : "text-black/60"}`}
+          className={`truncate text-[11px] font-bold tracking-[0.14em] uppercase ${muted}`}
         >
-          Off the beaten path · {f.place}
+          {f.name} · {f.place}
         </p>
-        <h3 className="text-xl font-extrabold">
-          Learn the mountain with {f.person.name.split(" ")[0]}
+        <h3 className="ghad-display text-xl leading-tight font-extrabold tracking-[-0.02em] sm:text-2xl">
+          Learn the mountain with {first}
         </h3>
-        <p className={dark ? "text-white/80" : "text-black/70"}>
-          {f.name}: {f.tagline}
-        </p>
+        <p className={`text-[15px] leading-snug ${muted}`}>{f.tagline}</p>
         {next && (
-          <p className="text-sm font-semibold">
-            Next: {next.title} · {fmtDay(next.start)} · {next.where}
+          <p
+            className={`mt-1 rounded-xl px-3 py-2 text-sm ${dark ? "bg-white/10" : "bg-black/[0.04]"}`}
+          >
+            <span className="font-semibold">Next: {next.title}</span>
+            <span className={`block ${muted}`}>
+              {fmtDay(next.start)} · {next.where}
+            </span>
           </p>
         )}
-        <span className="inline-flex items-center gap-1 font-bold">
-          Meet {f.person.name.split(" ")[0]}{" "}
+        <span className="mt-auto inline-flex items-center gap-1 pt-2 font-bold">
+          Meet {first}{" "}
           <ArrowRight
             className="h-4 w-4 transition group-hover:translate-x-1"
             aria-hidden

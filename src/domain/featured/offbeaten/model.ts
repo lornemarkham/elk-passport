@@ -44,6 +44,8 @@ export interface MediaItem {
   readonly large?: string;
   readonly alt: string;
   readonly caption?: string;
+  /** Where the page uses it: the wide top picture, or the host's own portrait. */
+  readonly role?: "hero" | "person";
   readonly width?: number;
   readonly height?: number;
   readonly approved: boolean;

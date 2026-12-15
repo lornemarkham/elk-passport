@@ -1,3 +1,72 @@
 {
-  "items": []
+  "items": [
+    {
+      "id": "p01",
+      "kind": "photo",
+      "file": "p01-large.jpg",
+      "thumb": "p01-thumb.jpg",
+      "large": "p01-large.jpg",
+      "alt": "Bradley Atkins in an orange jacket, skis planted in the snow beside him, among snowy evergreens.",
+      "width": 1440,
+      "height": 1081,
+      "approved": true,
+      "approvedBy": "Lorne Markham (M1925 brief: use Avaware's own website photography)",
+      "approvedOn": "2026-12-15",
+      "caption": "Bradley Atkins, Avaware's founder and instructor.",
+      "role": "person"
+    },
+    {
+      "id": "p02",
+      "kind": "photo",
+      "file": "p02-large.jpg",
+      "thumb": "p02-thumb.jpg",
+      "large": "p02-large.jpg",
+      "alt": "A skier in a yellow jacket carving down a sunlit slope under a blue sky, with a trail of powder behind.",
+      "width": 896,
+      "height": 1200,
+      "approved": true,
+      "approvedBy": "Lorne Markham (M1925 brief: use Avaware's own website photography)",
+      "approvedOn": "2026-12-15"
+    },
+    {
+      "id": "p03",
+      "kind": "photo",
+      "file": "p03-large.jpg",
+      "thumb": "p03-thumb.jpg",
+      "large": "p03-large.jpg",
+      "alt": "Two riders on a red snowmobile and a second sled behind, high on a snowy ridge.",
+      "width": 1440,
+      "height": 1083,
+      "approved": true,
+      "approvedBy": "Lorne Markham (M1925 brief: use Avaware's own website photography)",
+      "approvedOn": "2026-12-15"
+    },
+    {
+      "id": "p04",
+      "kind": "photo",
+      "file": "p04-large.jpg",
+      "thumb": "p04-thumb.jpg",
+      "large": "p04-large.jpg",
+      "alt": "A snowmobiler riding through deep powder between snow-loaded trees.",
+      "width": 1200,
+      "height": 1600,
+      "approved": true,
+      "approvedBy": "Lorne Markham (M1925 brief: use Avaware's own website photography)",
+      "approvedOn": "2026-12-15"
+    },
+    {
+      "id": "p05",
+      "kind": "photo",
+      "file": "p05-large.jpg",
+      "thumb": "p05-thumb.jpg",
+      "large": "p05-large.jpg",
+      "alt": "A line of riders on snowmobiles with arms raised, in a bright snowy bowl under blue sky.",
+      "width": 1600,
+      "height": 1200,
+      "approved": true,
+      "approvedBy": "Lorne Markham (M1925 brief: use Avaware's own website photography)",
+      "approvedOn": "2026-12-15",
+      "role": "hero"
+    }
+  ]
 }

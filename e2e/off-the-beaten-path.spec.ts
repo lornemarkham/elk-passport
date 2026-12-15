@@ -22,7 +22,8 @@ test.describe("Off the Beaten Path — Avaware", () => {
     ).toHaveAttribute("href", /avaware\.ca\/event-list/);
     // Nothing personal is public until approved.
     await expect(page.getByTestId("otbp-videos")).toHaveCount(0);
-    await expect(page.getByTestId("otbp-photos")).toHaveCount(0);
+    await expect(page.getByTestId("otbp-photos")).toHaveCount(1);
+    await expect(page.getByTestId("otbp-meet").locator("img")).toHaveCount(1);
     await expect(page.getByTestId("otbp-recommendation")).toHaveCount(0);
   });
 
