@@ -204,46 +204,51 @@ export async function Explore({
   ].map((e) => e.title);
 
   return (
-    <Finder
-      data={data}
-      alsoAbove={[...new Set(alsoAbove)]}
-      ask={ask}
-      today={today}
-      when={when}
-      townName={townName}
-      origin={origin}
-      {...(age !== undefined ? { youngest: age } : {})}
-      withComingUp={coming}
-      pinsOn={pins.on.length}
-      outage={Boolean(corpus.outage)}
-      {...(corpus.ageUnchecked !== undefined
-        ? { ageUnchecked: corpus.ageUnchecked }
-        : {})}
-      {...(corpus.dayUnchecked !== undefined ? { dayUnchecked: true } : {})}
-      eveningFor={oneDay ? "day" : "food"}
-      evening={
-        evening.length > 0 ? (
-          <DiningRow
-            stops={slimDining(evening.slice(0, DINING_ROW))}
-            heading={
-              !oneDay
-                ? `Restaurants, pubs & cafés near ${townName}`
-                : tonight
-                  ? "Dinner before or after tonight"
-                  : `Dinner before or after ${/^(Tomorrow|This weekend)$/.test(when) ? when.toLowerCase() : when}`
-            }
-            kicker={oneDay ? "Make an evening of it" : "Food & Drink"}
-            line={
-              oneDay
-                ? "Restaurants near the day's plans. Hours are their own published hours where Atlas holds them — otherwise it says so. Book ahead."
-                : "Everyday places to eat and drink within your distance. Festive offerings Atlas has verified are listed above, separately. Hours are their own where Atlas holds them."
-            }
-            allHref={diningHref(ask, oneDay)}
-            total={evening.length}
-          />
-        ) : undefined
-      }
-    />
+    <>
+      {/* How this answer was come by (Vercel only): a cold read can be read
+          from outside, as October's and Discovery's can. */}
+      {corpus.read ? <span hidden data-christmas-read={corpus.read} /> : null}
+      <Finder
+        data={data}
+        alsoAbove={[...new Set(alsoAbove)]}
+        ask={ask}
+        today={today}
+        when={when}
+        townName={townName}
+        origin={origin}
+        {...(age !== undefined ? { youngest: age } : {})}
+        withComingUp={coming}
+        pinsOn={pins.on.length}
+        outage={Boolean(corpus.outage)}
+        {...(corpus.ageUnchecked !== undefined
+          ? { ageUnchecked: corpus.ageUnchecked }
+          : {})}
+        {...(corpus.dayUnchecked !== undefined ? { dayUnchecked: true } : {})}
+        eveningFor={oneDay ? "day" : "food"}
+        evening={
+          evening.length > 0 ? (
+            <DiningRow
+              stops={slimDining(evening.slice(0, DINING_ROW))}
+              heading={
+                !oneDay
+                  ? `Restaurants, pubs & cafés near ${townName}`
+                  : tonight
+                    ? "Dinner before or after tonight"
+                    : `Dinner before or after ${/^(Tomorrow|This weekend)$/.test(when) ? when.toLowerCase() : when}`
+              }
+              kicker={oneDay ? "Make an evening of it" : "Food & Drink"}
+              line={
+                oneDay
+                  ? "Restaurants near the day's plans. Hours are their own published hours where Atlas holds them — otherwise it says so. Book ahead."
+                  : "Everyday places to eat and drink within your distance. Festive offerings Atlas has verified are listed above, separately. Hours are their own where Atlas holds them."
+              }
+              allHref={diningHref(ask, oneDay)}
+              total={evening.length}
+            />
+          ) : undefined
+        }
+      />
+    </>
   );
 }
 

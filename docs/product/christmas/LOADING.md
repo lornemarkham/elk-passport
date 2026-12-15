@@ -102,3 +102,41 @@ that nobody is left looking at a page that seems to ignore them.
   with no reload, Discovery's failed distance reading and retry, Discovery's
   bar feedback, a place page's skeleton, and reduced motion. **All six fail on
   d147175 and pass after.**
+
+## A cold instance's slice no longer reads Atlas's corpus (M1879, 2026-12-15)
+
+**What the customer hit** (QA-413064d86bf806d3 and seven distance findings
+after it). Five minutes after a deploy, a Coldstream customer chose "Within 10
+km". The page stayed dimmed past the journey robot's 15 s, the address never
+changed, and they read the 30 km answer as the 10 km one. It happened in 2 of
+about 20 runs, both after a deploy.
+
+**Why.** How far is not part of the shared slice's key (M1363). But a request
+that lands on an instance where the town's slice pieces are not yet visible
+recomputes them, and that recompute read the whole corpus from Atlas. On
+production, straight after a cold Cherryville arrival, 2 of 6 parallel How far
+requests took 10.5 s and the other 4 took 1–2 s. A cold Sicamous arrival took
+40 s. Discovery's shared store (M1878, `src/lib/discovery/corpus.ts`) already
+keeps the plain corpus in the Data Cache. Christmas now reads its plain corpus
+(no age, no day) through that store. The read has to start **outside**
+`sharedPiece`, because Next bypasses the Data Cache for an `unstable_cache`
+called inside another one (`isNestedUnstableCache`). The read inside then
+joins the fill already under way. An age or a day is still Atlas's own read.
+
+**Measured locally**: a production build under `VERCEL=1`, restarted cold. The
+plain corpus read was held for 20 s by a proxy in front of the stand-in, and
+the town had never been read (`~/scratch/m1879/measure2.sh`). The first
+`/christmas?at=<town>` took 21.5 s with one Atlas corpus read before the
+change. After it, 1.1–1.5 s with none.
+
+**Said on the page**: `data-christmas-read` (hidden, Vercel only), on the
+pattern of October's and Discovery's notes. It reads `shared in X s[, N pieces
+filled; corpus <how>]`, `direct in X s, <why>`, or `outage in X s`.
+
+**Tests**: `src/app/christmas/_server/corpus.shared-m1879.test.ts` (fails on
+the old code) and `e2e/christmas-coldstream-km-m1879.spec.ts`, which is the
+robot's journey with its 15 s budget. One server cannot stage the
+two-instance race, so the e2e spec alone does not fail on the old code.
+
+**Still per instance**: the town's distance reading (2–5 s warm on Atlas, 12.6
+s cold, M1359).

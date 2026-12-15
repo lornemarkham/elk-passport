@@ -2,10 +2,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import { after } from "next/server";
-import {
-  listDiscoveryCandidates,
-  listDiscoveryDistances,
-} from "@/lib/data/atlas-repo";
+import { listDiscoveryDistances } from "@/lib/data/atlas-repo";
+import { discoveryPageCandidates } from "@/lib/discovery/corpus";
 import { isAtlasUnavailable, type AtlasFailure } from "@/lib/data/atlasAuth";
 import { candidateToExperience } from "@/domain/experience/atlasMapper";
 import type { Experience } from "@/domain/experience/types";
@@ -42,12 +40,15 @@ export async function christmasFinds(
   /** The whole pool, measured from the town: dinner is not a Christmas find. */
   readonly experiences: Experience[];
   readonly outage?: AtlasFailure;
+  /** How the corpus was come by, where it was the shared plain read. */
+  readonly corpusVia?: string;
 }> {
-  const { experiences, outage } = await christmasPool(ask);
+  const { experiences, outage, corpusVia } = await christmasPool(ask);
   return {
     finds: findsIn(experiences, today, new Date()),
     experiences,
     ...(outage ? { outage } : {}),
+    ...(corpusVia ? { corpusVia } : {}),
   };
 }
 
@@ -62,12 +63,18 @@ export async function christmasPool(
 ): Promise<{
   readonly experiences: Experience[];
   readonly outage?: AtlasFailure;
+  /** How the corpus was come by, where it was the shared plain read. */
+  readonly corpusVia?: string;
 }> {
   const fullAsk = { ...ask, themes: [], budget: "any" as const };
   try {
     const town = townById(ask.at);
-    const [candidates, distances] = await Promise.all([
-      listDiscoveryCandidates(youngest(fullAsk), askedDay(fullAsk)),
+    // The plain corpus (no age, no day) comes through Discovery's shared
+    // store on Vercel (M1878): a cold instance stitches it from the Data
+    // Cache in a second or two instead of asking Atlas for all of it
+    // (QA-413064d86bf806d3). An age or a day is Atlas's own read, as before.
+    const [corpus, distances] = await Promise.all([
+      discoveryPageCandidates(youngest(fullAsk), askedDay(fullAsk)),
       town
         ? listDiscoveryDistances(
             town.latitude,
@@ -76,12 +83,15 @@ export async function christmasPool(
           ).catch(() => null)
         : Promise.resolve(null),
     ]);
-    const experiences = candidates.map((c) => {
+    const experiences = corpus.candidates.map((c) => {
       const e = candidateToExperience(c);
       const reading = distances?.distances[c.id];
       return reading ? { ...e, distance: reading } : e;
     });
-    return { experiences };
+    return {
+      experiences,
+      ...(corpus.via ? { corpusVia: corpus.via } : {}),
+    };
   } catch (error) {
     const outage = isAtlasUnavailable(error) ? error.reason : "unreachable";
     console.error(
@@ -119,9 +129,17 @@ const PIECE = Number(process.env.CHRISTMAS_SLICE_PIECE) || SLICE_PIECE;
 
 type SliceAsk = Pick<Ask, "at" | "km" | "ages" | "from" | "to">;
 
+/**
+ * **What this instance computed for the Data Cache**, counted so the page
+ * can say what a request paid for (`read`, after October's M1832 note).
+ * Shared by concurrent requests on one instance, so a count is approximate.
+ */
+const made = { pieces: 0, corpusVia: "" };
+
 async function slicedPool(ask: SliceAsk): Promise<Experience[]> {
-  const { experiences, outage } = await christmasPool(ask);
+  const { experiences, outage, corpusVia } = await christmasPool(ask);
   if (outage) throw new PoolOutage(outage);
+  made.corpusVia = corpusVia ?? "Atlas directly";
   const town = townById(ask.at);
   return christmasSlice(
     experiences,
@@ -133,6 +151,7 @@ async function slicedPool(ask: SliceAsk): Promise<Experience[]> {
 const sharedPiece = unstable_cache(
   async (ask: SliceAsk, piece: number) => {
     const slice = await slicedPool(ask);
+    made.pieces += 1;
     const stamp = createHash("sha1")
       .update(slice.map((e) => e.id).join("\n"))
       .digest("hex");
@@ -194,6 +213,13 @@ type PageFinds = Awaited<ReturnType<typeof christmasFinds>> & {
    * (`DAY_WAIT_MS`): only finds with their own dates are offered as on.
    */
   readonly dayUnchecked?: string;
+  /**
+   * **How this answer was come by, for the page to print** (hidden,
+   * `data-christmas-read`): `shared in X s` (the Data Cache slice), with how
+   * many pieces this request filled and where their corpus came from, or
+   * `direct in X s` and why. Only on Vercel.
+   */
+  readonly read?: string;
 };
 
 /**
@@ -311,9 +337,31 @@ function keep(read: Promise<unknown>) {
   }
 }
 
+const seconds = (since: number) =>
+  `${((performance.now() - since) / 1000).toFixed(1)} s`;
+
 async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
+  const since = performance.now();
+  const before = made.pieces;
+  const direct = async (why: string): Promise<PageFinds> => {
+    const { corpusVia, ...finds } = await christmasFinds(ask, today);
+    return {
+      ...finds,
+      read: `direct in ${seconds(since)}, ${why}; corpus ${corpusVia ?? "from Atlas directly"}`,
+    };
+  };
+  const key = sliceKey(ask);
+  // The plain corpus is asked for here, outside the slice's own cache, and
+  // not awaited: Next bypasses the Data Cache for an `unstable_cache` called
+  // inside another one (`isNestedUnstableCache`), so a store read made only
+  // from inside `sharedPiece` found no index and read Atlas (21 s on a cold
+  // local instance, M1879). Started here, it stitches the Data Cache, and the
+  // read inside joins it (`sharedSlice`'s fill under way, then its memory).
+  if (key.ages.length === 0 && key.from === undefined) {
+    discoveryPageCandidates().catch(() => undefined);
+  }
   try {
-    const shared = await sharedSlice(sliceKey(ask));
+    const shared = await sharedSlice(key);
     // Pieces from two fills: read once, directly, rather than mix them. Said,
     // because that read is a cold Atlas corpus read for whoever asked
     // (M1518: a day's second read on production took 45 s, its first 28 s).
@@ -322,7 +370,7 @@ async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
         "[christmas] shared slice pieces are from two fills, reading directly:",
         JSON.stringify(sliceKey(ask)),
       );
-      return christmasFinds(ask, today);
+      return direct("pieces from two fills");
     }
     // One slice serves every How far; the dining is cut to this one.
     const town = townById(ask.at);
@@ -331,15 +379,30 @@ async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
       town ? { latitude: town.latitude, longitude: town.longitude } : undefined,
       ask.km,
     );
-    return { finds: findsIn(experiences, today, new Date()), experiences };
+    const filled = made.pieces - before;
+    return {
+      finds: findsIn(experiences, today, new Date()),
+      experiences,
+      read:
+        `shared in ${seconds(since)}` +
+        (filled > 0
+          ? `, ${filled} piece${filled > 1 ? "s" : ""} filled; corpus ${made.corpusVia}`
+          : ""),
+    };
   } catch (error) {
     if (error instanceof PoolOutage) {
-      return { finds: [], experiences: [], outage: error.reason };
+      return {
+        finds: [],
+        experiences: [],
+        outage: error.reason,
+        read: `outage in ${seconds(since)}`,
+      };
     }
+    const why = error instanceof Error ? error.message : String(error);
     console.warn(
       "[christmas] shared slice unavailable, reading directly:",
-      error instanceof Error ? error.message : error,
+      why,
     );
-    return christmasFinds(ask, today);
+    return direct(why);
   }
 }
