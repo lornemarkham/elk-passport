@@ -65,4 +65,19 @@ test.describe("Off the Beaten Path — Avaware", () => {
   test("unknown slug is a 404", async ({ page }) => {
     expect((await page.goto("/off-the-beaten-path/nope"))?.status()).toBe(404);
   });
+
+  test("one featured experience is laid out wide under its own heading", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/snow/silverstar");
+    const section = page.getByTestId("silverstar-otbp");
+    await expect(
+      section.getByRole("heading", { name: "Off the beaten path" }),
+    ).toBeVisible();
+    const box = await section.boundingBox();
+    const card = await section.getByTestId("otbp-card").boundingBox();
+    // The card fills its section instead of sitting in one column of three.
+    expect(card!.width).toBeGreaterThanOrEqual(box!.width * 0.95);
+  });
 });
