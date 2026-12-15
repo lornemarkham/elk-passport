@@ -1547,6 +1547,17 @@ _Atlas provides intelligence; GoHaveADay provides the experience._
 - This supersedes the hand-made favourite page of the 2026-11-22 entry
   above: a local favourite is the shared page with an editor's note.
 
+### "Been there. Done that." — people who did it say so (2026-12-15)
+
+From the owner's _Avaware: finish the experience_ brief (mission 1926). On a
+featured Off the Beaten Path experience a signed-in person can record that
+they did it, add their own words and a date, and choose, explicitly, whether
+to share. Private is the default; shared words are reviewed before they
+show (an administrator's show at once); nobody gets a feed, followers or
+reactions. Text first; photos and video are phase two. It answers no
+question in §15 (it is a step on §2.9 REMEMBER and the §2.10 return path),
+and "lived" state elsewhere is still undecided.
+
 ### A town page is a door into Discovery, not a directory (2026-12-08)
 
 From the owner's _Go Have a Day organic growth engine_ brief (missions 1431,

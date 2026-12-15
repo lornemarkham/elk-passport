@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OFF_BEATEN_PATH } from "@/domain/featured/offbeaten";
-import { OffBeatenCard } from "@/components/featured/OffBeatenCard";
+import { OffBeatenSection } from "@/components/featured/OffBeatenCard";
 import { localDay } from "@/domain/experience/eventTime";
 
 export const metadata: Metadata = {
@@ -29,16 +29,13 @@ export default function OffTheBeatenPath() {
         </Link>
         .
       </p>
-      <ul
-        className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
-        data-testid="otbp-list"
-      >
-        {OFF_BEATEN_PATH.map((f) => (
-          <li key={f.slug}>
-            <OffBeatenCard featured={f} today={today} />
-          </li>
-        ))}
-      </ul>
+      <OffBeatenSection
+        items={OFF_BEATEN_PATH}
+        today={today}
+        heading={false}
+        testId="otbp-list"
+        className="mt-8"
+      />
     </main>
   );
 }

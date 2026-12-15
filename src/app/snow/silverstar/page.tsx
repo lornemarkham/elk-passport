@@ -14,7 +14,7 @@ import { MountainFeed } from "@/components/silverstar/front/MountainFeed";
 import front from "@/components/silverstar/front/front.module.css";
 import { mountainById } from "@/domain/snow/mountains";
 import { resortFacts, type ResortFacts } from "@/domain/snow/resorts";
-import { OffBeatenCard } from "@/components/featured/OffBeatenCard";
+import { OffBeatenSection } from "@/components/featured/OffBeatenCard";
 import { offBeatenIn } from "@/domain/featured/offbeaten";
 import { localDay, ZONE } from "@/domain/experience/eventTime";
 import { wallMinutes } from "@/domain/experience/legalTime";
@@ -226,22 +226,13 @@ export default async function SilverStarPage() {
           </section>
         )}
 
-        <section
-          aria-label="Off the beaten path"
-          className="mx-auto max-w-[1480px] px-5 pt-10 lg:px-8"
-          data-testid="silverstar-otbp"
-        >
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {offBeatenIn("silverstar").map((f) => (
-              <OffBeatenCard
-                key={f.slug}
-                featured={f}
-                today={today}
-                tone="dark"
-              />
-            ))}
-          </div>
-        </section>
+        <OffBeatenSection
+          items={offBeatenIn("silverstar")}
+          today={today}
+          tone="dark"
+          testId="silverstar-otbp"
+          className="mx-auto max-w-[1480px] px-5 pt-12 lg:px-8"
+        />
 
         <Suspense fallback={<FeedSkeleton />}>
           <MountainFeed

@@ -1052,14 +1052,19 @@ page, as Avaware now is), **Featured** (the card, as `OffBeatenCard`),
 people add their own experience, photos and short videos, ask a question, edit
 or remove their own entry; every entry moderated and reportable.
 
-- **Deferred 2026-12-15 because it is substantial:** it needs a signed-in
-  author model, a media store for video (Supabase Storage bucket plus a
-  migration, owner-applied; none exists today), size and type validation, a
-  moderation queue and a report path. The existing suggestion queue
-  (`/contribute`, ADR 025) is anonymous, photo-only and has no edit or remove,
-  so it is not a fit. Until then the owner's own footage goes through the
-  approved-media workflow in `docs/product/off-the-beaten-path/README.md`.
-- **Status:** Proposed.
+- **Phase one built 2026-12-15 (M1926), text only:** "I did this!" on the
+  Avaware page and a "Been there. Done that." section. A signed-in person
+  records that they did it, optionally adds their words and a date, chooses
+  private (default) or public, and can edit or remove it. Storage is the
+  existing insider document store (`otbp-stories:<slug>`), identity is
+  `contributor()`'s account key: **no migration**. Shared words from an
+  administrator show at once; everyone else's wait for an administrator to
+  publish them on the page. Media investigated: the suggestion queue already
+  stores shrunk photos as documents; video has no store (needs a Supabase
+  Storage bucket and migration, owner-applied).
+- **Phase two (not built):** photos, then video; "ask a question" (HUM-04); a
+  report path; moderation in `/contribute/review` instead of on the page.
+- **Status:** Phase one built.
 
 ---
 

@@ -51,10 +51,13 @@ export function OffBeatenCard({
   featured: f,
   today,
   tone = "light",
+  wide = false,
 }: {
   featured: FeaturedExperience;
   today: string;
   tone?: "light" | "dark";
+  /** One featured experience on its own: picture beside the words from md up. */
+  wide?: boolean;
 }) {
   const next = upcomingCourses(f, today)[0];
   const dark = tone === "dark";
@@ -65,9 +68,11 @@ export function OffBeatenCard({
     <Link
       href={pagePath(f)}
       data-testid="otbp-card"
-      className={`group flex h-full flex-col overflow-hidden rounded-2xl ${dark ? "bg-white/10 text-white ring-1 ring-white/20" : "bg-white text-[#111] shadow-sm ring-1 ring-black/10"}`}
+      className={`group flex h-full flex-col overflow-hidden rounded-2xl ${wide ? "md:flex-row" : ""} ${dark ? "bg-white/10 text-white ring-1 ring-white/20" : "bg-white text-[#111] shadow-sm ring-1 ring-black/10"}`}
     >
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0b1d33]">
+      <div
+        className={`relative aspect-[16/10] w-full overflow-hidden bg-[#0b1d33] ${wide ? "md:aspect-auto md:min-h-[22rem] md:w-[55%] md:shrink-0" : ""}`}
+      >
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -83,16 +88,24 @@ export function OffBeatenCard({
           Off the beaten path
         </span>
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-4 sm:p-5">
+      <div
+        className={`flex flex-1 flex-col gap-2 p-4 sm:p-5 ${wide ? "md:justify-center md:gap-3 md:p-10" : ""}`}
+      >
         <p
           className={`truncate text-[11px] font-bold tracking-[0.14em] uppercase ${muted}`}
         >
           {f.name} · {f.place}
         </p>
-        <h3 className="ghad-display text-xl leading-tight font-extrabold tracking-[-0.02em] sm:text-2xl">
+        <h3
+          className={`ghad-display text-xl leading-tight font-extrabold tracking-[-0.02em] sm:text-2xl ${wide ? "md:text-4xl" : ""}`}
+        >
           Learn the mountain with {first}
         </h3>
-        <p className={`text-[15px] leading-snug ${muted}`}>{f.tagline}</p>
+        <p
+          className={`text-[15px] leading-snug ${muted} ${wide ? "md:text-lg" : ""}`}
+        >
+          {f.tagline}
+        </p>
         {next && (
           <p
             className={`mt-1 rounded-xl px-3 py-2 text-sm ${dark ? "bg-white/10" : "bg-black/[0.04]"}`}
@@ -124,4 +137,73 @@ export function fmtDay(iso: string) {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+/**
+ * **The Off the Beaten Path section**, one heading and one grid for every
+ * place a featured experience is mounted. A single experience is laid out
+ * wide, as a deliberate feature, instead of sitting in the first column of a
+ * grid built for three; two or more go in a grid.
+ */
+export function OffBeatenSection({
+  items,
+  today,
+  tone = "light",
+  testId,
+  className = "",
+  heading = true,
+}: {
+  items: readonly FeaturedExperience[];
+  today: string;
+  tone?: "light" | "dark";
+  testId?: string;
+  className?: string;
+  /** The index page has its own H1; elsewhere the section names itself. */
+  heading?: boolean;
+}) {
+  if (!items.length) return null;
+  const dark = tone === "dark";
+  const single = items.length === 1;
+  return (
+    <section
+      aria-labelledby="otbp-section-h"
+      data-testid={testId}
+      className={className}
+    >
+      {heading && (
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+          <div>
+            <h2
+              id="otbp-section-h"
+              className="ghad-display text-2xl leading-tight font-extrabold tracking-[-0.02em] sm:text-3xl"
+            >
+              Off the beaten path
+            </h2>
+            <p
+              className={`mt-1 max-w-xl text-[15px] ${dark ? "text-white/75" : "text-black/65"}`}
+            >
+              Real people doing real things, worth a trip.
+            </p>
+          </div>
+          <Link
+            href="/off-the-beaten-path"
+            className="text-sm font-bold underline underline-offset-4"
+          >
+            See all
+          </Link>
+        </div>
+      )}
+      <div className={single ? "" : "grid gap-4 md:grid-cols-2 lg:grid-cols-3"}>
+        {items.map((f) => (
+          <OffBeatenCard
+            key={f.slug}
+            featured={f}
+            today={today}
+            tone={tone}
+            wide={single}
+          />
+        ))}
+      </div>
+    </section>
+  );
 }

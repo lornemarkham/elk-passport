@@ -1,4 +1,4 @@
-import { OffBeatenCard } from "@/components/featured/OffBeatenCard";
+import { OffBeatenSection } from "@/components/featured/OffBeatenCard";
 import { offBeatenIn } from "@/domain/featured/offbeaten";
 import { localDay } from "@/domain/experience/eventTime";
 import { distanceKm } from "@/lib/environment/geo";
@@ -16,14 +16,11 @@ export function FeaturedOffBeaten({
   if (!near.length) return null;
   const today = localDay(new Date());
   return (
-    <section
-      aria-label="Off the beaten path"
-      data-testid="discover-otbp"
-      className="mx-auto my-6 grid max-w-[1200px] gap-4 px-4 md:grid-cols-2"
-    >
-      {near.map((f) => (
-        <OffBeatenCard key={f.slug} featured={f} today={today} />
-      ))}
-    </section>
+    <OffBeatenSection
+      items={near}
+      today={today}
+      testId="discover-otbp"
+      className="mx-auto my-8 max-w-[1200px] px-4"
+    />
   );
 }

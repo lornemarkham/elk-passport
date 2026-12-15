@@ -60,5 +60,18 @@ read facts from Atlas.
 - **Rights, to confirm with Brad:** the photos are Avaware's, taken from its
   public site for this featured page. Ask Brad to confirm he is happy with them
   and send originals if he prefers.
-- The "I did this!" contribution pilot is deferred: see HUM-07 in
-  `docs/product/GO-HAVE-A-DAY-ROADMAP.md` §5.10.
+- The section is `OffBeatenSection` (heading + one grid for every mount); one
+  experience renders wide, two or more as a grid.
+
+## M1926 — "I did this!" / "Been there. Done that." (text, phase one)
+
+- `src/domain/featured/offbeaten/stories.ts` (pure rules + tests),
+  `src/lib/featured/stories.ts` (store), `POST|GET
+/api/off-the-beaten-path/<slug>/stories`, `BeenThereDoneThat.tsx`.
+- Signed-in only. Private by default; public needs an explicit choice, a
+  name to show and at least a sentence. An administrator's shared words show
+  at once, anyone else's wait for an administrator (Publish / Hide on the
+  page). `ADMIN_EMAILS` on the server decides who is an administrator.
+- Never shown: the author key or email. Authors can edit and remove. The
+  section links the official avalanche forecast first (HUM-05 rule).
+- Works for any featured experience: it is keyed on the slug.
