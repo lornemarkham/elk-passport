@@ -29,6 +29,8 @@ const DOORS: readonly [path: string, priority: number][] = [
   ["/snow/silverstar/explore", 0.7],
   ["/snow/mountains", 0.6],
   ["/local", 0.6],
+  ["/off-the-beaten-path", 0.6],
+  ["/off-the-beaten-path/avaware", 0.6],
 ];
 
 const MAX_PLACES = 40_000;
