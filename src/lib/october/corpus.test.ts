@@ -108,6 +108,20 @@ function fakeClockMidBucket() {
   });
 }
 
+/**
+ * Only `Date`, held still at the middle of the current bucket: a test on the
+ * real clock reads a bucket key around a fill, and a fill that straddles a
+ * ten-minute boundary would key the index one bucket on (M1982). Timers stay
+ * real, so a deadline still fires; a test that wants fake timers replaces this.
+ */
+function pinDateMidBucket() {
+  const bucket = 10 * 60_000;
+  vi.useFakeTimers({
+    now: Math.floor(Date.now() / bucket) * bucket + bucket / 2,
+    toFake: ["Date"],
+  });
+}
+
 beforeEach(() => {
   store.clear();
   cacheReads.mockReset();
@@ -117,6 +131,7 @@ beforeEach(() => {
   holds.mockReset();
   holds.mockReturnValue(true);
   vi.stubEnv("OCTOBER_SLICE_PIECE", "2");
+  pinDateMidBucket();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
