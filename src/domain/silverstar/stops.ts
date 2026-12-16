@@ -19,7 +19,12 @@ import { distanceKm } from "@/lib/environment/geo";
  * they reach the screen: `type` (which of our own groupings Atlas's words put
  * it in) and `dateNight` (a suggestion from what it is, never an Atlas fact).
  */
-export const VILLAGE = { latitude: 50.359, longitude: -119.061 } as const;
+/** A point a mountain's records are measured from (M1965: any mountain). */
+export interface Origin {
+  readonly latitude: number;
+  readonly longitude: number;
+}
+export const VILLAGE: Origin = { latitude: 50.359, longitude: -119.061 };
 /**
  * Everything inside this is "in the village" for a visitor. 3.5 km, not 2.5
  * (M1266): Paradise Lodge and Paradise Camp, where the snowcat dinners are,
@@ -291,7 +296,10 @@ const DATE_TYPES: ReadonlySet<StopType> = new Set([
 const FAMILY_TYPES: ReadonlySet<StopType> = new Set(["tubing", "skating"]);
 const FAMILY_WORDS = /\b(santa|gingerbread|kids?|family|children)\b/i;
 
-export function stopFrom(e: Experience, origin = VILLAGE): Stop | undefined {
+export function stopFrom(
+  e: Experience,
+  origin: Origin = VILLAGE,
+): Stop | undefined {
   const g = e.geography?.coordinates;
   const lat = e.location?.latitude ?? g?.[1];
   const lng = e.location?.longitude ?? g?.[0];
@@ -349,7 +357,7 @@ export function stopFrom(e: Experience, origin = VILLAGE): Stop | undefined {
  */
 export function villageStops(
   pool: readonly Experience[],
-  opts: { withinKm?: number; origin?: typeof VILLAGE } = {},
+  opts: { withinKm?: number; origin?: Origin } = {},
 ): Stop[] {
   const within = opts.withinKm ?? VILLAGE_KM;
   const seen = new Set<string>();
@@ -372,7 +380,7 @@ export function villageStops(
  */
 export function otherStops(
   pool: readonly Experience[],
-  opts: { withinKm?: number; origin?: typeof VILLAGE } = {},
+  opts: { withinKm?: number; origin?: Origin } = {},
 ): Stop[] {
   const within = opts.withinKm ?? VILLAGE_KM;
   const seen = new Set<string>();

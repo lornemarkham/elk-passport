@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * **SilverStar's front page: from discovery to action in a tap** (M1891).
+ * **SilverStar's front page: from discovery to action in a tap** (M1891),
+ * on the shared mountain template since M1965 (Operation First Chair), with
+ * Big White as the second configuration.
  *
  * Same stand-in as `silverstar-village.spec.ts`: `node
  * scripts/silverstar/village-mock.mjs 3125`, the app with
@@ -24,11 +26,12 @@ const open = async (page: Page) => {
   await expect(page.getByTestId("crew-doors")).toBeVisible({ timeout: 30_000 });
 };
 
+/** The moment's kicker over "SilverStar today" (the clock, never the lifts). */
 const HEAD: Record<string, RegExp> = {
-  "first-chair": /Wake the crew\./,
-  "on-the-hill": /Go shred\./,
-  "last-call": /Après o'clock\./,
-  tonight: /Tonight on the mountain\./,
+  "first-chair": /First chair/,
+  "on-the-hill": /Everything in between/,
+  "last-call": /Last call/,
+  tonight: /After dark/,
 };
 
 for (const [label, viewport] of [
@@ -50,17 +53,34 @@ for (const [label, viewport] of [
       );
       const moment = await page.locator("main").getAttribute("data-moment");
       expect(Object.keys(HEAD)).toContain(moment);
+      await expect(page.getByTestId("moment")).toHaveText(HEAD[moment!]!);
       await expect(
-        page.getByRole("heading", { name: HEAD[moment!] }),
+        page.getByRole("heading", { name: "SilverStar today" }),
       ).toBeVisible();
+      // One navigation, the same on every mountain.
+      const nav = page.getByTestId("mountain-nav");
+      for (const item of [
+        "Overview",
+        "Mountain Today",
+        "What's On",
+        "Things to Do",
+        "Eat & Drink",
+        "Map",
+        "Plan a Day",
+      ])
+        await expect(nav.getByRole("link", { name: item })).toBeAttached();
       // Every row is the village guide's own Atlas stops, each series once.
-      await expect(page.getByTestId("row-weekend")).toBeVisible();
-      const titles = await page
-        .getByTestId("row-soon")
+      const on = page.getByTestId("row-on");
+      await expect(on).toBeVisible();
+      await on.getByTestId("chip-upcoming").click();
+      const titles = await on
         .getByTestId("poster-card")
-        .locator("a span.block.text-xl")
+        .locator("h3")
         .allInnerTexts();
+      expect(titles.length).toBeGreaterThan(0);
       expect(new Set(titles).size).toBe(titles.length);
+      await expect(page.getByTestId("row-do")).toBeVisible();
+      await expect(page.getByTestId("day-ideas")).toBeVisible();
       await expect(page.getByTestId("feed-source")).toContainText("Atlas");
       await fits(page);
     });
@@ -71,9 +91,7 @@ for (const [label, viewport] of [
       await open(page);
       const eat = page.getByTestId("row-eat");
       const card = eat.getByTestId("poster-card").first();
-      const name = (
-        await card.locator("a span.block.text-xl").innerText()
-      ).trim();
+      const name = (await card.locator("h3").innerText()).trim();
       await card.getByTestId("front-add-to-day").click();
       await expect(card.getByTestId("in-my-day")).toBeVisible();
       await card.getByTestId("in-my-day").click();
@@ -116,11 +134,11 @@ for (const [label, viewport] of [
       // Sesh Wars: this database has no Sesh Wars tables, so the door opens
       // the SilverStar demo and the real one is the second link (M1898: the
       // two swap by themselves once the tables are applied).
-      await expect(doors.getByTestId("door-sesh-other")).toHaveAttribute(
+      await expect(page.getByTestId("door-sesh-other")).toHaveAttribute(
         "href",
         "/snow/sesh-wars",
       );
-      await doors
+      await page
         .getByTestId("door-sesh")
         .getByRole("link", { name: /Play the SilverStar demo/ })
         .click();
@@ -142,9 +160,7 @@ for (const [label, viewport] of [
         .getByTestId("row-eat")
         .getByTestId("poster-card")
         .first();
-      const name = (
-        await card.locator("a span.block.text-xl").innerText()
-      ).trim();
+      const name = (await card.locator("h3").innerText()).trim();
       await card.getByTestId("front-add-to-day").click();
       // The door picks it up at once, without a reload.
       await expect(door.getByTestId("crew-day-seeded")).toBeVisible();
@@ -201,3 +217,74 @@ for (const [label, viewport] of [
     });
   });
 }
+
+/**
+ * **Big White: the same template, a different configuration** (M1965). The
+ * stand-in holds no Big White records, so the village sections say so; what
+ * this proves is that nothing SilverStar leaks onto another mountain.
+ */
+test("Big White opens on the same template, with nothing of SilverStar's", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/snow/big-white");
+  await expect(
+    page.getByRole("heading", { level: 1, name: /First chair/ }),
+  ).toBeVisible();
+  await expect(page.locator("[data-mountain=big-white]")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Big White today" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("mountain-nav")).toBeVisible();
+  await expect(page.getByTestId("crew-doors")).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    page
+      .getByTestId("door-snow-day")
+      .getByRole("link", { name: /Start a crew day/ }),
+  ).toHaveAttribute("href", "/snow/new?mountain=big-white");
+  await expect(
+    page.getByTestId("door-sesh").getByRole("link", { name: /Big White demo/ }),
+  ).toHaveAttribute("href", "/snow/sesh-wars/demo/m/big-white");
+  await expect(page.getByTestId("hero-plan")).toHaveAttribute(
+    "href",
+    "/snow/new?mountain=big-white",
+  );
+  // No village guide on Big White: no "+ My day", no guide links.
+  await expect(page.getByTestId("front-add-to-day")).toHaveCount(0);
+  await expect(page.locator('a[href^="/snow/silverstar"]')).toHaveCount(0);
+  await expect(page.getByTestId("not-affiliated")).toContainText(
+    "not Big White's own site",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth + 1,
+    ),
+  ).toBe(false);
+});
+
+test("Snow Day is the gateway: choose a mountain, plan a day, find Sesh Wars", async ({
+  page,
+}) => {
+  await page.goto("/snow");
+  const cards = page.getByTestId("mountain-cards");
+  await expect(cards.getByTestId("mountain-silverstar")).toHaveAttribute(
+    "href",
+    "/snow/silverstar",
+  );
+  await expect(cards.getByTestId("mountain-big-white")).toHaveAttribute(
+    "href",
+    "/snow/big-white",
+  );
+  await expect(page.getByTestId("plan-crew")).toHaveAttribute(
+    "href",
+    "/snow/new",
+  );
+  await expect(page.getByTestId("snow-sesh")).toHaveAttribute(
+    "href",
+    "/snow/sesh-wars",
+  );
+  await cards.getByTestId("mountain-big-white").click();
+  await expect(page).toHaveURL(/\/snow\/big-white$/);
+});

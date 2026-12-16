@@ -26,7 +26,7 @@ export function SnowMomentLead() {
       href={lead.href}
       data-testid="snow-moment"
       data-moment={moment}
-      className="flex flex-wrap items-center gap-4 rounded-[20px] border border-white/15 bg-white/[0.06] p-5 transition hover:bg-white/[0.1]"
+      className="flex flex-wrap items-center gap-4 rounded-[20px] border border-[var(--sn-line)] bg-white/[0.06] p-5 transition hover:bg-white/[0.1]"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-black tracking-[0.2em] text-[var(--sn-aurora)] uppercase">
@@ -39,7 +39,7 @@ export function SnowMomentLead() {
           {lead.line}
         </span>
       </span>
-      <span className="rounded-full bg-white px-5 py-3 text-sm font-black text-[#07121f]">
+      <span className="rounded-full bg-[var(--sn-ice)] px-5 py-3 text-sm font-black text-[var(--sn-deep)]">
         {lead.cta} →
       </span>
     </Link>

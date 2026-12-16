@@ -1245,6 +1245,34 @@ doors only — never a find's picture (2026-11-13 rule unchanged). The resort
 dashboard (season facts, official links, cameras) moves below, intact. One
 composition; it answers no open question below, and builds nothing in §13/§14.
 
+_Every mountain is one template 2026-12-16_ (owner brief "P0 — Operation First
+Chair: the mountain experience standard", mission 1965;
+`docs/product/mountain/FIRST-CHAIR-M1965.md`): **Snow Day is the mountain
+gateway** — choose a mountain, plan a personal or crew snow day, find Sesh Wars,
+nothing mountain-specific before a mountain is chosen. **Every mountain front
+page is one composition with its own configuration**
+(`src/domain/mountain/destinations.ts`, `src/app/snow/_mountain/MountainHome.tsx`):
+welcome → the mountain today (Atlas's reading with its source and age, never
+invented) → what's happening (Today · Tomorrow · This weekend · Upcoming, and
+Christmas in season; nothing past is offered) → things to do (only activities
+Atlas holds a record for there) → eat, drink & après (coffee, lunch,
+restaurants, pubs) → off the beaten path (equal cards; a featured business is
+one card among them, never a banner) → a map → make it a day (curated kinds of
+day opening Snow Day, Date Night, the village guide, Christmas) → bring your
+crew → Sesh Wars (one competition, each mountain its own page in it). One
+navigation on every mountain (Overview · Mountain Today · What's On · Things to
+Do · Eat & Drink · Map · Plan a Day). White and warm-white pages with the
+mountain's own photographs and accent colour; the dark treatment is kept for
+Sesh Wars. A page says it is an independent guide, not the resort's. SilverStar
+is the flagship configuration and Big White the second, sharing no
+mountain-specific code. **This supersedes**, for SilverStar, the 2026-12-15
+paragraph's order (the moment no longer reorders the page; it names the hour
+over _the mountain today_) and its dark composition; its capabilities (+ My
+day, Save, Who's in?, the crew day carrying picks, Mountain Pulse, game night,
+the Sesh door that points itself, the sentence box, the full report) are kept.
+Shared UI across the mountains of one Experience; it answers no open question
+below — §15.1 (what an Experience is) stays open — and builds nothing in §13/§14.
+
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
 

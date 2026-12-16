@@ -3,9 +3,11 @@ import alpenglow from "./alpenglow.jpg";
 import village from "./village.jpg";
 import mainStreet from "./main-street.jpg";
 import chalet from "./chalet.jpg";
+import bigWhiteGhosts from "./big-white-ghosts.jpg";
+import bigWhiteGemLake from "./big-white-gem-lake.jpg";
 
 /**
- * **Photographs of SilverStar itself** (M1891), the same rule as Christmas's
+ * **Photographs of each mountain itself** (SilverStar M1891; Big White M1965), the same rule as Christmas's
  * six ways (M1128): openly licensed on Wikimedia Commons, credited as the
  * licence asks, printed beside the picture. They set the mood of the mountain
  * page and its doors; they are **never** a find's picture. An event, a place or
@@ -67,6 +69,25 @@ export const PHOTOS = {
     page: "https://commons.wikimedia.org/wiki/File:Hooter_Hotel_-_panoramio.jpg",
     author: "Jack Borno",
     taken: "March 2014",
+    ...BY_SA_3,
+  },
+  bigWhiteGhosts: {
+    image: bigWhiteGhosts,
+    alt: "A skier carving down a groomed Big White run past snow-plastered 'snow ghost' trees under a deep blue sky",
+    focus: "70% 60%",
+    page: "https://commons.wikimedia.org/wiki/File:1Mikeblackdimond.jpg",
+    author: "Mikeh0303",
+    taken: "2006",
+    license: "CC BY 2.5",
+    licenseUrl: "https://creativecommons.org/licenses/by/2.5",
+  },
+  bigWhiteGemLake: {
+    image: bigWhiteGemLake,
+    alt: "Big White's Gem Lake Express chairlift rising past rime-covered trees above a sea of cloud",
+    focus: "40% 60%",
+    page: "https://commons.wikimedia.org/wiki/File:Gem_Lake_Express.jpg",
+    author: "Hamedog",
+    taken: "January 2006",
     ...BY_SA_3,
   },
 } as const satisfies Record<string, MountainPhoto>;

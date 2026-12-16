@@ -66,19 +66,24 @@ test.describe("Off the Beaten Path — Avaware", () => {
     expect((await page.goto("/off-the-beaten-path/nope"))?.status()).toBe(404);
   });
 
-  test("one featured experience is laid out wide under its own heading", async ({
+  test("on a mountain, a featured experience is one equal card, not a banner", async ({
     page,
   }) => {
+    // Owner brief M1965 (Operation First Chair): "Remove oversized individual
+    // business banners. Bradley and AvaWare remain discoverable as equal
+    // cards alongside other experiences." This supersedes the M1926 wide card.
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/snow/silverstar");
-    const section = page.getByTestId("silverstar-otbp");
     await expect(
-      section.getByRole("heading", { name: "Off the beaten path" }),
-    ).toBeVisible();
-    const box = await section.boundingBox();
-    const card = await section.getByTestId("otbp-card").boundingBox();
-    // The card fills its section instead of sitting in one column of three.
-    expect(card!.width).toBeGreaterThanOrEqual(box!.width * 0.95);
+      page.getByRole("heading", { name: "Off the beaten path" }),
+    ).toBeVisible({ timeout: 30_000 });
+    const row = page.getByTestId("silverstar-otbp");
+    const box = await row.boundingBox();
+    const card = await row.getByTestId("otbp-card").boundingBox();
+    expect(card!.width).toBeLessThan(box!.width * 0.4);
+    // It sits beside other things off the beaten path, the same size.
+    const other = await row.getByTestId("poster-card").first().boundingBox();
+    expect(Math.abs(other!.width - card!.width)).toBeLessThan(4);
   });
 
   test("Been there. Done that.: signed-out visitors are sent to sign in", async ({

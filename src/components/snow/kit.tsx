@@ -2,8 +2,19 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import styles from "./snow.module.css";
 
-export function SnowPage({ children }: { children: ReactNode }) {
-  return <div className={styles.root}>{children}</div>;
+export function SnowPage({
+  children,
+  tone = "dark",
+}: {
+  children: ReactNode;
+  /** `light`: the warm-white mountain gateway (M1965). */
+  tone?: "dark" | "light";
+}) {
+  return (
+    <div className={`${styles.root} ${tone === "light" ? styles.light : ""}`}>
+      {children}
+    </div>
+  );
 }
 
 export function Card({

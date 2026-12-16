@@ -152,7 +152,13 @@ export function OffBeatenSection({
   testId,
   className = "",
   heading = true,
+  equal = false,
 }: {
+  /**
+   * Always equal cards in the grid, never one wide banner (M1965: a mountain
+   * or Snow page shows a featured business as one card among equals).
+   */
+  equal?: boolean;
   items: readonly FeaturedExperience[];
   today: string;
   tone?: "light" | "dark";
@@ -163,7 +169,7 @@ export function OffBeatenSection({
 }) {
   if (!items.length) return null;
   const dark = tone === "dark";
-  const single = items.length === 1;
+  const single = items.length === 1 && !equal;
   return (
     <section
       aria-labelledby="otbp-section-h"
