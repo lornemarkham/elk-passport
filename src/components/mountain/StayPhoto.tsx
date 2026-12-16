@@ -14,7 +14,7 @@ export function StayPhoto({ stop }: { readonly stop: Stop }) {
     return (
       <span
         aria-hidden="true"
-        className="flex aspect-[4/3] items-center justify-center bg-[#ece7df] text-5xl"
+        className="flex h-14 items-center justify-center bg-[#ece7df] text-3xl"
         data-testid="card-no-photo"
       >
         🛏️

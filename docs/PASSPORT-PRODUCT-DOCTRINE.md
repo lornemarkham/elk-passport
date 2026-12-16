@@ -1288,6 +1288,18 @@ visitor navigates to, so §12's "a bed is asked for, never offered" (Discovery's
 feeds) is unchanged. It answers no open question in §15 and builds nothing in
 §13/§14.
 
+_A mountain page shows one thing at a time 2026-12-16_ (owner brief "P0 —
+SILVERSTAR: make it an awesome day", mission 1975;
+`docs/product/mountain/AWESOME-DAY-M1975.md`): the mountain's name leads the
+hero; a date and a sentence sit at the top; a category bar stays on screen and
+the page shows only the chosen category (the day, conditions, lifts, coffee,
+lunch, après, events, lessons, stay, nearby, map, crew), the date and category
+both in the address. A sentence is read by rules to the panel that answers it,
+else to Discovery held to the mountain. **Stay or drive** is a side-by-side
+from stated facts with a "leave by" from the visitor's own drive time. This
+supersedes the 2026-12-16 paragraphs' long single-page order; capabilities are
+kept. It answers no open question in §15 and builds nothing in §13/§14.
+
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
 

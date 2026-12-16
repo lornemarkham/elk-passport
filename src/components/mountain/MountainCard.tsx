@@ -30,6 +30,8 @@ export interface CardContext {
   readonly dayPlan: boolean;
   /** Pictures Atlas put on many records: shown as the plain frame instead. */
   readonly shared: readonly string[];
+  /** What Atlas states about a venue's hours on the chosen day, by stop id. */
+  readonly hours?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -43,10 +45,13 @@ export function MountainCard({
   stop,
   more = 0,
   ctx,
+  fill = false,
 }: {
   readonly stop: Stop;
   readonly more?: number;
   readonly ctx: CardContext;
+  /** In a grid: take the cell's width instead of a swipe row's fixed one. */
+  readonly fill?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
   const pic =
@@ -58,11 +63,17 @@ export function MountainCard({
     <article
       data-testid="poster-card"
       data-type={stop.type}
-      className="group flex w-[78vw] max-w-[340px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(27,23,18,0.06),0_8px_24px_-12px_rgba(27,23,18,0.18)] ring-1 ring-black/[0.07] sm:w-[300px] lg:w-full lg:max-w-none"
+      className={`group relative flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(27,23,18,0.06),0_8px_24px_-12px_rgba(27,23,18,0.18)] ring-1 ring-black/[0.07] transition hover:-translate-y-0.5 hover:ring-black/25 ${
+        fill
+          ? "w-full"
+          : "w-[78vw] max-w-[340px] shrink-0 snap-start sm:w-[300px] lg:w-full lg:max-w-none"
+      }`}
     >
       <Link
         href={`/passport/${stop.id}`}
-        className="relative block aspect-[4/3] overflow-hidden"
+        className={`relative block overflow-hidden ${pic ? "aspect-[16/10] sm:aspect-[4/3]" : "h-20"}`}
+        tabIndex={-1}
+        aria-hidden="true"
         data-testid="poster-details"
       >
         {pic ? (
@@ -79,7 +90,7 @@ export function MountainCard({
         ) : (
           <span
             aria-hidden="true"
-            className={`absolute inset-0 flex items-center justify-center ${TINT[stop.type] ?? "bg-[#ece7df]"} text-5xl`}
+            className={`absolute inset-0 flex items-center justify-center ${TINT[stop.type] ?? "bg-[#ece7df]"} text-4xl`}
             data-testid="card-no-photo"
           >
             {TYPE_EMOJI[stop.type]}
@@ -98,16 +109,27 @@ export function MountainCard({
           {more > 0 ? ` · +${more} more date${more === 1 ? "" : "s"}` : ""}
         </p>
         <h3 className="line-clamp-2 text-lg leading-snug font-extrabold text-[#1b1712]">
-          <Link href={`/passport/${stop.id}`} className="hover:underline">
+          <Link
+            href={`/passport/${stop.id}`}
+            className="after:absolute after:inset-0 after:content-[''] hover:underline"
+          >
             {title}
           </Link>
         </h3>
+        {ctx.hours?.[stop.id] && (
+          <p
+            className="text-[13px] font-semibold text-[#1b1712]/80"
+            data-testid="card-hours"
+          >
+            {ctx.hours[stop.id]}
+          </p>
+        )}
         {stop.description ? (
           <p className="line-clamp-2 text-sm text-[#1b1712]/70">
             {stop.description}
           </p>
         ) : null}
-        <div className="mt-auto pt-2">
+        <div className="relative z-10 mt-auto pt-2">
           <StopActions
             stop={stop}
             today={ctx.today}

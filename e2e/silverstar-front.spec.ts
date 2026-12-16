@@ -21,9 +21,16 @@ const fits = async (page: Page) =>
     ),
   ).toBe(false);
 
-const open = async (page: Page) => {
-  await page.goto("/snow/silverstar");
-  await expect(page.getByTestId("crew-doors")).toBeVisible({ timeout: 30_000 });
+/**
+ * One panel shows at a time (M1975): open the category a test is about. Every
+ * panel is in the page; the address names the one on show.
+ */
+const open = async (page: Page, view = "plan") => {
+  await page.goto(`/snow/silverstar?view=${view}`);
+  await expect(page.getByTestId("nav-plan")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-panel~=" + view + "]").first()).toBeVisible({
+    timeout: 30_000,
+  });
 };
 
 /** The moment's kicker over "SilverStar today" (the clock, never the lifts). */
@@ -44,9 +51,9 @@ for (const [label, viewport] of [
     test(`the mountain first, the moment next, and nothing off the edge (${label})`, async ({
       page,
     }) => {
-      await open(page);
+      await open(page, "snow");
       await expect(
-        page.getByRole("heading", { level: 1, name: /First chair/ }),
+        page.getByRole("heading", { level: 1, name: /SilverStar/ }),
       ).toBeVisible();
       await expect(page.getByTestId("photo-credit").first()).toContainText(
         "CC BY",
@@ -60,16 +67,22 @@ for (const [label, viewport] of [
       // One navigation, the same on every mountain.
       const nav = page.getByTestId("mountain-nav");
       for (const item of [
-        "Overview",
-        "Mountain Today",
-        "What's On",
-        "Things to Do",
-        "Eat & Drink",
+        "My day",
+        "Conditions",
+        "Lifts & runs",
+        "Coffee",
+        "Lunch",
+        "Après & music",
+        "Events",
+        "Lessons & fun",
+        "Stay",
+        "Nearby",
         "Map",
-        "Plan a Day",
+        "Crew",
       ])
         await expect(nav.getByRole("link", { name: item })).toBeAttached();
       // Every row is the village guide's own Atlas stops, each series once.
+      await nav.getByTestId("nav-events").click();
       const on = page.getByTestId("row-on");
       await expect(on).toBeVisible();
       await on.getByTestId("chip-upcoming").click();
@@ -79,7 +92,9 @@ for (const [label, viewport] of [
         .allInnerTexts();
       expect(titles.length).toBeGreaterThan(0);
       expect(new Set(titles).size).toBe(titles.length);
+      await nav.getByTestId("nav-do").click();
       await expect(page.getByTestId("row-do")).toBeVisible();
+      await nav.getByTestId("nav-crew").click();
       await expect(page.getByTestId("day-ideas")).toBeVisible();
       await expect(page.getByTestId("feed-source")).toContainText("Atlas");
       await fits(page);
@@ -88,7 +103,7 @@ for (const [label, viewport] of [
     test(`a restaurant goes into the day and the guide opens on it (${label})`, async ({
       page,
     }) => {
-      await open(page);
+      await open(page, "lunch");
       const eat = page.getByTestId("row-eat");
       const card = eat.getByTestId("poster-card").first();
       const name = (await card.locator("h3").innerText()).trim();
@@ -105,7 +120,7 @@ for (const [label, viewport] of [
     test(`the crew's doors open the shared experiences (${label})`, async ({
       page,
     }) => {
-      await open(page);
+      await open(page, "crew");
       const doors = page.getByTestId("crew-doors");
       // Invite the crew: Snow Day, already at SilverStar.
       // With nothing chosen yet it is the plain door (see the seeded test).
@@ -154,7 +169,7 @@ for (const [label, viewport] of [
         if (new URL(r.url()).pathname.startsWith("/api/boards"))
           boards.push(r.url());
       });
-      await open(page);
+      await open(page, "lunch");
       const door = page.getByTestId("door-snow-day");
       const card = page
         .getByTestId("row-eat")
@@ -163,6 +178,7 @@ for (const [label, viewport] of [
       const name = (await card.locator("h3").innerText()).trim();
       await card.getByTestId("front-add-to-day").click();
       // The door picks it up at once, without a reload.
+      await page.getByTestId("nav-crew").click();
       await expect(door.getByTestId("crew-day-seeded")).toBeVisible();
       const start = door.getByRole("link", {
         name: /Start a crew day with your pick/,
@@ -192,7 +208,7 @@ for (const [label, viewport] of [
     test(`a Mountain Pulse question opens People's Pulse with the words in (${label})`, async ({
       page,
     }) => {
-      await open(page);
+      await open(page, "crew");
       const q = page.getByTestId("pulse-questions").getByRole("link").first();
       const words = (await q.innerText()).trim();
       await q.click();
@@ -206,14 +222,19 @@ for (const [label, viewport] of [
     test(`a hidden gem opens its own page, and the sentence box asks Discovery at SilverStar (${label})`, async ({
       page,
     }) => {
-      await open(page);
+      await open(page, "nearby");
       const gem = page.getByTestId("row-gems").getByTestId("poster-details");
       await expect(gem.first()).toHaveAttribute("href", /^\/passport\//);
-      await page
-        .getByLabel(/Tell Go Have a Day what you want/)
-        .fill("tubing with the kids then pizza");
-      await page.getByRole("button", { name: "Find it" }).click();
-      await expect(page).toHaveURL(/\/discovery\?at=silverstar&ask=tubing/);
+      // A sentence about a panel opens it; anything else is Discovery's, held
+      // to the mountain.
+      const ask = page.getByLabel(/Tell Go Have a Day what you want/);
+      await ask.fill("coffee before first chair");
+      await page.getByTestId("ask-go").click();
+      await expect(page.getByTestId("row-coffee")).toBeVisible();
+      await ask.fill("something weird and wonderful");
+      await page.getByTestId("ask-go").click();
+      await expect(page).toHaveURL(/\/discovery\?.*at=silverstar/);
+      await expect(page).toHaveURL(/ask=something\+weird/);
     });
   });
 }
@@ -227,14 +248,11 @@ test("Big White opens on the same template, with nothing of SilverStar's", async
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/snow/big-white");
+  await page.goto("/snow/big-white?view=crew");
   await expect(
-    page.getByRole("heading", { level: 1, name: /First chair/ }),
+    page.getByRole("heading", { level: 1, name: /Big White/ }),
   ).toBeVisible();
   await expect(page.locator("[data-mountain=big-white]")).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Big White today" }),
-  ).toBeVisible();
   await expect(page.getByTestId("mountain-nav")).toBeVisible();
   await expect(page.getByTestId("crew-doors")).toBeVisible({
     timeout: 30_000,
@@ -247,7 +265,7 @@ test("Big White opens on the same template, with nothing of SilverStar's", async
   await expect(
     page.getByTestId("door-sesh").getByRole("link", { name: /Big White demo/ }),
   ).toHaveAttribute("href", "/snow/sesh-wars/demo/m/big-white");
-  await expect(page.getByTestId("hero-plan")).toHaveAttribute(
+  await expect(page.getByTestId("open-my-day")).toHaveAttribute(
     "href",
     "/snow/new?mountain=big-white",
   );

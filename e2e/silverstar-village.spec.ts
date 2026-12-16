@@ -209,10 +209,7 @@ test("the map opens on a phone and puts stops on it", async ({ page }) => {
 
 test("the flagship page links to the village guide", async ({ page }) => {
   await page.goto("/snow/silverstar");
-  await page
-    .getByRole("link", { name: "Plan a day", exact: true })
-    .first()
-    .click();
+  await page.getByTestId("open-my-day").click();
   await expect(page).toHaveURL(/\/snow\/silverstar\/explore/);
 });
 
