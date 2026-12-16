@@ -95,8 +95,15 @@ import { useHoldWhile } from "@/components/loading/Pending";
 import { DiscoverySections } from "./DiscoverySections";
 import { LocalFavourites } from "@/components/featured/LocalFavouriteCard";
 import { favouritesNear } from "@/domain/featured/locals";
-import { FeaturedOffBeaten } from "@/components/featured/FeaturedOffBeaten";
-import { LocalInsiders } from "@/components/insiders/LocalInsiders";
+import { OffBeatenPath } from "@/components/featured/OffBeatenPath";
+import {
+  OFF_BEATEN_KM,
+  atlasCards,
+  chooseOffBeaten,
+  featuredCards,
+  insiderCards,
+} from "@/domain/discovery/offBeatenPath";
+import { offBeatenIn } from "@/domain/featured/offbeaten";
 import type { PublicListing } from "@/domain/insiders/model";
 import { withoutRepeatedIllustrations } from "@/domain/discovery/illustrations";
 import { PossibilityCard } from "./PossibilityCard";
@@ -1344,6 +1351,50 @@ export function DiscoveryListView({
     });
   }, [composed, onSite, answer]);
 
+  // **One "Off the beaten path"** (owner brief P0, 2026-12-15): featured
+  // experiences, current local listings and Atlas's pictured events, one card
+  // shape, rotated by the day. Nothing over, nothing without a real photograph.
+  const offBeaten = useMemo(() => {
+    if (!todayKey) return null;
+    const said = session.ask ?? [];
+    const featured = at
+      ? offBeatenIn("go-have-a-day").filter(
+          (f) => distanceKm(at, f.at) <= OFF_BEATEN_KM,
+        )
+      : [];
+    const cards = chooseOffBeaten(
+      [
+        ...(said.length === 0 ? featuredCards(featured, todayKey) : []),
+        ...insiderCards(insiders, said),
+        ...atlasCards(listening, {
+          today: todayKey,
+          origin: at,
+          home,
+          // **No card twice on a page**: what a shelf above or below already
+          // shows is not offered again here.
+          exclude: new Set(
+            browsing
+              ? []
+              : pageSections.flatMap((section) =>
+                  section.items.slice(0, section.size).map((e) => e.id),
+                ),
+          ),
+        }),
+      ],
+      todayKey,
+    );
+    return <OffBeatenPath cards={cards} />;
+  }, [
+    todayKey,
+    session.ask,
+    at,
+    insiders,
+    listening,
+    home,
+    browsing,
+    pageSections,
+  ]);
+
   /**
    * **Into *Go have a day*, carrying what is already decided** — the town,
    * the age, the day, and the sentence or the row's length of day. Never the
@@ -2085,10 +2136,6 @@ export function DiscoveryListView({
                       <>
                         {/* Between the shelves, never above the first
                             results (ADR 006): what locals told us. */}
-                        <LocalInsiders
-                          listings={insiders}
-                          said={session.ask ?? []}
-                        />
                         {/* Tall cards: only once there are two shelves to
                             sit between, so a page that is still arriving
                             (one shelf) never opens on them. */}
@@ -2100,12 +2147,15 @@ export function DiscoveryListView({
                               onSite && siteKm !== undefined
                                 ? siteKm
                                 : FAVOURITES_KM,
-                            ).map((x) => x.favourite)}
+                            )
+                              .map((x) => x.favourite)
+                              // A real photograph or nothing: a drawn
+                              // stand-in is not a photo (owner brief P0,
+                              // 2026-12-15).
+                              .filter((f) => f.photos.length > 0)}
                           />
                         )}
-                        {composed.length > 1 && at && (
-                          <FeaturedOffBeaten at={at} />
-                        )}
+                        {composed.length > 1 && offBeaten}
                       </>
                     }
                   />
@@ -2179,9 +2229,7 @@ export function DiscoveryListView({
                     Show more ({visible.length - shown} more)
                   </button>
                 )}
-                {browsing && (
-                  <LocalInsiders listings={insiders} said={session.ask ?? []} />
-                )}
+                {browsing && offBeaten}
               </>
             </div>
           </div>

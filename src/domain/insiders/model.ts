@@ -97,6 +97,12 @@ export interface CheckedLink {
   readonly verifiedAt?: string;
 }
 
+export interface Photo {
+  readonly url: string;
+  readonly alt: string;
+  readonly credit?: string;
+}
+
 export interface Listing {
   readonly id: string;
   readonly kind: Kind;
@@ -114,6 +120,17 @@ export interface Listing {
   readonly dates?: Dates;
   /** A recurring rhythm in words ("Mondays 7–9 pm, October to April"). */
   readonly schedule?: string;
+  /**
+   * The last day the rhythm runs, `YYYY-MM-DD`, when it has a season. After
+   * it the listing is no longer "ongoing": it reads as past until someone
+   * confirms the next season.
+   */
+  readonly scheduleUntil?: string;
+  /**
+   * A real photograph of this thing, with who made it. Absent means none has
+   * been sourced, and the homepage does not feature a listing without one.
+   */
+  readonly photo?: Photo;
   /** Past editions, kept so a past event can still be shown as what it was. */
   readonly history?: readonly {
     readonly starts: string;
@@ -483,7 +500,11 @@ export function whenOf(listing: Listing, now: Date): When {
         ...(d.source ? { source: d.source } : {}),
       };
   }
-  if (listing.schedule) return { state: "ongoing", schedule: listing.schedule };
+  if (
+    listing.schedule &&
+    (!listing.scheduleUntil || endOf(listing.scheduleUntil) >= now.getTime())
+  )
+    return { state: "ongoing", schedule: listing.schedule };
   const past = [
     ...(d?.verifiedAt ? [{ starts: d.starts, source: d.source }] : []),
     ...(listing.history ?? []),
@@ -517,6 +538,7 @@ export interface PublicListing {
   readonly organizerUrl?: string;
   readonly registrationUrl?: string;
   readonly when: When;
+  readonly photo?: Photo;
   readonly access: Listing["access"];
   readonly verification: Verification;
   readonly lastVerifiedAt?: string;
@@ -538,6 +560,7 @@ export function publicView(listing: Listing, now: Date): PublicListing {
       ? { registrationUrl: listing.registration.url }
       : {}),
     when: whenOf(listing, now),
+    ...(listing.photo ? { photo: listing.photo } : {}),
     access: listing.access,
     verification: listing.verification,
     ...(listing.lastVerifiedAt

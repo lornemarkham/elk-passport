@@ -172,3 +172,55 @@ test.describe("Off the Beaten Path — on a 390px phone", () => {
     });
   }
 });
+
+test.describe("Discover: one Off the beaten path section", () => {
+  test("one section, no banner, real photographs, whole card links, retains the invitation", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/discovery");
+    const section = page.getByTestId("off-beaten-path");
+    await expect(section).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByRole("heading", { name: "Off the beaten path" }),
+    ).toHaveCount(1);
+    await expect(page.getByTestId("local-insiders")).toHaveCount(0);
+    await expect(page.getByTestId("discover-otbp")).toHaveCount(0);
+    await expect(section.getByTestId("share-something")).toBeVisible();
+    await expect(section.getByTestId("obp-see-all")).toBeVisible();
+    const cards = section.getByTestId("obp-card");
+    const n = await cards.count();
+    expect(n).toBeGreaterThan(0);
+    const boxes = [];
+    for (let i = 0; i < Math.min(n, 3); i++) {
+      const card = cards.nth(i);
+      await expect(card.locator("img")).toHaveCount(1);
+      await expect(card).toHaveAttribute("href", /^\//);
+      boxes.push(await card.boundingBox());
+    }
+    // Equal cards, side by side.
+    for (const b of boxes) {
+      expect(Math.abs(b!.height - boxes[0]!.height)).toBeLessThan(2);
+      expect(Math.abs(b!.width - boxes[0]!.width)).toBeLessThan(2);
+      expect(b!.width).toBeLessThan(500);
+    }
+    if (boxes.length > 1)
+      expect(Math.abs(boxes[1]!.y - boxes[0]!.y)).toBeLessThan(2);
+  });
+
+  test("on a 390px phone the row scrolls inside itself, never the page", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/discovery");
+    await expect(page.getByTestId("off-beaten-path")).toBeVisible({
+      timeout: 30_000,
+    });
+    const over = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(over).toBeLessThanOrEqual(0);
+  });
+});
