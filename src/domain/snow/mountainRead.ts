@@ -27,9 +27,34 @@ export interface LiveHead {
   readonly ageMinutes?: number;
 }
 
+/**
+ * One lift or run, when Atlas names them individually (M1970). Atlas's
+ * `mountain/1` has so far carried counts only; `items` is what Passport reads
+ * the moment Atlas adds it (requested in the M1970 Atlas handoff), and the
+ * page shows individual lifts and runs only when it is there.
+ */
+export interface LiveItem {
+  readonly name: string;
+  readonly status: "open" | "closed" | "hold" | "scheduled" | "unknown";
+  /** Runs: green, blue, black, double-black, as Atlas states. */
+  readonly difficulty?: string;
+  /** Runs: the resort's grooming word, verbatim. */
+  readonly grooming?: string;
+  /** Lifts: the area it serves, verbatim. */
+  readonly area?: string;
+}
+
+/** One named area of the mountain and what is open in it (Atlas `byArea`). */
+export interface LiveArea {
+  readonly name: string;
+  readonly lifts?: OpenCount;
+  readonly trails?: OpenCount;
+}
+
 export interface OpenCount {
   readonly open: number;
   readonly of: number;
+  readonly items?: readonly LiveItem[];
 }
 
 export interface Report {
@@ -77,6 +102,8 @@ export interface MountainToday {
     readonly note?: string;
     readonly lifts?: OpenCount;
     readonly trails?: OpenCount;
+    /** Lifts and runs open, area by area, when Atlas gives them. */
+    readonly areas: readonly LiveArea[];
     readonly report?: Report;
     readonly forecast: readonly ForecastDay[];
   };
@@ -142,7 +169,30 @@ function openCount(v: unknown): OpenCount | undefined {
   const o = obj(v);
   const open = num(o?.open);
   const of = num(o?.of);
-  return open === undefined || of === undefined ? undefined : { open, of };
+  if (open === undefined || of === undefined) return undefined;
+  const items = liveItems(o?.items);
+  return items.length ? { open, of, items } : { open, of };
+}
+
+const STATUS = new Set(["open", "closed", "hold", "scheduled"]);
+
+function liveItems(v: unknown): LiveItem[] {
+  return arr(v).flatMap((i) => {
+    const x = obj(i);
+    const name = str(x?.name);
+    if (!name) return [];
+    const st = str(x?.status)?.toLowerCase();
+    return [
+      {
+        name,
+        // A run with no reading is unknown, not closed (Atlas's rule 2).
+        status: (st && STATUS.has(st) ? st : "unknown") as LiveItem["status"],
+        difficulty: str(x?.difficulty),
+        grooming: str(x?.grooming),
+        area: str(x?.area),
+      },
+    ];
+  });
 }
 
 function report(v: unknown): Report | undefined {
@@ -198,6 +248,19 @@ export function readMountain(
       note: str(live?.note),
       lifts: openCount(obj(live?.counts)?.lifts),
       trails: openCount(obj(live?.counts)?.trails),
+      areas: arr(obj(live?.counts)?.byArea).flatMap((a) => {
+        const x = obj(a);
+        const name = str(x?.name);
+        return name
+          ? [
+              {
+                name,
+                lifts: openCount(x?.lifts),
+                trails: openCount(x?.trails),
+              },
+            ]
+          : [];
+      }),
       report: report(live?.report),
       forecast: forecast(live?.forecast),
     },

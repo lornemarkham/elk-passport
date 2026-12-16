@@ -52,6 +52,47 @@ export interface MountainDestination {
   readonly activities: readonly ActivityId[];
   /** Pubs and venues Passport features editorially (`locals.ts`), by mountain id. */
   readonly favourites: boolean;
+  /** What the mountain is like, in a few plain words (identity, not data). */
+  readonly character?: readonly string[];
+  /** Official links a visitor needs to decide and book. Never prices, never availability. */
+  readonly practical?: Practical;
+  /** Where a mountain day continues past the boundary (a town, a valley). */
+  readonly beyond?: Beyond;
+}
+
+export interface PracticalLink {
+  readonly label: string;
+  readonly url: string;
+  /** Who runs the page: said beside the link, so it is never mistaken for ours. */
+  readonly by: string;
+}
+
+/**
+ * **The practical door-openers** (M1970): where to book a bed, what a pass
+ * covers, whether the road is open, and the one thing Atlas holds nothing for.
+ * Each is somebody else's page, linked and named. Passport states no price and
+ * no availability: those are the operator's.
+ */
+export interface Practical {
+  /** Where a visitor books a bed (the resort's own lodging pages). */
+  readonly stay: readonly PracticalLink[];
+  /** Passes and tickets: what to confirm before the day. */
+  readonly passes: readonly PracticalLink[];
+  /** Road conditions on the way up. */
+  readonly road: PracticalLink;
+  /** Bed-specific booking pages for a venue Atlas names (by Atlas's title). */
+  readonly book?: Readonly<Record<string, PracticalLink>>;
+  /** Cutting a Christmas tree: the official permit page and what it says. */
+  readonly tree?: PracticalLink;
+}
+
+export interface Beyond {
+  /** The town the mountain looks down on, as a visitor says it. */
+  readonly town: string;
+  /** Passport's town page (`/places/in/<slug>`), when one exists. */
+  readonly townPath?: string;
+  /** Sentences that open Discovery *not* held to the mountain. */
+  readonly asks: readonly { readonly label: string; readonly ask: string }[];
 }
 
 /** Photo ids in `src/components/silverstar/photos` (the mountain photo registry). */
@@ -171,6 +212,82 @@ export const DESTINATIONS: readonly MountainDestination[] = [
     onAccent: "#ffffff",
     line: "A painted village on top of the Monashees. Go shred. Bring your crew. Go have a day.",
     guide: "/snow/silverstar/explore",
+    character: [
+      "A painted, ski-in ski-out village",
+      "An Ikon Pass mountain",
+      "Sovereign Lake Nordic next door",
+    ],
+    practical: {
+      stay: [
+        {
+          label: "Places to stay in the village",
+          url: "https://www.skisilverstar.com/lodging-amenities/places-to-stay/",
+          by: "SilverStar Mountain Resort",
+        },
+        {
+          label: "Winter accommodation deals",
+          url: "https://www.skisilverstar.com/lodging-amenities/offers-packages/winter-accommodation-deals/",
+          by: "SilverStar Mountain Resort",
+        },
+      ],
+      passes: [
+        {
+          label: "Ikon Pass at SilverStar",
+          url: "https://www.ikonpass.com/en/destinations/silverstar-mountain",
+          by: "Ikon Pass",
+        },
+        {
+          label: "Ikon Pass: what SilverStar says",
+          url: "https://www.skisilverstar.com/tickets-passes/ikon-pass/",
+          by: "SilverStar Mountain Resort",
+        },
+        {
+          label: "Star Card guide",
+          url: "https://www.skisilverstar.com/tickets-passes/star-card-guide/",
+          by: "SilverStar Mountain Resort",
+        },
+        {
+          label: "Winter lift tickets",
+          url: "https://www.skisilverstar.com/tickets-passes/winter-tickets/",
+          by: "SilverStar Mountain Resort",
+        },
+      ],
+      road: {
+        label: "Road conditions on DriveBC",
+        url: "https://drivebc.ca",
+        by: "DriveBC (Province of BC)",
+      },
+      book: {
+        "the bulldog hotel": {
+          label: "Book at The Bulldog Hotel",
+          url: "https://thebulldog.com/",
+          by: "The Bulldog Hotel",
+        },
+      },
+      tree: {
+        label: "Christmas tree permits",
+        url: "https://www2.gov.bc.ca/gov/content/industry/natural-resource-use/natural-resource-permits/christmas-tree-permits",
+        by: "Province of BC",
+      },
+    },
+    beyond: {
+      town: "Vernon",
+      townPath: "/places/in/vernon",
+      asks: [
+        {
+          label: "A late lunch in Vernon on the way down",
+          ask: "late lunch in Vernon after skiing SilverStar",
+        },
+        {
+          label: "Things to do in the Okanagan after the mountain",
+          ask: "things to do near Vernon after a day at SilverStar",
+        },
+        {
+          label: "A Christmas tree, or Christmas lights, near Vernon",
+          ask: "Christmas tree cutting or Christmas lights near Vernon",
+        },
+      ],
+    },
     discoveryAt: "silverstar",
     christmasAt: "silverstar",
     activities: [

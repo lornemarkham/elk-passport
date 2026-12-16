@@ -1273,6 +1273,21 @@ the Sesh door that points itself, the sentence box, the full report) are kept.
 Shared UI across the mountains of one Experience; it answers no open question
 below — §15.1 (what an Experience is) stays open — and builds nothing in §13/§14.
 
+_A mountain page makes a day, not a directory 2026-12-16_ (owner brief "P0 —
+SilverStar: make it a day", mission 1970; `docs/product/mountain/SATURDAY-M1970.md`):
+the shared template gains, near the top, **Your day** — a date in the address
+(`?date=`) and, for that date, the resort's published season and lift hours with
+their caveat, an early coffee, a late lunch, somewhere to meet and what is dated —
+each row carrying + My day, Save and Who's in?. Beneath the snow it names **open
+lifts and runs** area by area (individual names the moment Atlas supplies them), and
+the page gains **Where to stay** (the operator's own booking pages, never a rate or
+a vacancy), **passes, the road and a Christmas tree** (somebody else's pages, linked
+and named; no spot is named that Atlas does not hold) and **Beyond the mountain**
+(Discovery not held to the mountain). Accommodation sits in its own section a
+visitor navigates to, so §12's "a bed is asked for, never offered" (Discovery's
+feeds) is unchanged. It answers no open question in §15 and builds nothing in
+§13/§14.
+
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
 

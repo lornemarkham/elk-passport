@@ -14,6 +14,16 @@ export const dynamic = "force-dynamic";
  * (M1965, Operation First Chair) with SilverStar's configuration. The
  * composition that was here (M1891–M1901) is the template now.
  */
-export default function SilverStarPage() {
-  return <MountainHome dest={destinationById("silverstar")!} />;
+export default async function SilverStarPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ date?: string | string[] }>;
+}) {
+  const { date } = await searchParams;
+  return (
+    <MountainHome
+      dest={destinationById("silverstar")!}
+      date={Array.isArray(date) ? date[0] : date}
+    />
+  );
 }
