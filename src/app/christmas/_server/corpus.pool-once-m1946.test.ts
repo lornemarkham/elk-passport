@@ -74,6 +74,38 @@ describe("filling the shared slice for a town nothing has read", () => {
   });
 });
 
+describe("a family's Apply on a cold instance (QA-01511970097ceab3, M1960)", () => {
+  // On production (2026-12-16 02:38Z, three minutes after a deploy) the
+  // family-budget customer's Apply (ages 4, 7, free, 2 h, this weekend) did not
+  // reach the address within the robot's 15 s: the aged read and the age-less
+  // read it falls back on each filled every piece, and each piece recomputed
+  // the pool. Free, 2 h and ages went unapplied; the robot then scored the
+  // unfiltered weekend ($79 show, 49-52 km drives).
+  it("computes each of its two slices once, not once per piece", async () => {
+    const answer = await christmasPageFinds(
+      {
+        at: "vernon",
+        km: 30,
+        ages: [4, 7],
+        from: "2026-12-19",
+        to: "2026-12-20",
+      },
+      today,
+      { boundAge: true },
+    );
+    const aged = store.mock.calls.filter(([age]) => age === 4);
+    const ageless = store.mock.calls.filter(([age, on]) => !age && !on);
+    // Before: five of each, one per piece.
+    expect(aged).toHaveLength(1);
+    // The slice's one, plus the plain read started outside the cache (M1879)
+    // and the weekend warm-up's (rangeKey), which share the age-less pool.
+    expect(ageless.length).toBeLessThanOrEqual(3);
+    // Two slices (aged and age-less), five pieces each: computed once each.
+    expect(answer.read).toMatch(/10 pieces filled/);
+    expect(answer.read).toMatch(/slice computed 2×/);
+  });
+});
+
 describe("slicedPoolOnce", () => {
   const ask = { at: "peachland", km: 30, ages: [] as number[] };
   const slice = [] as Experience[];
