@@ -30,42 +30,63 @@ for (const [label, viewport] of [
       await expect(page.getByTestId("your-day")).toBeVisible({
         timeout: 30_000,
       });
-      // Identity first.
-      await expect(page.getByTestId("mountain-character")).toContainText(
-        "painted",
+      // Identity first: the name is the headline, the strapline says where.
+      await expect(
+        page.getByRole("heading", { level: 1, name: "SilverStar" }),
+      ).toBeVisible();
+      await expect(page.getByTestId("mountain-welcome")).toContainText(
+        "Which day?",
       );
 
       // Choosing the date is one tap.
       await page.getByTestId("date-saturday").click();
       await expect(page).toHaveURL(/date=2026-12-05/);
       await expect(
-        page.getByRole("heading", { name: "Sat, Dec 5", level: 2 }),
+        page.getByRole("heading", { name: "Saturday, Dec 5", level: 2 }),
       ).toBeVisible();
 
       // Skiing the morning: the resort's published hours, with the caveat.
-      const mountain = page.getByTestId("day-mountain");
       await expect(page.getByTestId("day-lift-hours")).toContainText(
         "9 a.m. to 4 p.m.",
       );
-      await expect(mountain).toContainText("Tentative");
+      await expect(page.getByTestId("day-mountain")).toBeVisible();
+      await expect(page.getByTestId("your-day")).toContainText("Tentative");
 
       // Early coffee, a late lunch, Long John's — each a real Atlas place.
       await expect(
-        page.getByTestId("slot-coffee").locator("li"),
+        page.getByTestId("step-coffee").locator("li"),
       ).not.toHaveCount(0);
       await expect(
-        page.getByTestId("slot-lunch").locator("li"),
+        page.getByTestId("step-lunch").locator("li"),
       ).not.toHaveCount(0);
-      await expect(page.getByTestId("slot-meet")).toContainText("Long John");
+      await expect(page.getByTestId("step-meet")).toContainText("Long John");
       // Hours are never invented.
-      await expect(page.getByTestId("day-slots")).not.toContainText(
+      await expect(page.getByTestId("step-coffee")).not.toContainText(
         /\d\s?(am|pm)/i,
       );
+      // A Christmas tree outing is a step of the day, with the rules.
+      await expect(page.getByTestId("step-tree")).toContainText("permit");
 
       // Dated things on the day.
       await expect(page.getByTestId("day-events")).toContainText("Light Up");
 
-      // Stay Friday, or drive up: booking links, no price, no vacancy.
+      // Stay Friday, or drive up: set side by side, booking link, no price.
+      await page.getByTestId("nav-stay").click();
+      const decision = page.getByTestId("stay-decision");
+      await expect(decision).toBeVisible();
+      await expect(decision).toContainText("Friday night");
+      await expect(decision).toContainText("Saturday morning");
+      await expect(page.getByTestId("first-chair")).toContainText("9 a.m.");
+      await expect(page.getByTestId("decision-book")).toHaveAttribute(
+        "href",
+        "https://thebulldog.com/",
+      );
+      await expect(decision).not.toContainText(/\$\d|per night/i);
+      // Their own drive time gives the time to leave.
+      await page.getByTestId("drive-input").fill("40");
+      await expect(page.getByTestId("leave-time")).toHaveText(
+        "Leave by 7:50 a.m.",
+      );
       const stay = page.getByTestId("stay");
       await expect(stay.locator('[data-testid="stay-card"]')).not.toHaveCount(
         0,
@@ -80,8 +101,6 @@ for (const [label, viewport] of [
       );
       await expect(stay).toContainText("shows neither");
       await expect(page.getByTestId("road")).toContainText("DriveBC");
-
-      // Passes.
       await expect(
         page
           .getByTestId("passes")
@@ -89,24 +108,29 @@ for (const [label, viewport] of [
       ).toHaveAttribute("href", /ikonpass\.com/);
 
       // Which lifts and runs: area by area, and honest about names.
+      await page.getByTestId("nav-lifts").click();
       await expect(page.getByTestId("lift-areas")).toContainText("Comet");
       await expect(page.getByTestId("lifts-runs")).toContainText(/open/i);
 
-      // A Christmas tree: no invented spot, the official permit page.
+      // A Christmas tree: no invented spot, the Province's rules and permit.
+      await page.getByTestId("nav-nearby").click();
       const tree = page.getByTestId("tree");
       await expect(tree).toContainText("doesn't hold");
+      await expect(tree).toContainText("free permit");
       await expect(tree.getByRole("link", { name: /permits/ })).toHaveAttribute(
         "href",
         /gov\.bc\.ca/,
       );
-
-      // Beyond the boundary.
       await expect(page.getByTestId("beyond")).toContainText("Vernon");
 
-      // Browsing is still there with nothing chosen.
+      // Meeting friends, and browsing, are still there.
+      await page.getByTestId("nav-apres").click();
+      await expect(page.getByTestId("row-apres")).toContainText("Long John");
+      await page.getByTestId("nav-events").click();
       await expect(page.getByTestId("row-on")).toBeVisible();
-      await expect(page.getByTestId("row-eat")).toBeVisible();
 
+      // Still the Saturday they chose.
+      await expect(page).toHaveURL(/date=2026-12-05/);
       await fits(page);
     });
 
@@ -114,18 +138,20 @@ for (const [label, viewport] of [
       page,
     }) => {
       await page.goto("/snow/silverstar?date=2026-12-05");
-      await expect(page.getByTestId("slot-coffee")).toBeVisible({
+      await expect(page.getByTestId("step-coffee")).toBeVisible({
         timeout: 30_000,
       });
-      const coffee = page.getByTestId("slot-coffee").locator("li").first();
-      const lunch = page.getByTestId("slot-lunch").locator("li").first();
+      const coffee = page.getByTestId("step-coffee").locator("li").first();
+      const lunch = page.getByTestId("step-lunch").locator("li").first();
       const coffeeName = (await coffee.locator("a").first().innerText()).trim();
       const lunchName = (await lunch.locator("a").first().innerText()).trim();
       await coffee.getByRole("button", { name: /My day/ }).click();
       await lunch.getByRole("button", { name: /My day/ }).click();
-      // Their phone's own share sheet / copied link carries the page and date.
-      await expect(page.getByTestId("open-my-day")).toBeVisible();
-      await page.getByTestId("open-my-day").click();
+      // The day is always in reach, and can be sent on.
+      await expect(page.getByTestId("dock-count")).toContainText("2 stops");
+      await expect(page.getByTestId("day-dock")).toContainText(coffeeName);
+      await expect(page.getByTestId("dock-send")).toBeVisible();
+      await page.getByTestId("dock-open").click();
       await expect(page).toHaveURL(/explore/);
       const body = page.locator("body");
       await expect(body).toContainText(coffeeName, { timeout: 30_000 });
@@ -141,7 +167,10 @@ for (const [label, viewport] of [
         await expect(page.getByTestId("your-day")).toBeVisible({
           timeout: 30_000,
         });
-        await expect(page.getByTestId("your-day")).toContainText("Today");
+        await expect(page.getByTestId("date-today")).toHaveAttribute(
+          "aria-current",
+          "date",
+        );
       }
     });
   });

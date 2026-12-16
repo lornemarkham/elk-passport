@@ -166,7 +166,10 @@ test.describe("Off the Beaten Path — on a 390px phone", () => {
   // QA-9bc49a27b1640f6c: the section made the page 442px wide on a 390px screen.
   for (const path of ["/snow", "/snow/silverstar", "/off-the-beaten-path"]) {
     test(`${path} never scrolls sideways`, async ({ page }) => {
-      await page.goto(path);
+      // A mountain page shows one category at a time: the cards are in Nearby.
+      await page.goto(
+        path === "/snow/silverstar" ? `${path}?view=nearby` : path,
+      );
       await expect(page.getByTestId("otbp-card").first()).toBeVisible();
       const over = await page.evaluate(
         () =>

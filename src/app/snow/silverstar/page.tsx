@@ -17,13 +17,17 @@ export const dynamic = "force-dynamic";
 export default async function SilverStarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string | string[] }>;
+  searchParams: Promise<{
+    date?: string | string[];
+    view?: string | string[];
+  }>;
 }) {
-  const { date } = await searchParams;
+  const { date, view } = await searchParams;
   return (
     <MountainHome
       dest={destinationById("silverstar")!}
       date={Array.isArray(date) ? date[0] : date}
+      view={Array.isArray(view) ? view[0] : view}
     />
   );
 }

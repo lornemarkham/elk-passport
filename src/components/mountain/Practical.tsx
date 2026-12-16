@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Section } from "@/components/mountain/Section";
+import { Panel } from "@/components/mountain/Panel";
 import { StayPhoto } from "@/components/mountain/StayPhoto";
 import type {
   MountainDestination,
@@ -36,14 +36,13 @@ export function StaySection({
   const p = dest.practical;
   if (!p) return null;
   return (
-    <Section
-      id="stay"
-      kicker="Friday night or Saturday morning?"
-      title="Where to stay"
-      line="Availability and prices are the places' own — Go Have a Day shows neither. Open one to book."
-      testId="stay"
-    >
-      <div className="space-y-4 px-5 lg:px-8">
+    <section className="space-y-4" data-testid="stay">
+      <div className="space-y-4">
+        <h3 className="text-2xl font-black">Places to stay</h3>
+        <p className="text-sm text-[#1b1712]/70">
+          Availability and prices are the places&apos; own — Go Have a Day shows
+          neither. Open one to book.
+        </p>
         <div className="flex flex-wrap gap-2">
           {p.stay.map((l) => (
             <Ext key={l.url} l={l} />
@@ -97,27 +96,23 @@ export function StaySection({
           </p>
         )}
       </div>
-    </Section>
+    </section>
   );
 }
 
-/** Passes, the road, and the one thing nobody holds data for: a tree to cut. */
+/** Passes and the road up: what to confirm before the day. */
 export function GetReady({ dest }: { readonly dest: MountainDestination }) {
   const p = dest.practical;
   if (!p) return null;
   return (
-    <Section
-      id="ready"
-      kicker="Before you go"
-      title="Passes, the road, a Christmas tree"
-      testId="get-ready"
-    >
-      <div className="grid gap-4 px-5 lg:grid-cols-3 lg:px-8">
+    <section className="space-y-4" data-testid="get-ready">
+      <h3 className="text-2xl font-black">Before you go</h3>
+      <div className="grid gap-4 lg:grid-cols-2">
         <div
           className="space-y-3 rounded-3xl bg-white p-5 ring-1 ring-black/[0.07]"
           data-testid="passes"
         >
-          <h3 className="text-xl font-black">Confirm your passes</h3>
+          <h4 className="text-xl font-black">Confirm your passes</h4>
           <p className="text-sm text-[#1b1712]/70">
             What a pass covers, and which days, is the pass-maker&apos;s to say.
             Check before the day.
@@ -132,35 +127,67 @@ export function GetReady({ dest }: { readonly dest: MountainDestination }) {
           className="space-y-3 rounded-3xl bg-white p-5 ring-1 ring-black/[0.07]"
           data-testid="road"
         >
-          <h3 className="text-xl font-black">The road up</h3>
+          <h4 className="text-xl font-black">The road up</h4>
           <p className="text-sm text-[#1b1712]/70">
             Driving up on the morning? Check the road before you leave.
           </p>
           <Ext l={p.road} />
         </div>
-        {p.tree && (
-          <div
-            className="space-y-3 rounded-3xl bg-white p-5 ring-1 ring-black/[0.07]"
-            data-testid="tree"
-          >
-            <h3 className="text-xl font-black">A Christmas tree</h3>
-            <p className="text-sm text-[#1b1712]/70">
-              Atlas doesn&apos;t hold where cutting is allowed around{" "}
-              {dest.name} yet, so Go Have a Day names no spot. The Province
-              issues the permit for cutting on Crown land and says where; get it
-              first. Cutting without one is illegal.
-            </p>
-            <Ext l={p.tree} />
-            <Link
-              href={`/discovery?ask=${encodeURIComponent("Christmas tree near Vernon")}`}
-              className="inline-block text-sm font-bold underline"
-            >
-              Ask Discovery about tree farms and lots →
-            </Link>
-          </div>
-        )}
       </div>
-    </Section>
+    </section>
+  );
+}
+
+/**
+ * **A Christmas tree, where cutting is authorised** (M1975). Atlas holds no
+ * cutting areas, so Passport names no spot. What it can say is the Province's
+ * own rule, read from its page on 2026-12-16: a free permit from each Natural
+ * Resource District you will cut in, carried with you; not on private land,
+ * plantations, research areas, parks, beside rivers, streams, lakes or swamps,
+ * or in juvenile-spaced areas; and some areas have no trees to harvest.
+ */
+export function TreeOuting({ dest }: { readonly dest: MountainDestination }) {
+  const t = dest.practical?.tree;
+  if (!t) return null;
+  const ask = (a: string) => `/discovery?ask=${encodeURIComponent(a)}`;
+  return (
+    <section
+      className="space-y-4 rounded-3xl bg-white p-5 ring-1 ring-black/[0.07] sm:p-6"
+      data-testid="tree"
+    >
+      <h3 className="text-2xl font-black">🎄 A Christmas tree outing</h3>
+      <p className="max-w-2xl text-[#1b1712]/80">
+        Atlas doesn&apos;t hold where cutting is allowed around {dest.name}, so
+        Go Have a Day names no spot. The Province says how it works:
+      </p>
+      <ol className="max-w-2xl list-decimal space-y-1.5 pl-5 text-[15px]">
+        <li>
+          Get a <strong>free permit</strong> from the Natural Resource District
+          where you&apos;ll cut — one per district — and carry it.
+        </li>
+        <li>
+          Not allowed: private land, plantations, research areas, parks, beside
+          rivers, streams, lakes or swamps, or juvenile-spaced areas.
+        </li>
+        <li>
+          Some areas have no trees to harvest, so ask the district office which
+          area to go to.
+        </li>
+        <li>
+          Bring ropes, gloves, tools, tire chains, a first aid kit and a phone;
+          resource roads are gravel and logging trucks use them.
+        </li>
+      </ol>
+      <div className="flex flex-wrap gap-2">
+        <Ext l={t} />
+        <Link
+          href={ask("Christmas tree farms and lots near Vernon")}
+          className="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm font-bold ring-1 ring-black/15 hover:ring-black/40"
+        >
+          Tree farms &amp; lots near Vernon →
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -169,14 +196,13 @@ export function Beyond({ dest }: { readonly dest: MountainDestination }) {
   const b = dest.beyond;
   if (!b) return null;
   return (
-    <Section
-      id="beyond"
-      kicker="Past the mountain"
-      title={`Beyond ${dest.name}`}
-      line={`A mountain day doesn't have to end at the boundary. ${b.town} and the valley are on the way home — and a day can hold places from both.`}
-      testId="beyond"
-    >
-      <div className="flex flex-wrap gap-3 px-5 lg:px-8">
+    <section className="space-y-4" data-testid="beyond">
+      <h3 className="text-2xl font-black">Beyond {dest.name}</h3>
+      <p className="max-w-2xl text-[#1b1712]/70">
+        A mountain day doesn&apos;t have to end at the boundary. {b.town} and
+        the valley are on the way home — and a day can hold places from both.
+      </p>
+      <div className="flex flex-wrap gap-3">
         {b.asks.map((a) => (
           <Link
             key={a.ask}
@@ -195,7 +221,7 @@ export function Beyond({ dest }: { readonly dest: MountainDestination }) {
           </Link>
         )}
       </div>
-    </Section>
+    </section>
   );
 }
 
@@ -222,13 +248,14 @@ export function LiftsAndRuns({
   const trails = live?.trails;
   if (!live || live.state === "unavailable" || (!lifts && !trails))
     return (
-      <Section
+      <Panel
+        view="lifts"
         id="lifts"
         kicker="On the hill"
         title="Lifts & runs"
         testId="lifts-runs"
       >
-        <p className="px-5 text-[#1b1712]/75 lg:px-8">
+        <p className="text-[#1b1712]/75" data-testid="lifts-none">
           Atlas has no lift or run reading for {dest.name} right now.{" "}
           {liftsUrl && (
             <a
@@ -241,7 +268,7 @@ export function LiftsAndRuns({
             </a>
           )}
         </p>
-      </Section>
+      </Panel>
     );
   const items = (xs?: readonly LiveItem[]) => xs ?? [];
   const openLifts = items(lifts?.items).filter((i) => i.status === "open");
@@ -249,7 +276,8 @@ export function LiftsAndRuns({
   const named = Boolean(lifts?.items?.length || trails?.items?.length);
   const none = (lifts?.open ?? 0) === 0 && (trails?.open ?? 0) === 0;
   return (
-    <Section
+    <Panel
+      view="lifts"
       id="lifts"
       kicker={live.state === "fresh" ? "● Live" : "◆ Old reading"}
       title="Lifts & runs"
@@ -272,7 +300,7 @@ export function LiftsAndRuns({
         ) : undefined
       }
     >
-      <div className="space-y-4 px-5 lg:px-8">
+      <div className="space-y-4">
         {live.areas.length > 0 && (
           <div
             className="overflow-hidden rounded-3xl bg-white ring-1 ring-black/[0.07]"
@@ -356,6 +384,6 @@ export function LiftsAndRuns({
           {live.note ?? "Read from the resort's own status pages."}
         </p>
       </div>
-    </Section>
+    </Panel>
   );
 }

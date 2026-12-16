@@ -39,6 +39,10 @@ export interface MountainDestination {
   readonly onAccent: string;
   /** One line under the headline. */
   readonly line: string;
+  /** Who this mountain is, in a breath (the hero's strapline). */
+  readonly tagline?: string;
+  /** Starter sentences under the ask box: what people most want to know. */
+  readonly asks?: readonly string[];
   /**
    * The village guide (filters, a timed day built by hand), where it is built.
    * Without one, "+ My day" is not offered and Plan a Day starts a Snow Day.
@@ -211,6 +215,15 @@ export const DESTINATIONS: readonly MountainDestination[] = [
     glow: "#ff8a4d",
     onAccent: "#ffffff",
     line: "A painted village on top of the Monashees. Go shred. Bring your crew. Go have a day.",
+    tagline: "The painted village above Vernon",
+    asks: [
+      "Stay Friday night or drive up Saturday?",
+      "Coffee before first chair",
+      "Which lifts and runs are open?",
+      "A late lunch",
+      "Meet friends at Long John's",
+      "A Christmas tree outing",
+    ],
     guide: "/snow/silverstar/explore",
     character: [
       "A painted, ski-in ski-out village",

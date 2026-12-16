@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Happening } from "@/domain/silverstar/front";
+import { CardGrid } from "./CardGrid";
 import { MountainCard, type CardContext } from "./MountainCard";
 
 export interface ShelfGroup {
@@ -30,12 +31,15 @@ export function ChipShelf({
   label,
   testId,
   limit = OVERVIEW_CARDS,
+  grid = false,
 }: {
   readonly groups: readonly ShelfGroup[];
   readonly ctx: CardContext;
   readonly label: string;
   readonly testId?: string;
   readonly limit?: number;
+  /** In a panel: a grid down the page, not a swipe row. */
+  readonly grid?: boolean;
 }) {
   const firstFull = groups.find((g) => g.rows.length > 0) ?? groups[0];
   const [on, setOn] = useState(firstFull?.id);
@@ -47,7 +51,7 @@ export function ChipShelf({
         <div
           role="tablist"
           aria-label={label}
-          className="flex [scrollbar-width:none] gap-2 overflow-x-auto px-5 pb-4 lg:flex-wrap lg:px-8"
+          className={`flex [scrollbar-width:none] gap-2 overflow-x-auto pb-4 lg:flex-wrap ${grid ? "" : "px-5 lg:px-8"}`}
         >
           {groups.map((g) => {
             const sel = g.id === group.id;
@@ -84,7 +88,14 @@ export function ChipShelf({
           })}
         </div>
       )}
-      {group.rows.length ? (
+      {grid ? (
+        <CardGrid
+          rows={group.rows}
+          ctx={ctx}
+          label={`${label}: ${group.label}`}
+          empty={group.empty ?? "Atlas lists nothing here yet."}
+        />
+      ) : group.rows.length ? (
         <div
           role="list"
           aria-label={`${label}: ${group.label}`}

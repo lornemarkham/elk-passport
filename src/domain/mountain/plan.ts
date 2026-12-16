@@ -219,3 +219,33 @@ export function stayOrDrive(sheet: DaySheet): string[] {
   );
   return out;
 }
+
+/**
+ * Venues that say they are open come before ones that say nothing, and those
+ * before ones that say they are shut that day. A reorder only: nothing is
+ * dropped, and "no hours" is never read as closed.
+ */
+export const openRank = (hours: string | undefined): number =>
+  !hours || /^No hours/i.test(hours)
+    ? 1
+    : /closed|isn't on/i.test(hours)
+      ? 2
+      : 0;
+
+/** Weekday and day as a visitor says it: "Friday, Dec 18". */
+export function longDay(date: string): string {
+  const names = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ];
+  const d = new Date(`${date}T12:00:00Z`);
+  return `${names[d.getUTCDay()]}, ${dayLabel(date).replace(/^\w+, /, "")}`;
+}
+
+/** Just the weekday: "Friday". */
+export const weekday = (date: string): string => longDay(date).split(",")[0]!;
