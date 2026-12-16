@@ -96,6 +96,18 @@ async function bucketNow() {
   return Math.floor(Date.now() / BUCKET_MS);
 }
 
+/**
+ * Fake timers started at the middle of the current ten-minute bucket, so a
+ * test that advances the clock by tens of seconds cannot cross a bucket
+ * boundary (it did when the suite ran within 30 s of :00, :10, :20 ...).
+ */
+function fakeClockMidBucket() {
+  const bucket = 10 * 60_000;
+  vi.useFakeTimers({
+    now: Math.floor(Date.now() / bucket) * bucket + bucket / 2,
+  });
+}
+
 beforeEach(() => {
   store.clear();
   cacheReads.mockReset();
@@ -156,7 +168,7 @@ describe("octoberCandidates on Vercel", () => {
   });
 
   it("writes no new pieces for a bucket whose slice has the stamp of the last", async () => {
-    vi.useFakeTimers();
+    fakeClockMidBucket();
     const { octoberCandidates, BUCKET_MS } = await load();
     await octoberCandidates();
     vi.advanceTimersByTime(BUCKET_MS);
@@ -169,7 +181,7 @@ describe("octoberCandidates on Vercel", () => {
   });
 
   it("answers the next request from memory while fresh, and refreshes behind it once stale", async () => {
-    vi.useFakeTimers();
+    fakeClockMidBucket();
     const { octoberCandidates, FRESH_MS } = await load();
     await octoberCandidates();
     // The fill itself is held open behind its answer (M1979).
@@ -193,7 +205,7 @@ describe("octoberCandidates on Vercel", () => {
     beforeEach(() => holds.mockReturnValue(false));
 
     it("takes the newest earlier bucket's index rather than read Atlas", async () => {
-      vi.useFakeTimers();
+      fakeClockMidBucket();
       holds.mockReturnValue(true);
       const { octoberCandidates, BUCKET_MS } = await load();
       await octoberCandidates();
@@ -212,7 +224,7 @@ describe("octoberCandidates on Vercel", () => {
     describe("that had to look half the hour back (M1979)", () => {
       /** A fill three buckets ago, then a cold instance with nothing newer. */
       async function threeBack() {
-        vi.useFakeTimers();
+        fakeClockMidBucket();
         vi.spyOn(Math, "random").mockReturnValue(0.5);
         holds.mockReturnValue(true);
         const { octoberCandidates, BUCKET_MS, RENEW_BACK, CLAIM_SPREAD_MS } =
@@ -289,7 +301,7 @@ describe("octoberCandidates on Vercel", () => {
       });
 
       it("does not renew for an index two buckets back", async () => {
-        vi.useFakeTimers();
+        fakeClockMidBucket();
         holds.mockReturnValue(true);
         const { octoberCandidates, BUCKET_MS, CLAIM_SPREAD_MS } = await load();
         await octoberCandidates();
@@ -305,7 +317,7 @@ describe("octoberCandidates on Vercel", () => {
 
     it("finishes the last-resort fill for a page that stopped waiting", async () => {
       // Atlas takes 30 s; the page gives up at 9 s (SilverStar's village).
-      vi.useFakeTimers();
+      fakeClockMidBucket();
       atlas.mockImplementationOnce(
         () =>
           new Promise((resolve) =>
