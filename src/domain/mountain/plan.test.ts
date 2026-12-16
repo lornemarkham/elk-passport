@@ -3,7 +3,15 @@ import { pool } from "@/domain/silverstar/pool.test-helper";
 import { villageStops, type Stop } from "@/domain/silverstar/stops";
 import { resortFacts } from "@/domain/snow/resorts";
 import { destinationById } from "./destinations";
-import { dateChips, daySheet, resolveDate, stayOrDrive, stays } from "./plan";
+import {
+  dateChips,
+  daySheet,
+  earliestFirst,
+  opensAt,
+  resolveDate,
+  stayOrDrive,
+  stays,
+} from "./plan";
 
 const dest = destinationById("silverstar")!;
 const facts = resortFacts("silverstar");
@@ -129,5 +137,40 @@ describe("stayOrDrive", () => {
     const t = stayOrDrive(daySheet(stops, facts, "2026-12-19")).join(" ");
     expect(t).toMatch(/Silver Star road/);
     expect(t).toMatch(/check it/);
+  });
+});
+
+describe("the start of a day", () => {
+  // Production, 2026-12-16: "An early coffee" offered a café that opens at noon
+  // ahead of one that opens at ten, because open venues kept Atlas's order.
+  it("reads the opening minute from the venue's own words", () => {
+    expect(opensAt("As published: Sat 7:30am - 4:30pm")).toBe(450);
+    expect(opensAt("As published: Sat 12:00pm – 8:00pm")).toBe(720);
+    expect(opensAt("As published: Sat 10 a.m. to 2 p.m.")).toBe(600);
+    expect(opensAt("As published: Sat 12am - 2am")).toBe(0);
+  });
+  it("knows nothing where the words give no opening time", () => {
+    expect(opensAt("No hours in Atlas")).toBeUndefined();
+    expect(opensAt("As published: Sat Closed")).toBeUndefined();
+    expect(opensAt("As published: Call for Hours")).toBeUndefined();
+    expect(opensAt(undefined)).toBeUndefined();
+  });
+  it("orders earliest opening, then open without a time, then silent, then shut", () => {
+    const rows = [
+      "As published: Sat Closed",
+      "No hours in Atlas",
+      "As published: Sat 12:00pm – 8:00pm",
+      "As published: Call for Hours",
+      "As published: Sat 7:30am - 4:30pm",
+      "As published: Sat 10:00am – 2:30pm",
+    ];
+    expect([...rows].sort(earliestFirst)).toEqual([
+      "As published: Sat 7:30am - 4:30pm",
+      "As published: Sat 10:00am – 2:30pm",
+      "As published: Sat 12:00pm – 8:00pm",
+      "As published: Call for Hours",
+      "No hours in Atlas",
+      "As published: Sat Closed",
+    ]);
   });
 });

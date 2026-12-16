@@ -72,7 +72,10 @@ function OffBeatenTile({ card: c }: { readonly card: OffBeatenCardModel }) {
     <Link
       href={c.href}
       data-testid="obp-card"
-      className="group flex h-full min-h-[22rem] min-w-0 flex-col overflow-hidden rounded-2xl bg-white text-[#111] shadow-sm ring-1 ring-black/10"
+      // `relative` holds the card's `sr-only` labels (absolutely positioned)
+      // inside the card. Without it they escape the swipe row's clip and a
+      // phone page scrolls sideways by the row's hidden width (M1976).
+      className="group relative flex h-full min-h-[22rem] min-w-0 flex-col overflow-hidden rounded-2xl bg-white text-[#111] shadow-sm ring-1 ring-black/10"
     >
       <div className="relative aspect-[3/2] w-full shrink-0 overflow-hidden bg-black/[0.06]">
         {/* eslint-disable-next-line @next/next/no-img-element -- own or Atlas-hosted photographs */}

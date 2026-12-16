@@ -35,3 +35,33 @@ arrive.
 - Verified in a browser on phone (390) and desktop (1440): the Lorne-and-Jess
   journey (stay vs drive, leave time, coffee, lifts, Long John's, add to day,
   dock, tree, reload keeps the view). Specs updated to the panel layout.
+
+## Follow-up, mission 1976 (2026-12-16)
+
+Read on production after `b1ca458` shipped (runner, 09:07Z), Saturday Dec 19.
+
+- **Hours render.** Atlas's `schedule.statements` reach the cards: Bugaboos
+  7:30am–4:30pm, Paradise Camp 10:00am–2:30pm, Pizza Gratta 11:00am–7:00pm,
+  Long Johns Pub 11:00am–11:00pm, Tube Town 12:00pm–8:00pm. Out of Bounds
+  Bistro says "No hours in Atlas". Two cards still quote Atlas's older words
+  (Black Pine Social 4–9pm, Bulldog Grand Cafe "Closed"); Atlas mission 1972
+  rewrote both and its feed had not refreshed. Passport quotes; it does not
+  correct.
+- **Lift and run names do not render yet.** Atlas built `items[]`
+  (`ship/atlas-m1972` 5588500) and its release waits for the owner's SHIP. The
+  Lifts panel shows area counts and says the names are not in Atlas.
+- **Coffee is ordered by the earliest stated opening** (`plan.ts`
+  `earliestFirst`). Before, "An early coffee" offered a café opening at noon
+  ahead of one opening at ten. A reorder only; nothing is dropped.
+- **Coffee, Lunch and Après open on a photograph of the mountain**
+  (`destinations.ts` `panelPhotos`, `Panel` `photo`): Main Street, the village,
+  the chalet — the registry's openly licensed pictures, credited and dated on
+  the picture. On live data most village venues have no picture of their own,
+  so those panels were a column of plain cards. Stay, Lifts and Conditions have
+  none: the decision and the readings lead. HYPOTHESIS; reverse by deleting
+  `panelPhotos` from the destination.
+- **One spec was stale after M1975**: `off-the-beaten-path.spec.ts` "one equal
+  card, not a banner" looked on the default panel; the row lives in Nearby.
+  The two failures M1975 named were server shape, not code:
+  `christmas.spec.ts:23` fails identically on `fb11576` when the server has
+  Atlas and the run lacks `E2E_ATLAS=1`; the Discovery row passes on both.

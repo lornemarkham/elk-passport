@@ -8,6 +8,7 @@ import {
   clockWords,
   daySheet,
   longDay,
+  earliestFirst,
   openRank,
   weekday,
   type DaySheet,
@@ -199,7 +200,11 @@ export function PlanPanel({
     for (const r of out) used.add(r.id);
     return out;
   };
-  const coffee = fresh(pick("coffee"));
+  const coffee = fresh(
+    pick("coffee").sort((a, b) =>
+      earliestFirst(hoursOf.get(a.id), hoursOf.get(b.id)),
+    ),
+  );
   const lunch = fresh(pick("lunch"));
   const meet = fresh(pick("apres"));
   const forecast = forecastFor(reading, date, today);

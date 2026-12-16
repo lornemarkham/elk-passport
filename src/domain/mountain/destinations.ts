@@ -31,6 +31,12 @@ export interface MountainDestination {
   /** Openly licensed photographs of this mountain (mood only, never a find). */
   readonly hero: MountainPhotoId;
   readonly second?: MountainPhotoId;
+  /**
+   * A photograph of the mountain across the top of a category's panel, by
+   * view id (M1976). Mood only, credited and dated like the hero; a panel
+   * with none is plain. Stay has none on purpose: its decision leads.
+   */
+  readonly panelPhotos?: Readonly<Record<string, MountainPhotoId>>;
   /** The mountain's own accent, on a warm-white page. */
   readonly accent: string;
   /** The accent, bright enough to read on the hero photograph. */
@@ -211,6 +217,11 @@ export const DESTINATIONS: readonly MountainDestination[] = [
     withinKm: 3.5,
     hero: "alpenglow",
     second: "village",
+    panelPhotos: {
+      coffee: "mainStreet",
+      lunch: "village",
+      apres: "chalet",
+    },
     accent: "#e2572b",
     glow: "#ff8a4d",
     onAccent: "#ffffff",
