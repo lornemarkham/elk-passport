@@ -92,7 +92,7 @@ describe("the plain Christmas read on Vercel", () => {
     );
     // Pieces filled here may include Tonight's, warmed behind the answer.
     expect(answer.read).toMatch(
-      /^shared in \d+\.\d s, \d+ pieces? filled; corpus shared in 0\.4 s$/,
+      /^shared in \d+\.\d s, \d+ pieces? filled; corpus shared in 0\.4 s; slice computed \d+× in \d+\.\d s$/,
     );
     expect(atlas).not.toHaveBeenCalledWith(undefined, undefined);
   });

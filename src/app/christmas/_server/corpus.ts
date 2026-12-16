@@ -134,23 +134,61 @@ type SliceAsk = Pick<Ask, "at" | "km" | "ages" | "from" | "to">;
  * can say what a request paid for (`read`, after October's M1832 note).
  * Shared by concurrent requests on one instance, so a count is approximate.
  */
-const made = { pieces: 0, corpusVia: "" };
+const made = { pieces: 0, corpusVia: "", pools: 0, poolMs: 0 };
 
 async function slicedPool(ask: SliceAsk): Promise<Experience[]> {
+  const since = performance.now();
   const { experiences, outage, corpusVia } = await christmasPool(ask);
   if (outage) throw new PoolOutage(outage);
   made.corpusVia = corpusVia ?? "Atlas directly";
   const town = townById(ask.at);
-  return christmasSlice(
+  const slice = christmasSlice(
     experiences,
     town ? { latitude: town.latitude, longitude: town.longitude } : undefined,
     ask.km,
   );
+  made.pools += 1;
+  made.poolMs += performance.now() - since;
+  return slice;
+}
+
+/**
+ * **One slice computation per fill, not one per piece**
+ * (QA-3f3372fb4d4ec023, M1946). Each stored piece is its own cache entry,
+ * and a town with nothing stored filled every one of them by recomputing the
+ * whole pool — ten thousand subjects mapped, measured and cut — once per
+ * piece: on production a Lake Country arrival filled 10 pieces in 32 s, and
+ * a "Within 20 km" asked on another instance meanwhile waited 57 s (Sicamous)
+ * to 81 s (Langley), past the journey robot's 15 s, so the customer went on
+ * reading the 30 km answer. The pieces of one fill now share the one
+ * computation, held briefly after it settles so the pieces asked just after
+ * the first one find it. A failure is never held.
+ */
+const POOL_HOLD_MS = 60_000;
+const pools = new Map<string, { at: number; pool: Promise<Experience[]> }>();
+
+export function slicedPoolOnce(
+  ask: SliceAsk,
+  compute: (ask: SliceAsk) => Promise<Experience[]> = slicedPool,
+): Promise<Experience[]> {
+  const now = Date.now();
+  for (const [id, held] of pools) {
+    if (now - held.at > POOL_HOLD_MS) pools.delete(id);
+  }
+  const id = JSON.stringify(ask);
+  const held = pools.get(id);
+  if (held) return held.pool;
+  const pool = compute(ask);
+  pools.set(id, { at: now, pool });
+  pool.catch(() => {
+    if (pools.get(id)?.pool === pool) pools.delete(id);
+  });
+  return pool;
 }
 
 const sharedPiece = unstable_cache(
   async (ask: SliceAsk, piece: number) => {
-    const slice = await slicedPool(ask);
+    const slice = await slicedPoolOnce(ask);
     made.pieces += 1;
     const stamp = createHash("sha1")
       .update(slice.map((e) => e.id).join("\n"))
@@ -343,6 +381,8 @@ const seconds = (since: number) =>
 async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
   const since = performance.now();
   const before = made.pieces;
+  const poolsBefore = made.pools;
+  const poolMsBefore = made.poolMs;
   const direct = async (why: string): Promise<PageFinds> => {
     const { corpusVia, ...finds } = await christmasFinds(ask, today);
     return {
@@ -380,6 +420,8 @@ async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
       ask.km,
     );
     const filled = made.pieces - before;
+    const computed = made.pools - poolsBefore;
+    const computedMs = made.poolMs - poolMsBefore;
     return {
       finds: findsIn(experiences, today, new Date()),
       experiences,
@@ -387,6 +429,9 @@ async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
         `shared in ${seconds(since)}` +
         (filled > 0
           ? `, ${filled} piece${filled > 1 ? "s" : ""} filled; corpus ${made.corpusVia}`
+          : "") +
+        (computed > 0
+          ? `; slice computed ${computed}× in ${(computedMs / 1000).toFixed(1)} s`
           : ""),
     };
   } catch (error) {
