@@ -1300,6 +1300,21 @@ from stated facts with a "leave by" from the visitor's own drive time. This
 supersedes the 2026-12-16 paragraphs' long single-page order; capabilities are
 kept. It answers no open question in §15 and builds nothing in §13/§14.
 
+_A sentence plans a day, 2026-12-16_ (owner brief "P0 — GIVE GO HAVE A DAY
+REAL INTELLIGENCE", mission 1983; `docs/product/plan/PLAN-FROM-WORDS-M1983.md`,
+[ADR 029](architecture/decisions/029-one-planner-a-model-reads-meaning-words-keep-facts.md)
+proposed): this amends the paragraph above. A sentence that asks for a day —
+who, when, money, "what should we do" — no longer opens the one category a
+keyword matched; it opens **Plan your day**: what was heard as chips, a timed
+day of Atlas records with why each fits, + My day / Swap / Not this, notes on
+what Atlas doesn't say, and refinement in words. It is one Passport planner,
+not a mountain chatbot: any mountain or Discovery town, themed for Christmas,
+Date Night, families or snow. **Words keep the facts** (date, times, money,
+counts, ages, place); a configured model reads meaning and chooses among
+Atlas's candidates; without a model the rules plan. Category chips, the date
+and the category bar stay deterministic. The page's date is the day planned,
+everywhere on the page. It informs §15.13 and answers nothing in §15.
+
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
 
@@ -1967,6 +1982,10 @@ certainty. Do not invent an answer here to make the document feel finished.
     not Passport accounts, which departs from ADR 009's one foundation; that
     conflict is recorded in ADR 017 and left to the owner. One composition.
 13. **Exact AI / deterministic responsibility boundaries.** (§3)
+    _Informed 2026-12-16 by the planner_ (ADR 029, proposed): for planning a
+    day, the words' deterministic reading owns facts (date, times, money,
+    counts, ages, place) and a model owns meaning and the choice among Atlas
+    candidates. One boundary for one capability, not the general answer.
 14. **Product vocabulary for Want / Plan / Lived states.** (§2.9)
 15. **"THIS ENTITY SUCKS" — a human correction loop back into Atlas.**
     Passport sees knowledge defects that Atlas cannot see from the inside: a

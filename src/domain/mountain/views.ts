@@ -104,3 +104,39 @@ export function viewHref(path: string, view: ViewId, date?: string): string {
   const s = q.toString();
   return s ? `${path}?${s}` : path;
 }
+
+/**
+ * **A category, or a day to plan?** (M1983) — deterministic, no model, so the
+ * ordinary taps and short asks stay instant and free.
+ *
+ * "Coffee before first chair" is the Coffee panel. "We're a family of four,
+ * nobody skis, $200 on Saturday including lunch — what should we do?" is a
+ * day: it names money, a restriction and asks what to do, and opening the
+ * Lunch panel for it (what M1975's rules did) ignored everything but "lunch".
+ *
+ * A sentence is a plan when it asks for one, names money or something they
+ * won't do, or carries two of: who is coming, a day or time, more than one
+ * sentence's worth of words. Anything else that no panel answers is still
+ * Discovery's, held to the mountain (M1975: "something weird and wonderful").
+ */
+const PLAN_WORDS =
+  /\b(what (should|can|could) (we|i)|what to do|plan (a|our|my|the)|plan it|itinerary|a day (for|with|out)|fill (the|our|my) day|ideas for|help (us|me) (plan|decide|choose)|make (it|a) day|suggest)\b/i;
+const MONEY =
+  /\$\s?\d|\b\d+\s?(dollars|bucks)\b|\bbudget\b|\b(cheap|free stuff|free things)\b/i;
+const REFUSAL =
+  /\b(nobody|no ?one|none of us|non-?skiers?|doesn'?t ski|don'?t ski|can'?t ski|no skiing|no alcohol|don'?t drink|indoors only|wheelchair|allerg\w*)\b/i;
+const WHO =
+  /\b(family|kids?|children|son|daughter|wife|husband|partner|friends|grandparents|year[- ]old|of us|solo|by myself|couple|teens?)\b/i;
+const WHEN =
+  /\b(today|tonight|tomorrow|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|all day|\d{1,2}\s?(am|pm|a\.m\.|p\.m\.))\b/i;
+
+export function wantsPlan(sentence: string): boolean {
+  const s = sentence.trim();
+  if (!s) return false;
+  if (PLAN_WORDS.test(s) || MONEY.test(s) || REFUSAL.test(s)) return true;
+  const signals =
+    Number(WHO.test(s)) +
+    Number(WHEN.test(s)) +
+    Number(s.split(/\s+/).length >= 14 || /[.!?]\s+\S/.test(s));
+  return signals >= 2;
+}

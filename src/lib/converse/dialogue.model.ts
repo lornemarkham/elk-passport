@@ -193,7 +193,12 @@ const thread = (turns: readonly Turn[]): string =>
         .join("\n")
     : "(this is the start)";
 
-async function call<T>(
+/**
+ * One JSON call to the configured provider (cloud or local), capped, timed and
+ * metered — shared by Say It and the day planner (M1983), so there is one
+ * OpenAI path in the conversation engine. Any failure returns nothing.
+ */
+export async function call<T>(
   system: string,
   user: string,
   schema: z.ZodType<T>,

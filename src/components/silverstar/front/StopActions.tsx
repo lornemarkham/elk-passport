@@ -59,12 +59,15 @@ function readPlan(): Plan {
 export function StopActions({
   stop,
   today,
+  day,
   tone = "dark",
   mountain = "SilverStar",
   dayPlan = true,
 }: {
   readonly stop: Stop;
   readonly today: string;
+  /** The day the page is showing; "+ My day" plans that day (M1983). */
+  readonly day?: string;
   /** The page the card sits on (M1965 mountain pages are light). */
   readonly tone?: "dark" | "light";
   /** The mountain's name, for the share text. */
@@ -91,7 +94,8 @@ export function StopActions({
   }, [stop.id]);
 
   const addToDay = () => {
-    const p = withStop(readPlan(), stop, today);
+    const before = readPlan();
+    const p = withStop(before, stop, today, day);
     try {
       localStorage.setItem(PLAN_STORE, encodePlan(p));
     } catch {
@@ -100,7 +104,17 @@ export function StopActions({
     setInDay(true);
     setHref(planHref(p));
     window.dispatchEvent(new Event(DAY_CHANGED));
-    toast.success(`${stop.title} is in your SilverStar day.`, {
+    const on = new Date(`${p.date}T12:00:00Z`).toLocaleDateString("en-CA", {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    const moved = before.items.length > 0 && before.date !== p.date;
+    toast.success(`${stop.title} is in your SilverStar day for ${on}.`, {
+      ...(moved
+        ? { description: `Your day moved to ${on}, the day you're looking at.` }
+        : {}),
       action: {
         label: "Open my day",
         onClick: () => (window.location.href = planHref(p)),

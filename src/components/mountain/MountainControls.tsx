@@ -8,8 +8,10 @@ import {
   VIEWS,
   routeAsk,
   viewHref,
+  wantsPlan,
   type ViewId,
 } from "@/domain/mountain/views";
+import { askPlanner } from "./MountainPlanner";
 import type { DateChip } from "@/domain/mountain/plan";
 import {
   PLAN_STORE,
@@ -102,17 +104,22 @@ export function DateStrip({
 /**
  * **Say what you want, near the top** (M1975). A sentence is read, by rules,
  * to the panel that answers it ("coffee before first chair" is Coffee, "should
- * we stay Friday night" is Stay); anything else goes to Discovery held to the
- * mountain. Starter sentences are one tap. No model, no guessing a fact.
+ * we stay Friday night" is Stay). A sentence that is a whole day — who, money,
+ * what they won't do, "what should we do?" — goes to the planner on the page
+ * (M1983, `wantsPlan`); without one, anything else goes to Discovery held to
+ * the mountain. Starter sentences are one tap. The routing itself is rules.
  */
 export function AskBar({
   name,
   discoveryAt,
   asks,
+  planner = false,
 }: {
   readonly name: string;
   readonly discoveryAt?: string;
   readonly asks: readonly string[];
+  /** Whether a planner sits on this page to take a whole day (M1983). */
+  readonly planner?: boolean;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -121,6 +128,12 @@ export function AskBar({
   const go = (sentence: string) => {
     const s = sentence.trim();
     if (!s) return;
+    // A day to plan goes to the planner (M1983); a short ask opens its panel.
+    if (planner && wantsPlan(s)) {
+      setSaid(null);
+      askPlanner(s);
+      return;
+    }
     const view = routeAsk(s);
     if (view) {
       setSaid({ view, text: s });
@@ -268,8 +281,11 @@ export function DayDock({
       <div className="mx-auto flex max-w-[1280px] items-center gap-3 lg:px-5">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-black" data-testid="dock-count">
-            🗓️ My day · {plan.items.length}{" "}
-            {plan.items.length === 1 ? "stop" : "stops"}
+            🗓️ My day
+            {plan.date
+              ? ` · ${new Date(`${plan.date}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}`
+              : ""}{" "}
+            · {plan.items.length} {plan.items.length === 1 ? "stop" : "stops"}
           </p>
           {names.length > 0 && (
             <p className="truncate text-xs text-[#1b1712]/70">

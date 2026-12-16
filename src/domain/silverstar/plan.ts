@@ -317,11 +317,19 @@ export function withStop(
   p: Plan,
   stop: { readonly id: string; readonly when: { readonly day?: string } },
   today: string,
+  /**
+   * The day the page is showing (its `?date=`), M1983: the day chosen on the
+   * page wins, so a card added on Saturday's page lands in Saturday's day and
+   * a day left over from last week is never kept.
+   */
+  day?: string,
 ): Plan {
   if (p.items.some((i) => i.id === stop.id)) return p;
+  const current = p.items.length > 0 && p.date >= today ? p.date : "";
   return {
     ...p,
-    date: p.date || stop.when.day || today,
+    date:
+      (current ? day : undefined) || current || stop.when.day || day || today,
     items: [...p.items, { id: stop.id }].slice(0, 12),
   };
 }

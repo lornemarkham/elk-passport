@@ -24,6 +24,8 @@ const TINT: Partial<Record<Stop["type"], string>> = {
 
 export interface CardContext {
   readonly today: string;
+  /** The day the page is showing, for "+ My day" (M1983). */
+  readonly day?: string;
   /** The mountain's name, for sharing. */
   readonly mountain: string;
   /** Whether "+ My day" (the village guide's day) exists for this mountain. */
@@ -133,6 +135,7 @@ export function MountainCard({
           <StopActions
             stop={stop}
             today={ctx.today}
+            day={ctx.day}
             tone="light"
             mountain={ctx.mountain}
             dayPlan={ctx.dayPlan}
