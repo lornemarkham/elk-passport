@@ -35,6 +35,23 @@ import type { AtlasFailure } from "@/lib/data/atlasAuth";
  * Only when no bucket of that hour has an index does a cold instance read
  * the corpus itself. An outage is thrown, so it is never stored.
  *
+ * **Nobody waits for Atlas while there is still something to stitch**
+ * (M1979). Production on 2026-12-15 (M1901): of 32 reads of SilverStar's
+ * village arriving together, 12 waited past the page's 9 s and printed
+ * "Atlas isn't answering", and 5 more said `filled from Atlas by a cold
+ * instance`. Two things let that happen. An instance that stitched never
+ * holds the corpus, so once the instance that cut the last index was gone
+ * nothing cut another, the hour ran out, and the next cold arrival paid for
+ * Atlas in front of its visitor. And when that visitor's page gave up, the
+ * fill it had started was left to whatever the platform does with an
+ * instance that has already answered, so its index was not sure to be
+ * written for the next arrival either. Now: an instance that has to look
+ * `RENEW_BACK` buckets back still answers from what it stitched, and then
+ * reads Atlas **behind the answer** and cuts this bucket's index (one
+ * instance per bucket, by a claim in the same store); and every fill is held
+ * open until it and its writes are done, whether or not the page that asked
+ * is still waiting.
+ *
  * **The stamp is the slice's content, not its ids** (M1878). Until then it
  * hashed the ids alone, so a description, an hour or a photograph Atlas
  * changed under an unchanged id set kept being served from the old pieces.
@@ -66,8 +83,9 @@ export interface SliceRead {
   /**
    * **How this instance came by the read, for the page to print** (M1832):
    * `memory`, `shared` (the Data Cache index and pieces, with whether this
-   * request cut the slice itself, how many pieces it wrote, and how many
-   * buckets back it had to look), `direct` (the fallback, and why), or
+   * request cut the slice itself, how many pieces it wrote, how many
+   * buckets back it had to look, and whether it is renewing the index
+   * behind this answer), `direct` (the fallback, and why), or
    * `outage`; each with how long it took. Only on Vercel.
    */
   readonly via?: string;
@@ -81,6 +99,20 @@ export const BUCKET_MS = 600_000;
 
 /** How many earlier buckets an instance without the corpus looks back through. */
 export const LOOKBACK = 6;
+
+/**
+ * An instance that had to look this many buckets back renews the index
+ * behind its answer: half the lookback, so three more buckets can try before
+ * anybody would have to wait for Atlas.
+ */
+export const RENEW_BACK = 3;
+
+/**
+ * How long a renewal waits, at most, before it looks for another instance's
+ * claim. Cold instances arrive together; without the spread each would read
+ * the whole corpus from Atlas at once.
+ */
+export const CLAIM_SPREAD_MS = 4_000;
 
 /** Atlas did not answer: said, never cached as "nothing is on". */
 class PoolOutage extends Error {
@@ -115,6 +147,9 @@ interface Shared {
 const seconds = (since: number) =>
   `${((performance.now() - since) / 1000).toFixed(1)} s`;
 
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** A refresh behind the answer: let it finish, say nothing if it fails. */
 function keep(read: Promise<unknown>) {
   try {
@@ -134,6 +169,9 @@ export function sharedSlice(options: SharedSliceOptions): {
    * answer can say what this request paid for (`via`, M1832).
    */
   const made = { index: 0, pieces: 0 };
+
+  /** This instance, to the claim on a bucket's renewal. */
+  const me = Math.random().toString(36).slice(2);
 
   /** The last resort is under way: a cold instance may read the corpus. */
   let forcing = false;
@@ -192,6 +230,18 @@ export function sharedSlice(options: SharedSliceOptions): {
     { revalidate: false },
   );
 
+  /**
+   * Who renews a bucket: the first instance to ask. Reading and writing a
+   * Data Cache entry is not one step, so two can both win; the spread in
+   * `renew` makes that rare, and it costs one more corpus read, not a wrong
+   * answer.
+   */
+  const sharedClaim = unstable_cache(
+    async (bucket: number) => ({ bucket, by: me }),
+    [`${options.keys.index}-renewal`],
+    { revalidate: false },
+  );
+
   async function stitch(bucket: number): Promise<DiscoveryCandidate[]> {
     const index = await sharedIndex(bucket);
     const pieces = await Promise.all(
@@ -236,11 +286,44 @@ export function sharedSlice(options: SharedSliceOptions): {
   let held: { at: number; candidates: DiscoveryCandidate[] } | undefined;
   let filling: Promise<Shared> | undefined;
 
+  /** The renewal under way behind an answer, if one is (M1979). */
+  let renewing: Promise<void> | undefined;
+
+  /**
+   * **Cut this bucket's index from Atlas, behind the answer** (M1979). The
+   * instance read an index `RENEW_BACK` or more buckets old, so nothing that
+   * holds the corpus has been cutting. It reads the corpus (which makes it
+   * such an instance for the hour atlas-repo keeps a copy usable), writes
+   * the index and whatever pieces changed, and keeps the fresher slice. An
+   * outage, a lost claim or a failed write leaves everything as it was: the
+   * next bucket's reader tries again.
+   */
+  function renew(): Promise<void> {
+    if (!renewing) {
+      renewing = (async () => {
+        await pause(Math.random() * CLAIM_SPREAD_MS);
+        const now = Math.floor(Date.now() / BUCKET_MS);
+        if ((await sharedClaim(now)).by !== me) return;
+        const { outage } = await discoveryCandidates();
+        if (outage) return;
+        refused = undefined;
+        const candidates = await stitch(now);
+        held = { at: Date.now(), candidates };
+      })()
+        .catch(() => undefined)
+        .finally(() => {
+          renewing = undefined;
+        });
+    }
+    return renewing;
+  }
+
   function fill(): Promise<Shared> {
     if (!filling) {
       filling = shared()
         .then((result) => {
           held = { at: Date.now(), candidates: result.candidates };
+          if (!result.forced && result.back >= RENEW_BACK) void renew();
           return result;
         })
         .finally(() => {
@@ -250,6 +333,9 @@ export function sharedSlice(options: SharedSliceOptions): {
     return filling;
   }
 
+  /** A fill, and the renewal it may have started: what `keep` holds open. */
+  const settled = (filled: Promise<Shared>) => filled.then(() => renewing);
+
   async function read(): Promise<SliceRead> {
     if (!process.env.VERCEL) return discoveryCandidates();
     const since = performance.now();
@@ -258,13 +344,17 @@ export function sharedSlice(options: SharedSliceOptions): {
       if (held) {
         const age = Date.now() - held.at;
         const stale = age >= FRESH_MS;
-        if (stale) keep(fill());
+        if (stale) keep(settled(fill()));
         return {
           candidates: held.candidates,
           via: `memory, ${Math.round(age / 1000)} s old${stale ? ", refreshing" : ""}`,
         };
       }
-      const result = await fill();
+      // Held open behind the answer too (M1979): a page with a deadline may
+      // stop waiting, and the fill must still reach the store.
+      const filled = fill();
+      keep(settled(filled));
+      const result = await filled;
       const cutHere = made.index - before.index;
       const written = made.pieces - before.pieces;
       return {
@@ -279,6 +369,9 @@ export function sharedSlice(options: SharedSliceOptions): {
           (written ? `, ${written} pieces written` : "") +
           (result.back
             ? `, index ${result.back} bucket${result.back > 1 ? "s" : ""} back`
+            : "") +
+          (!result.forced && result.back >= RENEW_BACK
+            ? ", renewing behind"
             : ""),
       };
     } catch (error) {

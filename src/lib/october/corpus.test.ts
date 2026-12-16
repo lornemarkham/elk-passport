@@ -78,6 +78,8 @@ const sliceIds = ["a", "hall", "b", "c"];
 
 const indexKey = (bucket: number) =>
   JSON.stringify([["october-slice-index-m1878"], [bucket]]);
+const claimKey = (bucket: number) =>
+  JSON.stringify([["october-slice-index-m1878-renewal"], [bucket]]);
 const pieceKey = (stamp: string, piece: number) =>
   JSON.stringify([["october-slice-piece-m1878"], [stamp, piece]]);
 const ids = (read: { candidates: { id: string }[] }) =>
@@ -170,6 +172,9 @@ describe("octoberCandidates on Vercel", () => {
     vi.useFakeTimers();
     const { octoberCandidates, FRESH_MS } = await load();
     await octoberCandidates();
+    // The fill itself is held open behind its answer (M1979).
+    expect(after).toHaveBeenCalledTimes(1);
+    after.mockClear();
     cacheReads.mockClear();
     const again = await octoberCandidates();
     expect(ids(again)).toEqual(sliceIds);
@@ -202,6 +207,132 @@ describe("octoberCandidates on Vercel", () => {
       expect(read.via).toMatch(/^shared in \d+\.\d s, index 2 buckets back$/);
       // Nothing was written for the bucket it could not cut.
       expect(store.has(indexKey(await bucketNow()))).toBe(false);
+    });
+
+    describe("that had to look half the hour back (M1979)", () => {
+      /** A fill three buckets ago, then a cold instance with nothing newer. */
+      async function threeBack() {
+        vi.useFakeTimers();
+        vi.spyOn(Math, "random").mockReturnValue(0.5);
+        holds.mockReturnValue(true);
+        const { octoberCandidates, BUCKET_MS, RENEW_BACK, CLAIM_SPREAD_MS } =
+          await load();
+        expect(RENEW_BACK).toBe(3);
+        await octoberCandidates();
+        holds.mockReturnValue(false);
+        atlas.mockClear();
+        after.mockClear();
+        vi.advanceTimersByTime(RENEW_BACK * BUCKET_MS);
+        const { octoberCandidates: cold } = await load();
+        return { cold, CLAIM_SPREAD_MS };
+      }
+      /** Reading Atlas is what makes an instance hold the corpus. */
+      const atlasAnswers = (candidates: unknown[]) =>
+        atlas.mockImplementation(async () => {
+          holds.mockReturnValue(true);
+          return { candidates };
+        });
+      afterEach(() => vi.restoreAllMocks());
+
+      it("answers from what it stitched, then cuts this bucket's index from Atlas behind the answer", async () => {
+        const { cold, CLAIM_SPREAD_MS } = await threeBack();
+        const fresher = [...corpus, event("d")];
+        atlasAnswers(fresher);
+        const read = await cold();
+        // The visitor got the older slice and did not wait for Atlas.
+        expect(ids(read)).toEqual(sliceIds);
+        expect(atlas).not.toHaveBeenCalled();
+        expect(read.via).toMatch(
+          /^shared in \d+\.\d s, index 3 buckets back, renewing behind$/,
+        );
+        const now = await bucketNow();
+        expect(store.has(indexKey(now))).toBe(false);
+        // Held open behind the answer, and done once the spread has passed.
+        expect(after).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(CLAIM_SPREAD_MS);
+        expect(atlas).toHaveBeenCalled();
+        expect(store.has(indexKey(now))).toBe(true);
+        // This instance now answers with the fresher slice...
+        expect(ids(await cold())).toEqual([...sliceIds, "d"]);
+        // ...and so does the next cold one, without Atlas and without looking back.
+        holds.mockReturnValue(false);
+        atlas.mockClear();
+        const { octoberCandidates: next } = await load();
+        const after2 = await next();
+        expect(ids(after2)).toEqual([...sliceIds, "d"]);
+        expect(after2.via).toMatch(/^shared in \d+\.\d s$/);
+        expect(atlas).not.toHaveBeenCalled();
+      });
+
+      it("leaves the renewal to the instance that claimed the bucket", async () => {
+        const { cold, CLAIM_SPREAD_MS } = await threeBack();
+        const now = await bucketNow();
+        store.set(claimKey(now), { bucket: now, by: "another instance" });
+        const read = await cold();
+        expect(ids(read)).toEqual(sliceIds);
+        await vi.advanceTimersByTimeAsync(CLAIM_SPREAD_MS);
+        expect(atlas).not.toHaveBeenCalled();
+        expect(store.has(indexKey(now))).toBe(false);
+      });
+
+      it("keeps its answer when Atlas will not answer the renewal, and stores nothing", async () => {
+        const { cold, CLAIM_SPREAD_MS } = await threeBack();
+        atlas.mockResolvedValue({ candidates: [], outage: "unreachable" });
+        const read = await cold();
+        expect(ids(read)).toEqual(sliceIds);
+        expect(read.outage).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(CLAIM_SPREAD_MS);
+        expect(atlas).toHaveBeenCalledTimes(1);
+        const now = await bucketNow();
+        expect(store.has(indexKey(now))).toBe(false);
+        expect(ids(await cold())).toEqual(sliceIds);
+      });
+
+      it("does not renew for an index two buckets back", async () => {
+        vi.useFakeTimers();
+        holds.mockReturnValue(true);
+        const { octoberCandidates, BUCKET_MS, CLAIM_SPREAD_MS } = await load();
+        await octoberCandidates();
+        holds.mockReturnValue(false);
+        atlas.mockClear();
+        vi.advanceTimersByTime(2 * BUCKET_MS);
+        const { octoberCandidates: cold } = await load();
+        await cold();
+        await vi.advanceTimersByTimeAsync(CLAIM_SPREAD_MS);
+        expect(atlas).not.toHaveBeenCalled();
+      });
+    });
+
+    it("finishes the last-resort fill for a page that stopped waiting", async () => {
+      // Atlas takes 30 s; the page gives up at 9 s (SilverStar's village).
+      vi.useFakeTimers();
+      atlas.mockImplementationOnce(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => {
+              holds.mockReturnValue(true);
+              resolve({ candidates: corpus });
+            }, 30_000),
+          ),
+      );
+      const kept: Promise<unknown>[] = [];
+      after.mockImplementation((fn: () => unknown) => {
+        kept.push(Promise.resolve(fn()));
+      });
+      const { octoberCandidates } = await load();
+      const page = Promise.race([
+        octoberCandidates(),
+        new Promise((resolve) => setTimeout(() => resolve("gave up"), 9_000)),
+      ]);
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(await page).toBe("gave up");
+      // What the platform was asked to hold open is the fill and its writes.
+      expect(kept).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(21_000);
+      await kept[0];
+      expect(store.has(indexKey(await bucketNow()))).toBe(true);
+      expect(store.size).toBe(3);
+      after.mockImplementation((fn: () => unknown) => void fn());
     });
 
     it("reads the corpus itself only when no bucket of the hour has an index", async () => {

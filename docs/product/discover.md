@@ -355,6 +355,11 @@ page prints how it came by the read as hidden `data-discovery-read`.
 `?age=` and `?on=` still read Atlas directly and can still stall a cold
 instance.
 
+Since M1979 (2026-12-16) an instance that finds the newest index three or more
+buckets old answers from it and renews it from Atlas behind the answer, so
+the index no longer runs out while the site has readers; the record is
+`docs/product/silverstar/FRONT-PAGE-M1891.md` §13.
+
 **Scoping the wire to the active area was considered and not built**
 (M1878). Most of the roughly 16 MB page is other areas' subjects (M1874
 counted 11,213 sent: Vancouver 3,415, Okanagan 1,905, then Toronto, Calgary,

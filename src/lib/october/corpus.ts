@@ -37,7 +37,13 @@ import {
 // Overridable only so the stitching can be exercised on a small corpus.
 const PIECE = Number(process.env.OCTOBER_SLICE_PIECE) || OCTOBER_SLICE_PIECE;
 
-export { FRESH_MS, BUCKET_MS, LOOKBACK } from "@/lib/data/sharedSlice";
+export {
+  FRESH_MS,
+  BUCKET_MS,
+  LOOKBACK,
+  RENEW_BACK,
+  CLAIM_SPREAD_MS,
+} from "@/lib/data/sharedSlice";
 
 /** What a surface gets of the corpus: Atlas's answer, or that it gave none. */
 export type OctoberRead = SliceRead;

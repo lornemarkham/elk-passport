@@ -288,3 +288,71 @@ A–I order with section navigation, the moment naming the hour instead of
 reordering the page, equal cards (Avaware no longer a banner), and Big White
 as the second configuration. Every capability in §2 and §9 is kept;
 `MountainFeed.tsx` and `PosterCard.tsx` are gone.
+
+## 13. M1979 — nobody waits for Atlas while there is something to stitch (2026-12-16)
+
+M1976 read production four times back to back and one read said "Atlas isn't
+answering for SilverStar's village right now": the burst problem of §11.
+
+**What the code said, and what was reproduced.** The store
+(`src/lib/data/sharedSlice.ts`) had two gaps, and §11's reading (a) was one
+of them:
+
+1. Only an instance that holds the corpus cuts an index, and an instance that
+   stitched never holds it. Once the instance that last read Atlas is gone,
+   the newest index ages out of the hour's lookback and the next cold arrival
+   reads Atlas in front of its visitor. The mountain page waits 9 s; Atlas
+   takes 20–35 s.
+2. The page that gave up at 9 s left its fill running with nothing holding
+   the instance open. Next writes an `unstable_cache` result through the
+   request's pending writes, which had already been flushed, so the index and
+   pieces that fill was making were not sure to reach the store for the next
+   arrival.
+
+Reproduced locally on the built app with `VERCEL=1`, the 2026-12-15
+production corpus (13 MB, 29 pieces) and an Atlas stand-in held to 15 s per
+corpus read: a cold instance with an empty store answered in 9.1 s with the
+village lost.
+
+**What changed.**
+
+- An instance that has to look `RENEW_BACK` (3) buckets back still answers
+  from what it stitched, then reads Atlas **behind the answer** and cuts the
+  current bucket's index. One instance per bucket does it: a claim in the same
+  store, looked for after a random wait of up to 4 s, because cold instances
+  arrive together and each would otherwise read the whole corpus at once. A
+  lost claim, an outage or a failed write changes nothing; the next bucket's
+  reader tries again, and three buckets remain before anybody would wait.
+- Every fill is handed to `after()`, so it and its writes finish whether or
+  not the page is still waiting.
+- The note says so: `…, index 3 buckets back, renewing behind`.
+
+October, Discovery and Christmas's callers of the same store get the same
+behaviour. Nothing a visitor reads changed, and the shared copy is still at
+most an hour old (now usually under forty minutes).
+
+**Measured locally** (same set-up, instances sharing one Data Cache, the
+clock of the later ones moved 31 minutes on):
+
+| Read                                     | Answer                                                                         | Atlas corpus reads                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------- |
+| Cold instance, empty store               | 9.1 s, village lost                                                            | 1 (in front of the visitor)        |
+| Second cold instance, 30 s later         | 1.6 s, 33 cards, `shared in 0.2 s`                                             | 0                                  |
+| Two cold instances at once, 31 min later | 1.6 s each, 33 cards, `shared in 0.2 s, index 3 buckets back, renewing behind` | 1 between them, behind the answers |
+| Another cold instance after that         | 1.6 s, 33 cards, `shared in 0.2 s, index 1 bucket back`                        | 0                                  |
+
+**Not proven.** A local process is never suspended after it answers, so gap 2
+is shown by the code path and a unit test (`corpus.test.ts`, "finishes the
+last-resort fill for a page that stopped waiting"), not by Vercel. The first
+row can still happen: a store with no index at all (the first read after the
+keys change, or an hour with no reader of October, Discovery or a mountain)
+has nothing to stitch, and that visitor waits for Atlas. Production was not
+caught failing this session, so gap 1 is consistent with what it showed and
+not confirmed by it: 28 reads between 13:52Z and 14:13Z, all listing the
+village; the 7 that landed on cold instances found the index one bucket back
+(13:52Z), two back (14:03Z) and one back again (14:13Z). An instance holding
+the corpus was alive and cut an index when a request reached it after its
+copy went stale; the failure needs that instance gone for an hour.
+After the release, read `data-village-read` in a burst: `renewing behind` on
+a fast answer is the change working; a 9 s answer with no note is the
+remaining first-fill case.
