@@ -42,6 +42,7 @@ import {
   dateChips,
   daySheet,
   longDay,
+  earliestFirst,
   openRank,
   resolveDate,
   stays,
@@ -690,6 +691,10 @@ async function VillageSections({
     );
   const rowsOf = (id: string): Happening[] =>
     byOpen(eat.find((g) => g.id === id)?.rows ?? []);
+  /** Coffee starts a day: the earliest stated opening leads. */
+  const coffeeRows = [...rowsOf("coffee")].sort((a, b) =>
+    earliestFirst(hours[a.stop.id], hours[b.stop.id]),
+  );
   const lunchRows = (() => {
     const seen = new Set<string>();
     return byOpen([...rowsOf("lunch"), ...rowsOf("dinner")]).filter(
@@ -795,6 +800,7 @@ async function VillageSections({
       {/* ── Coffee ─────────────────────────────────────────────────── */}
       <Panel
         view="coffee"
+        photo={dest.panelPhotos?.coffee}
         kicker={`Coffee & breakfast · ${longDay(date)}`}
         title="Where the day starts"
         line="Hours are the venue's own published words for that day; where Atlas has none, it says so — it does not mean closed."
@@ -813,7 +819,7 @@ async function VillageSections({
         }
       >
         <CardGrid
-          rows={rowsOf("coffee")}
+          rows={coffeeRows}
           ctx={ctx}
           label="Coffee and breakfast"
           empty={none("coffee place")}
@@ -823,6 +829,7 @@ async function VillageSections({
       {/* ── Lunch ──────────────────────────────────────────────────── */}
       <Panel
         view="lunch"
+        photo={dest.panelPhotos?.lunch}
         kicker={`Lunch & restaurants · ${longDay(date)}`}
         title="Something proper to eat"
         line="Venues on the mountain. Hours change through the season — each card says what Atlas knows for that day."
@@ -849,6 +856,7 @@ async function VillageSections({
       {/* ── Après & music ──────────────────────────────────────────── */}
       <Panel
         view="apres"
+        photo={dest.panelPhotos?.apres}
         kicker={
           moment === "last-call"
             ? "Last call · après o'clock"

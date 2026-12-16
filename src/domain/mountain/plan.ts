@@ -232,6 +232,32 @@ export const openRank = (hours: string | undefined): number =>
       ? 2
       : 0;
 
+/**
+ * The minute a venue says it opens, read from its own published words for the
+ * day ("As published: Sat 7:30am - 4:30pm" → 450). Undefined when the words
+ * carry no opening clock time: unknown, never midnight.
+ */
+export function opensAt(hours: string | undefined): number | undefined {
+  if (!hours || openRank(hours) !== 0) return undefined;
+  const m = /(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?/i.exec(
+    hours.replace(/^As published:\s*/i, ""),
+  );
+  if (!m) return undefined;
+  const h = Number(m[1]) % 12;
+  return (m[3]!.toLowerCase() === "p" ? h + 12 : h) * 60 + Number(m[2] ?? 0);
+}
+
+/**
+ * For the start of a day: venues that say they are open, earliest opening
+ * first; then ones that say nothing; then ones shut that day. A reorder only.
+ */
+export const earliestFirst = (
+  a: string | undefined,
+  b: string | undefined,
+): number =>
+  openRank(a) - openRank(b) ||
+  (opensAt(a) ?? 24 * 60) - (opensAt(b) ?? 24 * 60);
+
 /** Weekday and day as a visitor says it: "Friday, Dec 18". */
 export function longDay(date: string): string {
   const names = [

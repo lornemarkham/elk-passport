@@ -48,6 +48,35 @@ for (const [label, viewport] of [
   test.describe(label, () => {
     test.use({ viewport });
 
+    // M1976: on live data most venues have no picture of their own, so the
+    // village panels open on the mountain itself — credited, dated, in frame.
+    test(`the village panels open on a credited photograph of the mountain (${label})`, async ({
+      page,
+    }) => {
+      for (const view of ["coffee", "lunch", "apres"]) {
+        await open(page, view);
+        const band = page
+          .locator(`[data-panel~=${view}]`)
+          .getByTestId("panel-photo");
+        await expect(band).toBeVisible();
+        await expect
+          .poll(() =>
+            band
+              .locator("img")
+              .evaluate((i: HTMLImageElement) => i.naturalWidth),
+          )
+          .toBeGreaterThan(0);
+        await expect(band.getByRole("link")).toContainText(/Photo: .+ · CC BY/);
+        await fits(page);
+      }
+      // Data and decisions lead their own panels: no photograph stands in for
+      // today's snow, or pushes the stay-or-drive choice down the page.
+      for (const view of ["lifts", "snow", "stay"])
+        await expect(
+          page.locator(`[data-panel~=${view}]`).getByTestId("panel-photo"),
+        ).toHaveCount(0);
+    });
+
     test(`the mountain first, the moment next, and nothing off the edge (${label})`, async ({
       page,
     }) => {

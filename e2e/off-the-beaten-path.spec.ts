@@ -73,7 +73,8 @@ test.describe("Off the Beaten Path — Avaware", () => {
     // business banners. Bradley and AvaWare remain discoverable as equal
     // cards alongside other experiences." This supersedes the M1926 wide card.
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/snow/silverstar");
+    // M1975: a mountain page shows one category at a time; this row is in Nearby.
+    await page.goto("/snow/silverstar?view=nearby");
     await expect(
       page.getByRole("heading", { name: "Off the beaten path" }),
     ).toBeVisible({ timeout: 30_000 });
