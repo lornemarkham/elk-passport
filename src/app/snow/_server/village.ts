@@ -48,16 +48,27 @@ const norm = (n: string): string =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+/**
+ * The circle a mountain's records are read inside (M1965). Without one it is
+ * SilverStar's village, as it always was.
+ */
+export interface VillageArea {
+  readonly origin: { readonly latitude: number; readonly longitude: number };
+  readonly withinKm: number;
+}
+
 export async function villageData(
   mt: AtlasMountain | null,
   pool?: SliceRead,
+  area?: VillageArea,
 ): Promise<VillageData> {
   const read = pool ?? (await discoveryPool());
   const experiences = read.outage
     ? []
     : read.candidates.map(candidateToExperience);
-  const stops = villageStops(experiences);
-  const other = otherStops(experiences);
+  const opts = area ? { origin: area.origin, withinKm: area.withinKm } : {};
+  const stops = villageStops(experiences, opts);
+  const other = otherStops(experiences, opts);
   const resort: Record<string, { page?: string; menus: string[] }> = {};
   for (const e of mt?.village?.entries ?? [])
     if (e.page || e.menus.length)

@@ -4,15 +4,21 @@ import { useState } from "react";
 import { btn } from "./kit";
 
 /**
- * Send the SilverStar page to the crew. The phone's own share sheet where it
+ * Send a mountain's page to the crew. The phone's own share sheet where it
  * exists; otherwise the link is copied. Nothing is sent by Passport.
  */
 export function ShareMountain({
   title,
   path,
+  name = "SilverStar",
+  className,
 }: {
   title: string;
   path: string;
+  /** The mountain, as the button says it. */
+  name?: string;
+  /** Replaces the Snow button style (the light mountain pages). */
+  className?: string;
 }) {
   const [note, setNote] = useState("");
 
@@ -32,11 +38,15 @@ export function ShareMountain({
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" onClick={share} className={`${btn} min-h-11`}>
-        Share SilverStar with the crew
+      <button
+        type="button"
+        onClick={share}
+        className={className ?? `${btn} min-h-11`}
+      >
+        Share {name} with the crew
       </button>
       {note && (
-        <span role="status" className="text-sm">
+        <span role="status" className="text-sm text-white">
           {note}
         </span>
       )}

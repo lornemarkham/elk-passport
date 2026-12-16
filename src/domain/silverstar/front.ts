@@ -75,7 +75,7 @@ const day = (s: Stop): string | undefined => s.when.day;
  * Collapse a list of dated stops so each series shows once, at its first
  * session in the list, carrying how many later sessions Atlas lists.
  */
-function collapse(
+export function collapse(
   stops: readonly Stop[],
   allDated: readonly Stop[],
 ): Happening[] {
@@ -270,14 +270,17 @@ export function challengeOfWeek(today: string): Challenge {
  * no votes and nothing implied about what anyone thinks. Asking one opens
  * People's Pulse with the words filled in, still the asker's to change.
  */
-export const MOUNTAIN_QUESTIONS: readonly string[] = [
+export const mountainQuestions = (name: string): readonly string[] => [
   "Powder day: first chair or sleep in?",
   "Is night skiing better than day skiing?",
-  "Best après spot at SilverStar?",
+  `Best après spot at ${name}?`,
   "Skiers or snowboarders: who has more fun?",
   "Is a bluebird day better than a powder day?",
   "Hot chocolate or apple cider after the last run?",
 ];
+
+export const MOUNTAIN_QUESTIONS: readonly string[] =
+  mountainQuestions("SilverStar");
 
 /** The People's Pulse create page, with a question filled in. */
 export const pulseHref = (q: string): string =>
@@ -299,18 +302,29 @@ export interface SeshDoor {
 export const SESH_DEMO = "/snow/sesh-wars/demo/m/silverstar";
 export const SESH_REAL = "/snow/sesh-wars";
 
-export function seshDoor(live: boolean): SeshDoor {
+/**
+ * One Sesh Wars, every mountain (M1965): the door opens the shared
+ * competition at this mountain's page (`/m/<id>`), never a copy of it.
+ */
+export function seshDoor(
+  live: boolean,
+  mountainId = "silverstar",
+  name = "SilverStar",
+): SeshDoor {
+  const demo = `/snow/sesh-wars/demo/m/${mountainId}`;
+  const real =
+    mountainId === "silverstar" ? SESH_REAL : `${SESH_REAL}/m/${mountainId}`;
   return live
     ? {
-        href: SESH_REAL,
+        href: real,
         cta: "Enter Sesh Wars",
         line: "The park competition is open. Post a clip on a park feature, answer a challenge, and let the mountain vote its champions.",
-        other: { href: SESH_DEMO, label: "Try the SilverStar demo first" },
+        other: { href: demo, label: `Try the ${name} demo first` },
       }
     : {
-        href: SESH_DEMO,
-        cta: "Play the SilverStar demo",
-        line: "The park competition. The real one opens when it's switched on; the SilverStar demo is fully playable on your phone now, with fictional riders.",
+        href: demo,
+        cta: `Play the ${name} demo`,
+        line: `The park competition. The real one opens when it's switched on; the ${name} demo is fully playable on your phone now, with fictional riders.`,
         other: { href: SESH_REAL, label: "The real Sesh Wars" },
       };
 }
@@ -362,8 +376,11 @@ export function crewSeeds(
 }
 
 /** The crew-day link for a mountain day that already has cards in it. */
-export const crewDayHref = (ids: readonly string[]): string => {
-  const base = "/snow/new?mountain=silverstar";
+export const crewDayHref = (
+  ids: readonly string[],
+  mountainId = "silverstar",
+): string => {
+  const base = `/snow/new?mountain=${encodeURIComponent(mountainId)}`;
   const picked = ids.slice(0, CREW_SEED_MAX);
   return picked.length
     ? `${base}&with=${picked.map(encodeURIComponent).join(",")}`

@@ -279,3 +279,12 @@ real riders' video uploads: a Storage bucket that is metered past 1 GB (about
 band, and a moderators table someone must fill. ADR 019 says "Awaits the
 owner" and `docs/product/snow/SESH-WARS.md` §9 lists the plan, the age model
 and the moderator as the owner's calls. It stays with the owner.
+
+## 12. M1965 — the page became the mountain template (2026-12-16)
+
+Operation First Chair moved this composition onto one template for every
+mountain (`docs/product/mountain/FIRST-CHAIR-M1965.md`): warm white, a fixed
+A–I order with section navigation, the moment naming the hour instead of
+reordering the page, equal cards (Avaware no longer a banner), and Big White
+as the second configuration. Every capability in §2 and §9 is kept;
+`MountainFeed.tsx` and `PosterCard.tsx` are gone.

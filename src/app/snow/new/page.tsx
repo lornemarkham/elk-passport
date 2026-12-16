@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SnowPage } from "@/components/snow/kit";
 import { NewDay } from "@/components/snow/NewDay";
 import { crewSeeds, type CrewSeed } from "@/domain/silverstar/front";
+import { destinationById } from "@/domain/mountain/destinations";
 import { withDeadline } from "../_server/mountain";
 import { sharedDaysReady } from "../_server/readiness";
 import { villageData } from "../_server/village";
@@ -10,9 +11,10 @@ import { villageData } from "../_server/village";
 const SEED_DEADLINE_MS = 6_000;
 
 /**
- * Cards chosen on SilverStar's front page (`?with=<id>,<id>`), looked up in
- * the village's own Atlas stops so the day lists Atlas's name for each, never
- * words from the link. Only for a SilverStar day; a slow or silent Atlas
+ * Cards chosen on a mountain's front page (`?with=<id>,<id>`), looked up in
+ * that mountain's own Atlas stops so the day lists Atlas's name for each, never
+ * words from the link. Only for a mountain destination (M1965: SilverStar and
+ * Big White share the template); a slow or silent Atlas
  * starts the day without them rather than holding the page.
  */
 async function seedsFor(
@@ -24,9 +26,13 @@ async function seedsFor(
     .map((s) => s.trim())
     .filter((s) => /^[\w-]{1,80}$/.test(s))
     .slice(0, 12);
-  if (mountain !== "silverstar" || !ids.length) return [];
+  const dest = destinationById(mountain);
+  if (!dest || !ids.length) return [];
   return withDeadline(
-    villageData(null)
+    villageData(null, undefined, {
+      origin: dest.centre,
+      withinKm: dest.withinKm,
+    })
       .then((v) => crewSeeds(v.stops, ids))
       .catch(() => []),
     SEED_DEADLINE_MS,

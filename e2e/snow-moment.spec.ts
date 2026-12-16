@@ -42,8 +42,8 @@ for (const [instant, moment, title, href] of AT)
     await expect(lead).toHaveAttribute("data-moment", moment);
     await expect(lead).toContainText(title);
     await expect(lead).toHaveAttribute("href", href);
-    // The one button the page always had is still first.
+    // The gateway's own first actions are still there (M1965).
     await expect(
-      page.getByRole("link", { name: /go have a snow day/i }).first(),
+      page.getByRole("link", { name: /plan a snow day/i }).first(),
     ).toBeVisible();
   });
