@@ -228,7 +228,11 @@ test("a crew plans, plays, remembers and goes again", async ({
   await page.getByLabel("A moment").fill("Ben met a tree and the tree won");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Next adventure idea").fill("Whistler in January");
-  await page.getByRole("button", { name: "Suggest" }).click();
+  // Scoped: every page also carries "Report a problem or suggest something".
+  await page
+    .getByTestId("next")
+    .getByRole("button", { name: "Suggest" })
+    .click();
   await page.getByTestId("next").getByRole("button", { name: /☆/ }).click();
   const recap = page.getByTestId("recap");
   await expect(recap).toContainText("Powder Friday");

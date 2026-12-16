@@ -94,3 +94,22 @@ Repository specifics:
 - Atlas is reached over HTTP with `ATLAS_API_URL` and a bearer token. Local
   `.env.local` points at a **local** Atlas; production Atlas is a different
   host. Measure against the right one.
+
+---
+
+## Rapid Growth (2026-12-14, founder decision, M1883)
+
+Policy: `~/lodge/elk-engineering-os/standards/rapid-growth.md`.
+
+- **GO HAVE A DAY and Christmas are RAPID GROWTH.** Routine, tested work is
+  **AUTO-SHIP by default**: commit, let the release runner test, deploy and
+  smoke it, then verify the live page. No AUTO-SHIP line is needed in the brief.
+- **PROTECTED stays protected:** real user accounts, auth, payments and
+  personal data. Work that touches them keeps the stricter rules and SHIP gates.
+- Report `NEEDS APPROVAL: none` for routine work; escalate only the items on the
+  policy's §2 list (irreversible, architectural, security/privacy, legal, spend).
+- **Customer feedback (RG-8):** every page carries "Report a problem or suggest
+  something" (`src/components/feedback/PageFeedback.tsx`, mounted in the root
+  layout). It records the page path and the words, no personal data, into the
+  community queue reviewed at `/contribute/review`. Daily count, for
+  `elk-outcomes`: `GET /api/feedback/daily`.

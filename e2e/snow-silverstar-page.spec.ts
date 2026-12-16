@@ -89,15 +89,13 @@ for (const [label, viewport] of [
       "Opening day Fri, Dec 4",
     );
     await expect(page.getByTestId("opening-moved")).toHaveCount(0);
-    await expect(
-      page.getByTestId("silverstar-venues").getByRole("listitem"),
-    ).not.toHaveCount(0);
-    await expect(
-      page.getByTestId("silverstar-activities").getByRole("listitem"),
-    ).toHaveCount(15);
-    await expect(
-      page.getByTestId("silverstar-services").getByRole("listitem"),
-    ).not.toHaveCount(0);
+    // The hero says the snow in one line, from the same reading (M1891). The
+    // village's venues now come from the village guide's Atlas stops, not the
+    // mountain route, so they are proven in silverstar-front.spec.ts.
+    const line = page.getByTestId("snow-line");
+    await expect(line).toHaveAttribute("data-reading", "fresh");
+    await expect(line).toContainText("40 cm");
+    await expect(line).toContainText("0/10");
     await expect(page.getByRole("link", { name: /Pow Cam/ })).toHaveAttribute(
       "href",
       /skisilverstar\.com/,

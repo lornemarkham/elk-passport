@@ -304,3 +304,30 @@ export function decodePlan(raw: string | null | undefined): Plan {
 
 export const weekdayName = (day: string): string =>
   ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][isoWeekday(day)];
+
+/** Where a phone keeps its SilverStar day: the guide and the front page share it. */
+export const PLAN_STORE = "silverstar-day-v1";
+
+/**
+ * A stop added to the end of a day. The day's date is kept if it has one,
+ * else the stop's own date, else today: the guide's own rule, shared so the
+ * front page and the guide add a stop the same way.
+ */
+export function withStop(
+  p: Plan,
+  stop: { readonly id: string; readonly when: { readonly day?: string } },
+  today: string,
+): Plan {
+  if (p.items.some((i) => i.id === stop.id)) return p;
+  return {
+    ...p,
+    date: p.date || stop.when.day || today,
+    items: [...p.items, { id: stop.id }].slice(0, 12),
+  };
+}
+
+/** The village guide, opened on a day. */
+export const planHref = (p: Plan): string =>
+  p.items.length
+    ? `/snow/silverstar/explore?plan=${encodeURIComponent(encodePlan(p))}#my-day`
+    : "/snow/silverstar/explore#my-day";

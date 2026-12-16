@@ -32,7 +32,6 @@ const SERVER_ONLY = new Set([
   "src/app/october/discovery/a/page.tsx",
   "src/app/october/page.tsx",
   "src/app/quick/draconids/page.tsx",
-  "src/app/snow/silverstar/page.tsx",
   "src/components/christmas/movies/Where.tsx",
   "src/components/design-lab/DayDetail.tsx",
   "src/components/design-lab/WhiteDetail.tsx",

@@ -1224,6 +1224,27 @@ plan on the visitor's phone and in a link; it is **not yet** an Adventure on the
 shared core, and whether it should become one is left open (see the guide's open
 question), not decided here.
 
+_SilverStar's front page is the mountain's 2026-12-15_ (owner brief "P1 — Operation
+SilverStar: flagship product experience", mission 1891;
+`docs/product/silverstar/FRONT-PAGE-M1891.md`): _First chair. Last call.
+Everything in between._ `/snow/silverstar` opens on a photograph of the mountain
+and the snow in one line (Atlas's reading, with its age), then the **moment** —
+Passport's reading of the resort's clock, never of the lifts — decides what
+leads: the snow in the morning, the hill by day, après from three, tonight after
+six. What's on, where to eat and après, and the village's hidden corners are the
+village guide's own Atlas stops (one SilverStar, not a second catalogue), each a
+photographic card with **+ My day** (the guide's own day), **Save** (the shared
+boards) and **Who's in?** (the phone's share sheet — texting is the channel). The
+crew's doors open the shared experiences rather than SilverStar copies of them:
+Snow Day, a daily and a weekly challenge from Snow Day's safe catalogue, Sesh
+Wars, Mountain Pulse questions (People's Pulse, prompts not polls), Date Night,
+the hockey site for game night, and Christmas in the village in season. A
+sentence box asks Discovery at SilverStar. Openly licensed photographs of
+SilverStar itself (credited, dated 2007–2014) set the mood of the page and its
+doors only — never a find's picture (2026-11-13 rule unchanged). The resort
+dashboard (season facts, official links, cameras) moves below, intact. One
+composition; it answers no open question below, and builds nothing in §13/§14.
+
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
 
@@ -1525,6 +1546,17 @@ _Atlas provides intelligence; GoHaveADay provides the experience._
   _Sources & accuracy_.
 - This supersedes the hand-made favourite page of the 2026-11-22 entry
   above: a local favourite is the shared page with an editor's note.
+
+### "Been there. Done that." — people who did it say so (2026-12-15)
+
+From the owner's _Avaware: finish the experience_ brief (mission 1926). On a
+featured Off the Beaten Path experience a signed-in person can record that
+they did it, add their own words and a date, and choose, explicitly, whether
+to share. Private is the default; shared words are reviewed before they
+show (an administrator's show at once); nobody gets a feed, followers or
+reactions. Text first; photos and video are phase two. It answers no
+question in §15 (it is a step on §2.9 REMEMBER and the §2.10 return path),
+and "lived" state elsewhere is still undecided.
 
 ### A town page is a door into Discovery, not a directory (2026-12-08)
 

@@ -3,6 +3,10 @@ import Link from "next/link";
 import { MountainScene } from "@/components/snow/MountainScene";
 import { GoButton, SnowPage, SoftLink, Card } from "@/components/snow/kit";
 import { MyDays } from "@/components/snow/MyDays";
+import { SnowMomentLead } from "@/components/snow/SnowMomentLead";
+import { OffBeatenSection } from "@/components/featured/OffBeatenCard";
+import { offBeatenIn } from "@/domain/featured/offbeaten";
+import { localDay } from "@/domain/experience/eventTime";
 import { SuggestSomething } from "@/components/contributions/SuggestSomething";
 
 export const metadata: Metadata = {
@@ -53,6 +57,7 @@ export default function SnowHome() {
           </section>
 
           <div className="mx-auto max-w-5xl space-y-10 px-5 pb-24">
+            <SnowMomentLead />
             <MyDays />
 
             <Link
@@ -80,6 +85,13 @@ export default function SnowHome() {
                 Enter
               </span>
             </Link>
+
+            <OffBeatenSection
+              items={offBeatenIn("snow")}
+              today={localDay(new Date())}
+              tone="dark"
+              testId="snow-otbp"
+            />
 
             <Link
               href="/snow/silverstar"

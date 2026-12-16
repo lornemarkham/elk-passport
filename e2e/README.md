@@ -109,3 +109,18 @@ Three keys fail on every shape and are recorded, not fixed here:
 
 Full runs rewrite screenshots under `docs/product/**/screenshots/`; restore
 the ones you did not mean to change before committing.
+
+## A server on a chosen day
+
+Specs over a dated fixture on a page that reads the real clock (Christmas)
+pass only while the fixture's dates are ahead. `e2e/support/fake-clock.mjs`
+starts a test server's clock at `FAKE_NOW`; the spec sets the browser's to
+match from `E2E_CLOCK` and is skipped without it (M1898):
+
+```bash
+node scripts/silverstar/village-mock.mjs 3125
+FAKE_NOW=2026-12-01T12:00:00-07:00 NODE_OPTIONS="--import $PWD/e2e/support/fake-clock.mjs" \
+ATLAS_API_URL=http://127.0.0.1:3125 npx next start -p 3122
+E2E_VILLAGE=1 E2E_CLOCK=2026-12-01T12:00:00-07:00 E2E_PORT=3122 \
+  npx playwright test e2e/silverstar-food-m1263.spec.ts        # 1 passed
+```

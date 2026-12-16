@@ -1,0 +1,74 @@
+import type { StaticImageData } from "next/image";
+import alpenglow from "./alpenglow.jpg";
+import village from "./village.jpg";
+import mainStreet from "./main-street.jpg";
+import chalet from "./chalet.jpg";
+
+/**
+ * **Photographs of SilverStar itself** (M1891), the same rule as Christmas's
+ * six ways (M1128): openly licensed on Wikimedia Commons, credited as the
+ * licence asks, printed beside the picture. They set the mood of the mountain
+ * page and its doors; they are **never** a find's picture. An event, a place or
+ * a restaurant keeps Atlas's own picture or the plain frame (§12, 2026-11-13).
+ *
+ * They are old photographs (2007–2014) of the mountain and the village, so
+ * nothing on the page lets one stand for today's snow or today's village.
+ */
+export interface MountainPhoto {
+  readonly image: StaticImageData;
+  readonly alt: string;
+  /** `object-position`, where the subject sits. */
+  readonly focus: string;
+  readonly page: string;
+  readonly author: string;
+  readonly license: string;
+  readonly licenseUrl: string;
+  readonly taken: string;
+}
+
+const BY_SA_3 = {
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
+};
+
+export const PHOTOS = {
+  alpenglow: {
+    image: alpenglow,
+    alt: "Silver Star Mountain's snowy summit lit gold by the last sun under an orange evening sky",
+    focus: "60% 70%",
+    page: "https://commons.wikimedia.org/wiki/File:Silver_Star_Moountain_-_panoramio.jpg",
+    author: "Jack Borno",
+    taken: "December 2013",
+    ...BY_SA_3,
+  },
+  village: {
+    image: village,
+    alt: "Brightly painted SilverStar village lodges under deep snow among tall frosted spruce",
+    focus: "50% 65%",
+    page: "https://commons.wikimedia.org/wiki/File:Silver_Star_Mountain_-_panoramio.jpg",
+    author: "Jack Borno",
+    taken: "February 2011",
+    ...BY_SA_3,
+  },
+  mainStreet: {
+    image: mainStreet,
+    alt: "SilverStar's Main Street: tall orange, blue and green Victorian-style buildings and banners above a snowy street",
+    focus: "40% 55%",
+    page: "https://commons.wikimedia.org/wiki/File:Silver_star_village_(420837006).jpg",
+    author: "Jodie Wilson",
+    taken: "March 2007",
+    license: "CC BY 2.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/2.0",
+  },
+  chalet: {
+    image: chalet,
+    alt: "A small yellow chalet buried to its windows in snow, its roof capped with a deep pillow of fresh snow",
+    focus: "45% 50%",
+    page: "https://commons.wikimedia.org/wiki/File:Hooter_Hotel_-_panoramio.jpg",
+    author: "Jack Borno",
+    taken: "March 2014",
+    ...BY_SA_3,
+  },
+} as const satisfies Record<string, MountainPhoto>;
+
+export type PhotoId = keyof typeof PHOTOS;
