@@ -1,3 +1,4 @@
+import { MapShare } from "@/components/christmas/lights/MapShare";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -188,6 +189,7 @@ export default async function LightsPage({
                 {waitingForReview > 0 && ` · ${waitingForReview} waiting`}
               </Link>
             )}
+            <MapShare town={town.name.replace(/,\s*BC$/, "")} />
             <Link
               href="/christmas#discover"
               className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white/15 px-4 text-sm font-bold"

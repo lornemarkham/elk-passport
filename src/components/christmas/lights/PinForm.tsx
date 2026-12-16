@@ -62,6 +62,7 @@ export function PinForm({ town }: { readonly town: TownId | null }) {
   const [name, setName] = useState("");
   const [what, setWhat] = useState<What | null>(null);
   const [about, setAbout] = useState("");
+  const [hours, setHours] = useState("");
   const [photoOk, setPhotoOk] = useState(false);
   const [trap, setTrap] = useState("");
   const [busy, setBusy] = useState(false);
@@ -170,6 +171,7 @@ export function PinForm({ town }: { readonly town: TownId | null }) {
       kind: what,
       name,
       description: about,
+      hours,
       lat: at.lat,
       lng: at.lng,
       residential: what === "home",
@@ -464,6 +466,21 @@ export function PinForm({ town }: { readonly town: TownId | null }) {
             placeholder="Animated reindeer, music on the weekend, best after dark…"
             className="mt-1 w-full rounded-xl border border-[#0f3b2b]/20 p-3 text-base"
             data-testid="pin-about-input"
+          />
+        </label>
+        <label className="mt-3 block">
+          <span className="text-sm font-bold">
+            When are the lights on?{" "}
+            <span className="font-normal text-[#5b4a2e]">(optional)</span>
+          </span>
+          <input
+            type="text"
+            value={hours}
+            onChange={(e) => setHours(e.target.value)}
+            maxLength={80}
+            placeholder="Dusk to 10 pm, every night until Jan 1"
+            className="mt-1 w-full rounded-xl border border-[#0f3b2b]/20 p-3 text-base"
+            data-testid="pin-hours-input"
           />
         </label>
         <label className="mt-3 flex items-start gap-2 text-sm font-bold">
