@@ -68,7 +68,7 @@ export function OffBeatenCard({
     <Link
       href={pagePath(f)}
       data-testid="otbp-card"
-      className={`group flex h-full flex-col overflow-hidden rounded-2xl ${wide ? "md:flex-row" : ""} ${dark ? "bg-white/10 text-white ring-1 ring-white/20" : "bg-white text-[#111] shadow-sm ring-1 ring-black/10"}`}
+      className={`group flex h-full w-full max-w-full min-w-0 flex-col overflow-hidden rounded-2xl ${wide ? "md:flex-row" : ""} ${dark ? "bg-white/10 text-white ring-1 ring-white/20" : "bg-white text-[#111] shadow-sm ring-1 ring-black/10"}`}
     >
       <div
         className={`relative aspect-[16/10] w-full overflow-hidden bg-[#0b1d33] ${wide ? "md:aspect-auto md:min-h-[22rem] md:w-[55%] md:shrink-0" : ""}`}
@@ -89,10 +89,10 @@ export function OffBeatenCard({
         </span>
       </div>
       <div
-        className={`flex flex-1 flex-col gap-2 p-4 sm:p-5 ${wide ? "md:justify-center md:gap-3 md:p-10" : ""}`}
+        className={`flex min-w-0 flex-1 flex-col gap-2 p-4 sm:p-5 ${wide ? "md:justify-center md:gap-3 md:p-10" : ""}`}
       >
         <p
-          className={`truncate text-[11px] font-bold tracking-[0.14em] uppercase ${muted}`}
+          className={`line-clamp-1 text-[11px] font-bold tracking-[0.14em] break-words uppercase ${muted}`}
         >
           {f.name} · {f.place}
         </p>
@@ -168,7 +168,7 @@ export function OffBeatenSection({
     <section
       aria-labelledby="otbp-section-h"
       data-testid={testId}
-      className={className}
+      className={`${className} w-full max-w-full min-w-0`}
     >
       {heading && (
         <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
@@ -193,7 +193,13 @@ export function OffBeatenSection({
           </Link>
         </div>
       )}
-      <div className={single ? "" : "grid gap-4 md:grid-cols-2 lg:grid-cols-3"}>
+      <div
+        className={
+          single
+            ? "min-w-0"
+            : "grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-3"
+        }
+      >
         {items.map((f) => (
           <OffBeatenCard
             key={f.slug}
