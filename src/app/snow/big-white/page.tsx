@@ -14,6 +14,16 @@ export const dynamic = "force-dynamic";
  * proof it works with a configuration and no SilverStar code. No village
  * guide yet, so planning starts a Snow Day.
  */
-export default function BigWhitePage() {
-  return <MountainHome dest={destinationById("big-white")!} />;
+export default async function BigWhitePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ date?: string | string[] }>;
+}) {
+  const { date } = await searchParams;
+  return (
+    <MountainHome
+      dest={destinationById("big-white")!}
+      date={Array.isArray(date) ? date[0] : date}
+    />
+  );
 }

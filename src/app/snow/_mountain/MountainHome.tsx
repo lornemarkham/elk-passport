@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { ResortFactsCard } from "@/components/snow/MountainFacts";
 import { MountainTodaySection } from "@/components/snow/MountainToday";
 import { SilverStarConditions } from "@/components/snow/SilverStarConditions";
@@ -18,6 +18,20 @@ import {
   type CardContext,
 } from "@/components/mountain/MountainCard";
 import { MountainMap } from "@/components/mountain/MountainMap";
+import { More, Section } from "@/components/mountain/Section";
+import { YourDay } from "@/components/mountain/YourDay";
+import {
+  Beyond,
+  GetReady,
+  LiftsAndRuns,
+  StaySection,
+} from "@/components/mountain/Practical";
+import {
+  dateChips,
+  daySheet,
+  resolveDate,
+  stays,
+} from "@/domain/mountain/plan";
 import { OFF_BEATEN_PATH } from "@/domain/featured/offbeaten";
 import { CATEGORY_LABEL } from "@/domain/snow/challenges";
 import { mountainById } from "@/domain/snow/mountains";
@@ -94,10 +108,13 @@ function resortClock(): { today: string; minutes: number } {
 
 const NAV: readonly [string, string][] = [
   ["#top", "Overview"],
+  ["#day", "Your Day"],
   ["#today", "Mountain Today"],
+  ["#lifts", "Lifts & Runs"],
   ["#on", "What's On"],
   ["#do", "Things to Do"],
   ["#eat", "Eat & Drink"],
+  ["#stay", "Stay"],
   ["#map", "Map"],
   ["#plan", "Plan a Day"],
 ];
@@ -116,13 +133,17 @@ const NAV: readonly [string, string][] = [
  */
 export async function MountainHome({
   dest,
+  date,
 }: {
   readonly dest: MountainDestination;
+  /** The `?date=` a visitor chose (`YYYY-MM-DD`); anything else is today. */
+  readonly date?: string;
 }) {
   const mountain = mountainById(dest.id);
   const facts = resortFacts(dest.id);
   const { today, minutes } = resortClock();
   const moment = momentAt(minutes);
+  const chosen = resolveDate(date, today);
 
   // Started together: the village read does not wait for the snow.
   const village = withDeadline(
@@ -205,6 +226,21 @@ export async function MountainHome({
             <p className="max-w-xl text-lg font-semibold text-white/95">
               {dest.line}
             </p>
+            {dest.character && (
+              <ul
+                className="flex flex-wrap gap-2"
+                data-testid="mountain-character"
+              >
+                {dest.character.map((c) => (
+                  <li
+                    key={c}
+                    className="rounded-full border border-white/40 bg-black/25 px-3 py-1 text-xs font-bold text-white backdrop-blur"
+                  >
+                    {c}
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href={planHref}
@@ -259,6 +295,19 @@ export async function MountainHome({
           </ul>
         </nav>
 
+        {/* ── Your day: choose a date, see that day ──────────────────── */}
+        <Suspense fallback={<FeedSkeleton />}>
+          <YourDaySection
+            dest={dest}
+            village={village}
+            today={today}
+            chosen={chosen}
+            reading={mt.today}
+            hoursUrl={facts?.links.hours}
+            diningUrl={facts?.links.dining}
+          />
+        </Suspense>
+
         {/* ── B. The mountain today ──────────────────────────────────── */}
         <MountainNow
           dest={dest}
@@ -266,6 +315,12 @@ export async function MountainHome({
           route={mt.route}
           moment={moment}
           conditionsUrl={facts?.links.conditions}
+          liftsUrl={facts?.links.lifts}
+        />
+
+        <LiftsAndRuns
+          dest={dest}
+          reading={mt.today}
           liftsUrl={facts?.links.lifts}
         />
 
@@ -402,60 +457,6 @@ export async function MountainHome({
     </div>
   );
 }
-
-/** A section with the page's one heading style. */
-function Section({
-  id,
-  kicker,
-  title,
-  line,
-  action,
-  children,
-  testId,
-}: {
-  readonly id: string;
-  readonly kicker: string;
-  readonly title: ReactNode;
-  readonly line?: ReactNode;
-  readonly action?: ReactNode;
-  readonly children: ReactNode;
-  readonly testId?: string;
-}) {
-  return (
-    <section
-      id={id}
-      className="mx-auto max-w-[1280px] scroll-mt-16 space-y-4 pt-14"
-      aria-labelledby={`${id}-h`}
-      data-testid={testId}
-    >
-      <div className="flex flex-wrap items-end justify-between gap-3 px-5 lg:px-8">
-        <div>
-          <p className="text-xs font-black tracking-[0.22em] text-[var(--mt-accent)] uppercase">
-            {kicker}
-          </p>
-          <h2
-            id={`${id}-h`}
-            className="mt-1 text-3xl leading-none font-black tracking-tight sm:text-4xl"
-          >
-            {title}
-          </h2>
-          {line && <p className="max-w-2xl pt-2 text-[#1b1712]/70">{line}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-const More = ({ href, children }: { href: string; children: ReactNode }) => (
-  <Link
-    href={href}
-    className="inline-flex min-h-10 items-center rounded-full bg-white px-4 text-sm font-bold ring-1 ring-black/12 hover:ring-black/30"
-  >
-    {children}
-  </Link>
-);
 
 const age = (min?: number): string =>
   min === undefined
@@ -821,6 +822,10 @@ async function VillageSections({
         </Section>
       )}
 
+      {/* ── Stay, and before you go ──────────────────────────────── */}
+      <StaySection dest={dest} list={stays(stops, dest)} />
+      <GetReady dest={dest} />
+
       {/* ── F. Off the beaten path ───────────────────────────────── */}
       {(featured.length > 0 || gems.length > 0) && (
         <Section
@@ -889,6 +894,8 @@ async function VillageSections({
           />
         </Section>
       )}
+
+      <Beyond dest={dest} />
 
       {/* ── G. Make it a day ─────────────────────────────────────── */}
       <Section
@@ -1084,6 +1091,41 @@ async function VillageSections({
         </p>
       )}
     </SavedOnPage>
+  );
+}
+
+/** The date sheet: needs the village, so it streams in beside it. */
+async function YourDaySection({
+  dest,
+  village,
+  today,
+  chosen,
+  reading,
+  hoursUrl,
+  diningUrl,
+}: {
+  readonly dest: MountainDestination;
+  readonly diningUrl?: string;
+  readonly village: Promise<VillageData>;
+  readonly today: string;
+  readonly chosen: { date: string; asked: boolean };
+  readonly reading: Reading | null;
+  readonly hoursUrl?: string;
+}) {
+  const data = await village;
+  const sheet = daySheet(data.stops, resortFacts(dest.id), chosen.date);
+  return (
+    <YourDay
+      dest={dest}
+      sheet={sheet}
+      chips={dateChips(today, resortFacts(dest.id))}
+      today={today}
+      asked={chosen.asked}
+      stops={data.stops}
+      reading={reading}
+      hoursUrl={hoursUrl}
+      diningUrl={diningUrl}
+    />
   );
 }
 
