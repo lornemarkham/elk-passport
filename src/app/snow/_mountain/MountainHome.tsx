@@ -25,6 +25,7 @@ import {
   type CardContext,
 } from "@/components/mountain/MountainCard";
 import { MountainMap } from "@/components/mountain/MountainMap";
+import { MountainPlanner } from "@/components/mountain/MountainPlanner";
 import { Panel } from "@/components/mountain/Panel";
 import { PlanPanel } from "@/components/mountain/PlanPanel";
 import { StayDecision } from "@/components/mountain/StayDecision";
@@ -315,14 +316,16 @@ export async function MountainHome({
                 <AskBar
                   name={dest.name}
                   discoveryAt={dest.discoveryAt}
-                  asks={
-                    dest.asks ?? [
+                  planner
+                  asks={[
+                    ...(dest.asks ?? [
                       "Coffee before first chair",
                       "Which lifts and runs are open?",
                       "A late lunch",
                       "Where to stay",
-                    ]
-                  }
+                    ]),
+                    "Plan a day for us — nobody skis",
+                  ]}
                 />
               </div>
               <div className="space-y-2">
@@ -363,6 +366,16 @@ export async function MountainHome({
             </dl>
           </div>
         </section>
+
+        {/* ── A whole day, planned from what they said (M1983) ───────── */}
+        <div className="mx-auto max-w-[1280px] px-3 lg:px-8">
+          <MountainPlanner
+            at={dest.id}
+            name={dest.name}
+            date={chosen.date}
+            myDay={dest.guide ? "village" : "builder"}
+          />
+        </div>
 
         {/* ── The categories: always with you ────────────────────────── */}
         <div className="pt-6">
@@ -668,6 +681,7 @@ async function VillageSections({
   ) as Record<string, string>;
   const ctx: CardContext = {
     today,
+    day: date,
     mountain: dest.name,
     dayPlan: Boolean(dest.guide),
     shared: [...sharedPictures(stops)],

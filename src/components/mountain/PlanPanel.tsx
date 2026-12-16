@@ -148,7 +148,8 @@ function Picks({
           </div>
           <StopActions
             stop={s}
-            today={date}
+            today={today}
+            day={date}
             tone="light"
             mountain={mountain}
             dayPlan={dayPlan}
@@ -472,7 +473,8 @@ export function PlanPanel({
                 </div>
                 <StopActions
                   stop={s}
-                  today={date}
+                  today={today}
+                  day={date}
                   tone="light"
                   mountain={dest.name}
                   dayPlan={Boolean(dest.guide)}

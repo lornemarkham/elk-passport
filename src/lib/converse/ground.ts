@@ -89,12 +89,17 @@ const ORDINARY = new Set(
   ).split(" "),
 );
 
-export function namesGrounded(text: string): boolean {
+export function namesGrounded(
+  text: string,
+  /** Extra proper nouns a caller knows are not invented (the place being planned). */
+  extra: readonly string[] = [],
+): boolean {
+  const known = new Set(extra.flatMap((x) => x.split(/\s+/)));
   if (/\bcards?\s*#?\d/i.test(text)) return false;
   const bare = text.replace(/\{\d{1,2}\}/g, "");
   for (const m of bare.matchAll(/[A-Za-z][A-Za-z’'&-]*/g)) {
     const word = m[0];
-    if (!/^[A-Z]/.test(word) || ORDINARY.has(word)) continue;
+    if (!/^[A-Z]/.test(word) || ORDINARY.has(word) || known.has(word)) continue;
     const before = bare.slice(0, m.index).trimEnd();
     // The first word of a sentence is capitalised for being first.
     if (before === "" || /[.!?—:]$/.test(before)) continue;
