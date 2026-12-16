@@ -51,6 +51,20 @@ async function load() {
   return import("./corpus");
 }
 
+/**
+ * Only `Date`, held still at the middle of the current ten-minute bucket, so
+ * two reads in one test cannot land in different buckets when the suite runs
+ * at :00, :10, :20 ... (M1982, after M1980's October failure). Timers stay
+ * real; a test that wants fake timers replaces this.
+ */
+function pinDateMidBucket() {
+  const bucket = 10 * 60_000;
+  vi.useFakeTimers({
+    now: Math.floor(Date.now() / bucket) * bucket + bucket / 2,
+    toFake: ["Date"],
+  });
+}
+
 beforeEach(() => {
   store.clear();
   cacheReads.mockReset();
@@ -61,6 +75,7 @@ beforeEach(() => {
   holds.mockReset();
   holds.mockReturnValue(true);
   vi.stubEnv("DISCOVERY_SLICE_PIECE", "2");
+  pinDateMidBucket();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
