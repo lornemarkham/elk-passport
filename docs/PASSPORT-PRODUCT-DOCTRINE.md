@@ -1558,6 +1558,26 @@ reactions. Text first; photos and video are phase two. It answers no
 question in §15 (it is a step on §2.9 REMEMBER and the §2.10 return path),
 and "lived" state elsewhere is still undecided.
 
+### The homepage has one "Off the beaten path", of equal cards (2026-12-15)
+
+From the owner's _P0 — Fix Off the beaten path_ brief. The locals shelf and the
+wide Avaware banner are one section: three equal photographic cards across on a
+desktop, a sideways swipe on a phone, the whole card the link, each with a
+date and a place, with _Know something we're missing?_ and _See all_ kept.
+
+- **Nothing over, nothing text-only.** An event whose last day has passed, or a
+  listing last held with no new date (The Night Pig, last held 2026-10-10), is
+  not offered; it stays in the directory (`/local`) and returns the moment a new
+  date is confirmed. A recurring club stays while its season runs
+  (`scheduleUntil`). A card needs the thing's **own** photograph — never a
+  stand-in, never the venue's. No local listing carries a photograph yet, so
+  none is featured; Local favourites on Discovery are shown only with one.
+- **Nobody dominates.** One card per business, chosen by a rotation that changes
+  daily, so Avaware is an equal card that comes and goes. Its full profile and
+  courses stay on its own page. A card is not repeated from a shelf above it.
+- Atlas is asked for: photographs and a next date for the local listings, and a
+  photograph for Alexander's Beach Pub. Answers no question in §15.
+
 ### A town page is a door into Discovery, not a directory (2026-12-08)
 
 From the owner's _Go Have a Day organic growth engine_ brief (missions 1431,
