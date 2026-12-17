@@ -118,10 +118,10 @@ class PoolOutage extends Error {
  * slice is what the page keeps of it (`christmasSlice`); it is stored in the
  * Data Cache in pieces of `PIECE` subjects, because one entry holds at most
  * 2 MB and Vercel silently declines anything larger — the first version
- * stored it whole, and production's slice did not fit. Each piece carries a
- * stamp of the whole slice it was cut from; pieces from two different fills
- * are never stitched together. Ten minutes fresh, served stale while it
- * refreshes. An outage is thrown, so it is never stored. Only on Vercel:
+ * stored it whole, and production's slice did not fit. Pieces are keyed by
+ * the stamp of the slice they were cut from and read through a ten-minute
+ * index (below), so two fills are never stitched. An outage is thrown, so it
+ * is never stored. Only on Vercel:
  * locally and in the suites the page reads exactly as before.
  */
 // Overridable only so the stitching can be exercised on a small corpus.
@@ -134,7 +134,7 @@ type SliceAsk = Pick<Ask, "at" | "km" | "ages" | "from" | "to">;
  * can say what a request paid for (`read`, after October's M1832 note).
  * Shared by concurrent requests on one instance, so a count is approximate.
  */
-const made = { pieces: 0, corpusVia: "", pools: 0, poolMs: 0 };
+const made = { index: 0, pieces: 0, corpusVia: "", pools: 0, poolMs: 0 };
 
 async function slicedPool(ask: SliceAsk): Promise<Experience[]> {
   const since = performance.now();
@@ -186,30 +186,168 @@ export function slicedPoolOnce(
   return pool;
 }
 
-const sharedPiece = unstable_cache(
-  async (ask: SliceAsk, piece: number) => {
+/**
+ * **How the pieces are kept** (M1834's pattern for October, from what its
+ * read note said in production on 2026-12-14: `direct in 35.4 s, pieces from
+ * two fills`, and `memory, 644 s old, refreshing` answers at 11–13 s). A
+ * piece is keyed by the **stamp** of the slice it was cut from and never
+ * changes (`revalidate: false`); a small **index** per ten-minute bucket and
+ * ask names the stamp and the piece count, so a reader can only ever stitch
+ * one fill. Before, every piece went stale at ten minutes together: whoever
+ * found them stale recomputed and rewrote all of them in the request, two
+ * instances' writes interleaved, and the next cold reader found two stamps
+ * and paid the direct Atlas read as the fallback.
+ *
+ * An index is cut, in the foreground, only where that is cheap: the plain
+ * ask (no age, no day), whose pool is Discovery's shared store. An age or a
+ * day is Atlas's own 20–30 s read, so a reader takes the newest index of the
+ * last `LOOKBACK` buckets instead and the current bucket is cut behind the
+ * answer. Only when no bucket of that hour has an index does it cut one
+ * itself, once. An outage is thrown, so it is never stored.
+ */
+export const BUCKET_MS = 600_000;
+export const LOOKBACK = 6;
+
+/** This ask's cut is Atlas's own long read, and was not asked for here. */
+class ColdInstance extends Error {
+  constructor() {
+    super("cold instance");
+  }
+}
+
+/** The slice this instance cuts is not the one the index names. */
+class StampMoved extends Error {
+  constructor() {
+    super("stamp moved");
+  }
+}
+
+/** The plain ask's pool is Discovery's shared store: cheap to cut. */
+const cheap = (ask: SliceAsk) =>
+  ask.ages.length === 0 && ask.from === undefined;
+
+/** The content stamp, paid once per computed slice (the held array). */
+const stamps = new WeakMap<Experience[], string>();
+function stampOf(slice: Experience[]): string {
+  let stamp = stamps.get(slice);
+  if (!stamp) {
+    stamp = createHash("sha1").update(JSON.stringify(slice)).digest("hex");
+    stamps.set(slice, stamp);
+  }
+  return stamp;
+}
+
+/** Asks whose long cut is allowed now (the last resort, or behind the answer). */
+const forcing = new Map<string, number>();
+/** Atlas would not answer a cut: asked once per few seconds, not per bucket. */
+const refused = new Map<string, { at: number; error: PoolOutage }>();
+/** Current buckets already being cut behind an answer, per instance. */
+const refreshed = new Set<string>();
+
+async function cut(ask: SliceAsk) {
+  const id = JSON.stringify(ask);
+  const no = refused.get(id);
+  if (no && Date.now() - no.at < 5_000) throw no.error;
+  if (!cheap(ask) && !forcing.get(id)) throw new ColdInstance();
+  try {
     const slice = await slicedPoolOnce(ask);
-    made.pieces += 1;
-    const stamp = createHash("sha1")
-      .update(slice.map((e) => e.id).join("\n"))
-      .digest("hex");
+    return { stamp: stampOf(slice), slice };
+  } catch (error) {
+    if (error instanceof PoolOutage) refused.set(id, { at: Date.now(), error });
+    throw error;
+  }
+}
+
+const sharedIndex = unstable_cache(
+  async (ask: SliceAsk, bucket: number) => {
+    const { stamp, slice } = await cut(ask);
+    made.index += 1;
     return {
+      bucket,
       stamp,
       pieces: Math.max(1, Math.ceil(slice.length / PIECE)),
-      items: slice.slice(piece * PIECE, (piece + 1) * PIECE),
     };
   },
-  ["christmas-slice-piece-m1225"],
-  { revalidate: 600 },
+  ["christmas-slice-index-m1834"],
+  { revalidate: false },
 );
 
-async function sharedSlice(ask: SliceAsk): Promise<Experience[] | null> {
-  const first = await sharedPiece(ask, 0);
-  const rest = await Promise.all(
-    Array.from({ length: first.pieces - 1 }, (_, i) => sharedPiece(ask, i + 1)),
+const sharedPiece = unstable_cache(
+  async (ask: SliceAsk, stamp: string, piece: number) => {
+    const fresh = await cut(ask);
+    if (fresh.stamp !== stamp) throw new StampMoved();
+    made.pieces += 1;
+    return fresh.slice.slice(piece * PIECE, (piece + 1) * PIECE);
+  },
+  ["christmas-slice-piece-m1834"],
+  { revalidate: false },
+);
+
+async function stitch(ask: SliceAsk, bucket: number): Promise<Experience[]> {
+  const index = await sharedIndex(ask, bucket);
+  const pieces = await Promise.all(
+    Array.from({ length: index.pieces }, (_, i) =>
+      sharedPiece(ask, index.stamp, i),
+    ),
   );
-  if (rest.some((r) => r.stamp !== first.stamp)) return null;
-  return [first, ...rest].flatMap((r) => r.items);
+  return pieces.flat();
+}
+
+/** Let this ask's long cut run, for the duration of `run`. */
+async function allowed<T>(ask: SliceAsk, run: () => Promise<T>): Promise<T> {
+  const id = JSON.stringify(ask);
+  forcing.set(id, (forcing.get(id) ?? 0) + 1);
+  try {
+    return await run();
+  } finally {
+    const left = (forcing.get(id) ?? 1) - 1;
+    if (left > 0) forcing.set(id, left);
+    else forcing.delete(id);
+  }
+}
+
+/** The newest slice this instance can stitch, and how it came. */
+async function sharedSlice(
+  ask: SliceAsk,
+): Promise<{ slice: Experience[]; back: number; forced: boolean }> {
+  const now = Math.floor(Date.now() / BUCKET_MS);
+  let outage: PoolOutage | undefined;
+  for (let back = 0; back <= LOOKBACK; back += 1) {
+    try {
+      const slice = await stitch(ask, now - back);
+      // An older index served: cut this bucket's behind the answer.
+      if (back > 0) refreshBehind(ask, now);
+      return { slice, back, forced: false };
+    } catch (error) {
+      if (error instanceof PoolOutage) outage = error;
+      else if (!(error instanceof ColdInstance || error instanceof StampMoved))
+        throw error;
+    }
+  }
+  if (outage) throw outage;
+  return {
+    slice: await allowed(ask, () => stitch(ask, now)),
+    back: 0,
+    forced: true,
+  };
+}
+
+/** The current bucket's index, cut after the answer is sent, once per instance. */
+function refreshBehind(ask: SliceAsk, bucket: number) {
+  if (cheap(ask)) return;
+  const id = `${bucket}:${JSON.stringify(ask)}`;
+  if (refreshed.has(id)) return;
+  refreshed.add(id);
+  try {
+    after(() =>
+      allowed(ask, () => stitch(ask, bucket)).then(
+        () => undefined,
+        () => refreshed.delete(id),
+      ),
+    );
+  } catch {
+    refreshed.delete(id);
+  }
 }
 
 /** Town and day already warmed by this instance, and when. */
@@ -401,17 +539,7 @@ async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
     discoveryPageCandidates().catch(() => undefined);
   }
   try {
-    const shared = await sharedSlice(key);
-    // Pieces from two fills: read once, directly, rather than mix them. Said,
-    // because that read is a cold Atlas corpus read for whoever asked
-    // (M1518: a day's second read on production took 45 s, its first 28 s).
-    if (!shared) {
-      console.warn(
-        "[christmas] shared slice pieces are from two fills, reading directly:",
-        JSON.stringify(sliceKey(ask)),
-      );
-      return direct("pieces from two fills");
-    }
+    const { slice: shared, back, forced } = await sharedSlice(key);
     // One slice serves every How far; the dining is cut to this one.
     const town = townById(ask.at);
     const experiences = christmasSlice(
@@ -432,7 +560,9 @@ async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
           : "") +
         (computed > 0
           ? `; slice computed ${computed}× in ${(computedMs / 1000).toFixed(1)} s`
-          : ""),
+          : "") +
+        (forced ? "; filled by a cold instance" : "") +
+        (back ? `; index ${back} bucket${back > 1 ? "s" : ""} back` : ""),
     };
   } catch (error) {
     if (error instanceof PoolOutage) {
