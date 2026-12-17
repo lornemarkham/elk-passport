@@ -7,11 +7,8 @@ import {
 } from "@/lib/converse/plan/model.server";
 import { planPool } from "@/lib/converse/plan/pool.server";
 import { overCeiling, record } from "@/lib/converse/plan/usage.server";
-import {
-  CONVERSE_MODEL,
-  modelConfigured,
-  type ModelUse,
-} from "@/lib/converse/dialogue.model";
+import type { ModelUse } from "@/lib/converse/dialogue.model";
+import { planProvider, withGatewayIdentity } from "@/lib/converse/provider";
 import { HORIZON_DAYS } from "@/domain/mountain/plan";
 import { addDays } from "@/domain/silverstar/filters";
 import { localDay, ZONE } from "@/domain/experience/eventTime";
@@ -59,7 +56,15 @@ function today(now: Date): string {
   return pinned && /^\d{4}-\d{2}-\d{2}$/.test(pinned) ? pinned : localDay(now);
 }
 
-export async function POST(request: Request) {
+/** Gemini through the gateway can take longer than the default window. */
+export const maxDuration = 60;
+
+export function POST(request: Request) {
+  // The deployment's own identity reaches the gateway call (Good Enough?'s pattern).
+  return withGatewayIdentity(request, () => plan(request));
+}
+
+async function plan(request: Request) {
   if (!isSameOrigin(request)) return crossSiteRefused();
   const raw = await request.text().catch(() => "");
   if (raw.length > 20_000)
@@ -141,9 +146,10 @@ export async function POST(request: Request) {
 
   // ---- the model, only where configured, under the day's ceiling, and only for words
   const uses: ModelUse[] = [];
-  const capped = modelConfigured() && overCeiling(day);
+  const provider = planProvider();
+  const capped = provider !== undefined && overCeiling(day);
   const hooks: ModelHooks =
-    modelConfigured() && !capped && said
+    provider !== undefined && !capped && said
       ? {
           understand: async (input) => {
             const r = await understandWithModel(input);
@@ -177,7 +183,8 @@ export async function POST(request: Request) {
   const usd = record(day, uses, "/api/plan");
   const meter = {
     by: answer.by,
-    model: modelConfigured() ? CONVERSE_MODEL() : null,
+    model: provider?.model ?? null,
+    via: provider?.kind ?? null,
     ...(capped ? { paused: "daily ceiling reached" } : {}),
     modelCalls: uses.length,
     tokensIn: uses.reduce((s, u) => s + u.inputTokens, 0),

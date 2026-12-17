@@ -53,6 +53,7 @@ export interface PlanConversationProps {
 interface Meter {
   readonly by: "model" | "words";
   readonly model: string | null;
+  readonly via?: string | null;
   readonly paused?: string;
   readonly modelCalls: number;
   readonly costUsd: number;
@@ -460,6 +461,41 @@ export function PlanConversation({
             </div>
           )}
 
+          {answer.comparison && (
+            <section
+              className="grid gap-3 sm:grid-cols-2"
+              aria-label="Stay or drive"
+              data-testid="plan-comparison"
+            >
+              {answer.comparison.options.map((o) => (
+                <div
+                  key={o.label}
+                  className="rounded-2xl bg-white p-4 ring-1 ring-black/10"
+                >
+                  <h3 className="font-black">{o.label}</h3>
+                  <ul className="mt-2 space-y-1 text-sm text-[#1b1712]/80">
+                    {o.points.map((pt) => (
+                      <li key={pt}>• {pt}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {answer.comparison.lodging.length > 0 && (
+                <p className="text-sm sm:col-span-2">
+                  Atlas records:{" "}
+                  {answer.comparison.lodging.map((l, i) => (
+                    <span key={l.id}>
+                      {i > 0 && ", "}
+                      <Link href={l.href} className="font-semibold underline">
+                        {l.title}
+                      </Link>
+                    </span>
+                  ))}
+                </p>
+              )}
+            </section>
+          )}
+
           {answer.notes.length > 0 && (
             <ul
               className="space-y-1 text-sm text-[#1b1712]/75"
@@ -526,7 +562,7 @@ export function PlanConversation({
       {saved?.meter && (
         <p className="text-xs text-[#1b1712]/55" data-testid="plan-meter">
           {saved.meter.by === "model"
-            ? `Understood with AI (${saved.meter.model}); every place is an Atlas record.`
+            ? `Understood with AI (${saved.meter.model}${saved.meter.via === "gateway" ? ", via Vercel AI Gateway" : ""}); every place is an Atlas record.`
             : saved.meter.paused
               ? "AI is paused for today; read by rules. Every place is an Atlas record."
               : saved.meter.model

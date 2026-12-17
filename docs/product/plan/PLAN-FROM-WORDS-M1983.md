@@ -139,3 +139,23 @@ the model.
 - The spend ceiling is per server instance, not global.
 - Build a Day (`/go`) has its own words-to-a-day reader. Two planners now
   exist; whether `/go` should adopt this one is an open question.
+
+## M2011 — the planner's model is Vercel AI Gateway; pinned facts
+
+- **Provider.** `planProvider()` (`lib/converse/provider.ts`): with a gateway
+  key (`AI_GATEWAY_API_KEY`) or the deployment's Vercel identity (OIDC, read
+  from `x-vercel-oidc-token` or `VERCEL_OIDC_TOKEN`) the planner calls
+  `https://ai-gateway.vercel.sh/v1` — the Good Enough? pattern, no key to keep.
+  Model: `PLAN_AI_MODEL`, default `google/gemini-2.5-flash`. `PLAN_PROVIDER=off`
+  disables it. Without an identity it falls back to Say It's provider, then to
+  rules. Spend: `[plan-ai]` log per call, `PLAN_AI_DAILY_USD` ceiling (per
+  instance), rate limits unchanged. The meter reports `via: "gateway"`.
+- **Pinned facts** (`plan/commitments.ts`, rules only; a model cannot move them):
+  the window ("from 8am to 7pm"), "skiing until 1pm" (ends the skiing, not the
+  day), meal times ("lunch at 1:30pm", "coffee before 9am", "late lunch"),
+  places named ("drinks at Long John's at 4pm", resolved against Atlas by name;
+  "no place called …" when absent), and "compare staying … versus driving"
+  (`plan/stay.ts`: lodging by Atlas's own kind — a snowcat dinner tour is never
+  a bed; unavailable facts listed, never estimated).
+- Tests: `plan/acceptance.test.ts` (the acceptance sentence on the SilverStar
+  corpus), `api/plan/route.gateway.test.ts` (stubbed gateway).

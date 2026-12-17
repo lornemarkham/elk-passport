@@ -1,4 +1,5 @@
 import { readBrief } from "@/domain/day/brief";
+import { commitmentsIn, withCommitments } from "./commitments";
 import { townIn } from "@/domain/day/intent";
 import { addDays, isoWeekday } from "@/domain/silverstar/filters";
 import {
@@ -582,32 +583,38 @@ export function readRequest(said: string, context: ReadContext): PlanRequest {
     /\b(shorter( day)?|less time|just a few hours|half a day|half-day)\b/.test(
       lowered,
     );
-  return prune({
-    ...(date ? { date: date.date, dateSaid: date.said } : {}),
-    ...(from !== undefined ? { from } : {}),
-    ...(to !== undefined ? { to } : {}),
-    ...(brief.hours !== undefined
-      ? { hours: brief.hours }
-      : shorter
-        ? { hours: /half/.test(lowered) ? 4 : 3 }
-        : {}),
-    ...(party ? { party } : {}),
-    ...(budget ? { budget } : {}),
-    interests,
-    avoid,
-    meals,
-    skipMeals: skip,
-    indoorsAfter: indoorsAfterIn(text),
-    moods,
-    ...(town ? { place: town.id } : {}),
-    ...(brief.withinMinutes !== undefined
-      ? { maxDriveMinutes: brief.withinMinutes }
-      : {}),
-    ...(/\b(no car|walking distance|on foot|walk everywhere|without a car)\b/.test(
-      lowered,
-    )
-      ? { walkOnly: true }
-      : {}),
-    cautions,
-  });
+  return prune(
+    withCommitments(
+      {
+        ...(date ? { date: date.date, dateSaid: date.said } : {}),
+        ...(from !== undefined ? { from } : {}),
+        ...(to !== undefined ? { to } : {}),
+        ...(brief.hours !== undefined
+          ? { hours: brief.hours }
+          : shorter
+            ? { hours: /half/.test(lowered) ? 4 : 3 }
+            : {}),
+        ...(party ? { party } : {}),
+        ...(budget ? { budget } : {}),
+        interests,
+        avoid,
+        meals,
+        skipMeals: skip,
+        indoorsAfter: indoorsAfterIn(text),
+        moods,
+        ...(town ? { place: town.id } : {}),
+        ...(brief.withinMinutes !== undefined
+          ? { maxDriveMinutes: brief.withinMinutes }
+          : {}),
+        ...(/\b(no car|walking distance|on foot|walk everywhere|without a car)\b/.test(
+          lowered,
+        )
+          ? { walkOnly: true }
+          : {}),
+        cautions,
+      },
+      commitmentsIn(text),
+      brief,
+    ),
+  );
 }

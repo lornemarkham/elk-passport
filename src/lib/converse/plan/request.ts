@@ -114,6 +114,14 @@ export interface Budget {
   readonly freeOnly?: boolean;
 }
 
+/** A place they named ("drinks at Long John's at 4pm"): resolved against Atlas, never invented. */
+export interface NamedWish {
+  readonly name: string;
+  readonly meal?: Meal;
+  /** Minutes after midnight, where a time was said. */
+  readonly at?: number;
+}
+
 export interface PlanRequest {
   /** `YYYY-MM-DD` the day is for. */
   readonly date?: string;
@@ -124,6 +132,18 @@ export interface PlanRequest {
   readonly to?: number;
   /** Hours available, where said as a length. */
   readonly hours?: number;
+  /** Their own skiing, as said: until / from these minutes after midnight. */
+  readonly skiUntil?: number;
+  readonly skiFrom?: number;
+  /** A meal at exactly this time / done before this time, as said. */
+  readonly mealAt?: Readonly<Partial<Record<Meal, number>>>;
+  readonly mealBy?: Readonly<Partial<Record<Meal, number>>>;
+  /** "Late lunch" with no time said: held to the afternoon. */
+  readonly lateMeals?: readonly Meal[];
+  /** Places they asked for by name. */
+  readonly named?: readonly NamedWish[];
+  /** "Compare staying the night before with driving up that morning." */
+  readonly compareStay?: { readonly venue?: string };
   readonly party?: Party;
   readonly budget?: Budget;
   readonly interests?: readonly Interest[];
@@ -216,6 +236,28 @@ export const requestSchema = z
     from: minutes.optional().catch(undefined),
     to: minutes.optional().catch(undefined),
     hours: z.number().min(0.5).max(16).optional().catch(undefined),
+    skiUntil: minutes.optional().catch(undefined),
+    skiFrom: minutes.optional().catch(undefined),
+    mealAt: z.record(z.enum(MEALS), minutes).optional().catch(undefined),
+    mealBy: z.record(z.enum(MEALS), minutes).optional().catch(undefined),
+    lateMeals: closed(MEALS).optional().catch(undefined),
+    named: z
+      .array(
+        z.object({
+          name: z.string().trim().min(2).max(60),
+          meal: z.enum(MEALS).optional().catch(undefined),
+          at: minutes.optional().catch(undefined),
+        }),
+      )
+      .max(4)
+      .optional()
+      .catch(undefined),
+    compareStay: z
+      .object({
+        venue: z.string().trim().min(2).max(60).optional().catch(undefined),
+      })
+      .optional()
+      .catch(undefined),
     party: partySchema.optional().catch(undefined),
     budget: budgetSchema.optional().catch(undefined),
     interests: closed(INTERESTS).optional().catch(undefined),

@@ -110,6 +110,10 @@ const PRICES: Readonly<Record<string, { in: number; out: number }>> = {
   "gpt-4.1-mini": { in: 0.4, out: 1.6 },
   "gpt-4.1": { in: 2, out: 8 },
   "gpt-4o": { in: 2.5, out: 10 },
+  // Through Vercel AI Gateway (list prices, USD per million tokens).
+  "google/gemini-2.5-flash": { in: 0.3, out: 2.5 },
+  "google/gemini-2.5-flash-lite": { in: 0.1, out: 0.4 },
+  "google/gemini-2.5-pro": { in: 1.25, out: 10 },
 };
 export const TRANSCRIBE_USD_PER_MINUTE = 0.003;
 
@@ -117,6 +121,7 @@ export function costOf(use: ModelUse | undefined): number {
   if (!use) return 0;
   // A model on this machine costs nothing to run.
   if (converseProvider()?.kind === "local") return 0;
-  const p = PRICES[use.model] ?? PRICES["gpt-4o-mini"]!;
+  // A model not in the table is priced as the dearest here, never as free.
+  const p = PRICES[use.model] ?? PRICES["gpt-4.1"]!;
   return (use.inputTokens * p.in + use.outputTokens * p.out) / 1_000_000;
 }
