@@ -38,3 +38,27 @@ export function expectLines(
     .slice(0, 8)
     .map((p) => ({ label: p.label.trim(), value: p.value.trim() }));
 }
+
+/** A stated clock: "6:45pm", "9 a.m.", "18:00", "open 24 hours". */
+const CLOCK = /\d\s*(?::\d{2})?\s*[ap]\.?m\b|\b\d{1,2}:\d{2}\b|\bopen 24\b/i;
+const HOURS_LABEL = /^(hours|opening hours|times?|show ?times?)$/i;
+const NOT_LISTED = / · Times? not listed$/;
+
+/**
+ * **The headline says the hours the facts state** (QA-73d5caed67b2c649: "Fri,
+ * Dec 4 – Thu, Dec 31 · Times not listed" over a facts list reading "Hours:
+ * Doors open at 6:45pm, Curtain Call 9:00pm"). When the date line found no
+ * clock of its own but the publisher's labelled hours name one, the line
+ * quotes those hours instead of saying none were listed. Verbatim; nothing is
+ * composed, and a line that already has a time is left alone.
+ */
+export function headlineWithStatedHours(
+  line: string | undefined,
+  facts: readonly { label: string; value: string }[],
+): string | undefined {
+  if (!line || !NOT_LISTED.test(line)) return line;
+  const hours = facts.find(
+    (f) => HOURS_LABEL.test(f.label) && CLOCK.test(f.value),
+  );
+  return hours ? line.replace(NOT_LISTED, ` · ${hours.value}`) : line;
+}

@@ -40,7 +40,10 @@ import {
   type Ask,
 } from "@/domain/christmas/discover";
 import { FEATURED } from "@/domain/christmas/featured";
-import { expectLines } from "@/domain/christmas/eventPage";
+import {
+  expectLines,
+  headlineWithStatedHours,
+} from "@/domain/christmas/eventPage";
 import { hasChristmasCardPicture } from "@/domain/christmas/pictures";
 import { distinctWhere, tidyWhere, unshout } from "@/domain/christmas/tidy";
 import {
@@ -243,8 +246,11 @@ export default async function ChristmasEventPage({ params }: Props) {
   const read = e ? readWhen(e, today, new Date()) : undefined;
   // The headline says the hours the page states below (QA-b4aa0778645b3f03).
   const when = read && e ? withTodaysHours(read, e, today) : read;
+  const expects = e ? expectLines(e) : [];
+  // …and the hours its facts state, never "Times not listed" over them
+  // (QA-73d5caed67b2c649).
   const dateLine =
-    when?.line ??
+    headlineWithStatedHours(when?.line, expects) ??
     formatEventWhen(subject?.startTime, subject?.endTime) ??
     undefined;
   const venue = view?.venue;
@@ -265,7 +271,6 @@ export default async function ChristmasEventPage({ params }: Props) {
       ? `https://www.google.com/maps/dir/?api=1&destination=${point[1]},${point[0]}`
       : undefined);
   const age = e ? ageLine(e, undefined) : undefined;
-  const expects = e ? expectLines(e) : [];
   const features = e?.knowledge?.features?.slice(0, 8) ?? [];
   const conditions = e?.knowledge?.conditions?.slice(0, 6) ?? [];
   const minutes = e?.visitDuration?.minutes;
