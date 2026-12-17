@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 /**
  * **Which model the conversation uses, chosen by configuration (M1261).**
@@ -22,7 +23,7 @@ import "server-only";
  * call returns nothing and the words-only reading stands.
  */
 export type ConverseProvider = {
-  readonly kind: "cloud" | "local";
+  readonly kind: "cloud" | "local" | "gateway";
   readonly baseURL?: string;
   readonly apiKey: string;
   readonly model: string;
@@ -86,4 +87,56 @@ export function thinkingOff(provider: ConverseProvider): {
   return provider.kind === "local" && thinks(provider)
     ? { reasoning_effort: "none" }
     : {};
+}
+
+/**
+ * **The day planner's model: Vercel AI Gateway (M2011).**
+ *
+ * The same pattern Good Enough? uses (`liveResearch.ts`): one OpenAI-compatible
+ * endpoint, authenticated by the deployment's own identity (Vercel OIDC, sent
+ * on every request as `x-vercel-oidc-token`), so there is no key to keep and
+ * the spend is the team's gateway balance. `AI_GATEWAY_API_KEY` overrides it
+ * (local runs, tests). The model is configuration, not code:
+ * `PLAN_AI_MODEL`, default Gemini 2.5 Flash.
+ *
+ * Which provider the *planner* uses (Say It keeps `converseProvider`):
+ * - `PLAN_PROVIDER=off` — none, the rules plan.
+ * - `PLAN_PROVIDER=gateway`, or a gateway key/identity present — the gateway.
+ * - otherwise whatever `converseProvider` says (OpenAI key, a local model).
+ */
+export const GATEWAY_URL = "https://ai-gateway.vercel.sh/v1";
+export const DEFAULT_PLAN_MODEL = "google/gemini-2.5-flash";
+
+const identity = new AsyncLocalStorage<string | undefined>();
+
+/** Run `fn` with the request's Vercel identity in reach of the gateway call. */
+export function withGatewayIdentity<T>(
+  request: Request,
+  fn: () => Promise<T>,
+): Promise<T> {
+  return identity.run(
+    request.headers.get("x-vercel-oidc-token") || undefined,
+    fn,
+  );
+}
+
+export function planProvider(
+  env: NodeJS.ProcessEnv = process.env,
+): ConverseProvider | undefined {
+  const choice = env.PLAN_PROVIDER?.trim().toLowerCase();
+  if (choice === "off") return undefined;
+  const token =
+    env.AI_GATEWAY_API_KEY?.trim() ||
+    identity.getStore() ||
+    env.VERCEL_OIDC_TOKEN?.trim() ||
+    undefined;
+  if (token && choice !== "converse") {
+    return {
+      kind: "gateway",
+      baseURL: GATEWAY_URL,
+      apiKey: token,
+      model: env.PLAN_AI_MODEL?.trim() || DEFAULT_PLAN_MODEL,
+    };
+  }
+  return converseProvider(env);
 }

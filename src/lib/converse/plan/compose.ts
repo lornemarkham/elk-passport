@@ -77,6 +77,10 @@ export interface PlannedStop {
   readonly cost: Cost;
   /** True things, from Atlas's facts, about why this fits. */
   readonly reasons: readonly string[];
+  /** They named this place (their words). */
+  readonly asked?: string;
+  /** The time is the one they gave, not Passport's. */
+  readonly timeSaid?: true;
   /** Other candidates for the same slot, best first (ids). */
   readonly alternatives: readonly string[];
 }
@@ -297,23 +301,51 @@ export function slotsFor(
       meals.has("breakfast") ||
       (r.interests?.includes("coffee") ?? false) ||
       from <= 9 * 60 + 30);
-  if (wantCoffee && from < 11 * 60) out.push({ slot: "coffee", at: from });
+  const said = (m: Meal): number | undefined => r.mealAt?.[m];
+  const lateLunch = r.lateMeals?.includes("lunch") ?? false;
+  const lateDinner = r.lateMeals?.includes("dinner") ?? false;
+  // "Coffee before 9": it starts early enough to be done by then.
+  const coffeeAt = Math.max(from, said("coffee") ?? said("breakfast") ?? from);
+  if (wantCoffee && coffeeAt < 11 * 60)
+    out.push({ slot: "coffee", at: coffeeAt });
   const lunch =
     !skip.has("lunch") &&
     (meals.has("lunch") ||
+      said("lunch") !== undefined ||
       (r.budget?.includes?.includes("lunch") ?? false) ||
       covers(from, to, 12 * 60, 13 * 60 + 15));
   const dinner =
     !skip.has("dinner") &&
-    (meals.has("dinner") || covers(from, to, 18 * 60, 19 * 60 + 15));
-  const lunchAt = Math.max(from, Math.min(12 * 60, to - 60));
-  const dinnerAt = Math.max(from, Math.min(18 * 60, to - 75));
+    (meals.has("dinner") ||
+      said("dinner") !== undefined ||
+      // A day pinned by its own times (skiing until 1pm, drinks at 4) keeps its shape.
+      (r.skiUntil === undefined && covers(from, to, 18 * 60, 19 * 60 + 15)));
+  // A lunch they timed is at that time; "late" is after 1:15; after skiing it follows the last run.
+  const lunchAt = Math.max(
+    from,
+    Math.min(
+      said("lunch") ??
+        (r.skiUntil !== undefined
+          ? Math.max(r.skiUntil + 30, lateLunch ? 13 * 60 + 30 : 0)
+          : lateLunch
+            ? 13 * 60 + 30
+            : 12 * 60),
+      to - 60,
+    ),
+  );
+  const dinnerAt = Math.max(
+    from,
+    Math.min(said("dinner") ?? (lateDinner ? 19 * 60 : 18 * 60), to - 75),
+  );
   // Activities fill the room between the meals, about one per two hours.
   const addActivities = (a: number, b: number, slot: PlanSlot) => {
     const room = b - a;
     // A skier's day between meals is the mountain's, not a list of places.
     if (skiing && slot !== "evening") {
-      if (room >= 60) out.push({ slot: "hill", at: a });
+      // Once they said when the skiing ends, nothing is invented after it.
+      if (r.skiUntil !== undefined && a >= r.skiUntil) return;
+      if (room >= 60)
+        out.push({ slot: "hill", at: Math.max(a, r.skiFrom ?? 0) });
       return;
     }
     const n = room >= 210 ? 2 : room >= 75 ? 1 : 0;
@@ -348,14 +380,20 @@ export function slotsFor(
     addActivities(cursor, end, cursor >= 17 * 60 ? "evening" : "afternoon");
     if (wantTreat) out.push({ slot: "treat", at: end });
   }
+  const apresAt = said("apres");
   const apres =
     !skip.has("apres") &&
     meals.has("apres") &&
     !kids &&
     !r.avoid?.includes("alcohol") &&
-    to >= 15 * 60;
-  if (apres && !out.some((s) => s.slot === "dinner"))
-    out.push({ slot: "apres", at: Math.max(from, 15 * 60 + 30) });
+    (apresAt !== undefined || to >= 15 * 60);
+  if (apres && (apresAt !== undefined || !out.some((s) => s.slot === "dinner")))
+    out.push({ slot: "apres", at: apresAt ?? Math.max(from, 15 * 60 + 30) });
+  // A named place with no meal of its own is a stop at the time they said.
+  for (const w of r.named ?? []) {
+    if (w.meal || w.at === undefined) continue;
+    out.push({ slot: w.at >= 17 * 60 ? "evening" : "afternoon", at: w.at });
+  }
   return out.sort((a, b) => a.at - b.at);
 }
 
@@ -514,6 +552,21 @@ export function reasonsFor(
 }
 
 /** When a meal is over, for "indoors after lunch". */
+const MEAL_SLOT: Readonly<Record<Meal, PlanSlot>> = {
+  breakfast: "coffee",
+  coffee: "coffee",
+  lunch: "lunch",
+  dinner: "dinner",
+  treat: "treat",
+  apres: "apres",
+};
+const MEAL_OF: Readonly<Partial<Record<PlanSlot, Meal>>> = {
+  coffee: "coffee",
+  lunch: "lunch",
+  dinner: "dinner",
+  treat: "treat",
+  apres: "apres",
+};
 const MEAL_DONE: Readonly<Record<Meal, number>> = {
   breakfast: 10 * 60,
   coffee: 10 * 60,
@@ -545,12 +598,18 @@ export function compose(
   const missing: Missing[] = [];
   let cursor = from;
   let prev: Stop | undefined;
+  const wished = new Set<string>();
 
   for (const [i, { slot, at }] of slots.entries()) {
     const start = Math.max(cursor, at);
     if (start >= to && slot !== "dinner") continue;
     if (slot === "hill") {
-      const end = Math.min(to, slots[i + 1]?.at ?? to);
+      const end = Math.min(
+        to,
+        r.skiUntil !== undefined && r.skiUntil > start
+          ? r.skiUntil
+          : (slots[i + 1]?.at ?? to),
+      );
       if (end - start >= 45)
         own.push({ label: SLOT_LABEL.hill, startMin: start, endMin: end });
       cursor = Math.max(cursor, end);
@@ -582,7 +641,19 @@ export function compose(
           a.c.stop.km - b.c.stop.km ||
           a.c.stop.title.localeCompare(b.c.stop.title),
       );
-    const best = ranked[0]?.c;
+    // A place they asked for by name takes its part of the day before any ranking.
+    const wish = (r.named ?? []).find(
+      (w) =>
+        !wished.has(w.name) &&
+        (w.meal
+          ? MEAL_SLOT[w.meal] === slot
+          : w.at !== undefined && w.at === at),
+    );
+    const forced = wish
+      ? candidates.find((c) => c.asked === wish.name && !used.has(c.stop.id))
+      : undefined;
+    if (wish && forced) wished.add(wish.name);
+    const best = forced ?? ranked[0]?.c;
     if (!best) {
       if (missing.some((m) => m.slot === slot)) continue;
       missing.push({
@@ -602,7 +673,13 @@ export function compose(
       best.stop.nature === "event" &&
       best.stop.when.day === date &&
       best.stop.when.startMin !== undefined;
-    const begin = pinned ? best.stop.when.startMin! : start + move.min;
+    // A time they gave is the time: walking over is absorbed before it, never added to it.
+    const said = MEAL_OF[slot] ? r.mealAt?.[MEAL_OF[slot]!] : undefined;
+    const begin = pinned
+      ? best.stop.when.startMin!
+      : said !== undefined && said >= cursor
+        ? said
+        : start + move.min;
     const mealLen =
       slot === "lunch"
         ? 60
@@ -622,7 +699,12 @@ export function compose(
       travelBy: move.by,
       cost: costOf(best, r),
       reasons: reasonsFor(best, r, scope, date),
-      alternatives: ranked.slice(1, 4).map((x) => x.c.stop.id),
+      alternatives: ranked
+        .filter((x) => x.c !== best)
+        .slice(0, 3)
+        .map((x) => x.c.stop.id),
+      ...(forced ? { asked: forced.asked } : {}),
+      ...(said !== undefined && !pinned ? { timeSaid: true } : {}),
     });
     cursor = Math.max(cursor, begin + length);
     prev = best.stop;

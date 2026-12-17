@@ -51,6 +51,8 @@ export interface Candidate {
   readonly prices?: Prices;
   /** Stated as free. */
   readonly free: boolean;
+  /** Set when the person asked for this place by name (their words, as said). */
+  readonly asked?: string;
 }
 
 export interface Scope {
@@ -174,7 +176,35 @@ export function dollarsOf(price: string | undefined): number | undefined {
   return Math.max(p.adult ?? 0, p.child ?? 0) || undefined;
 }
 
+const NOISE: ReadonlySet<string> = new Set([
+  "the",
+  "pub",
+  "bar",
+  "restaurant",
+  "cafe",
+  "grill",
+  "hotel",
+  "lodge",
+  "inn",
+  "and",
+]);
+const tokens = (t: string): string[] => sameName(t).split(" ").filter(Boolean);
+
+/**
+ * Whether an Atlas title is the place somebody named. "Long John's" is "Long
+ * Johns Pub": every distinctive word they said is in the title (possessives
+ * folded). A name made only of common words ("the pub") matches nothing.
+ */
+export function namesPlace(title: string, said: string): boolean {
+  const want = tokens(said).filter((w) => !NOISE.has(w));
+  if (want.length === 0) return false;
+  const has = new Set(tokens(title));
+  return want.every((w) => has.has(w));
+}
+
 export interface Retrieval {
+  /** What happened to each place they named: held, shut that day, or not in Atlas's records here. */
+  readonly named: Readonly<Record<string, "found" | "closed" | "missing">>;
   readonly candidates: readonly Candidate[];
   /** How many Atlas records were inside the circle before the request spoke. */
   readonly inScope: number;
@@ -206,10 +236,14 @@ export function retrieve(
   const seen = new Set<string>();
   const out: Candidate[] = [];
   let inScope = 0;
+  const wishes = request.named ?? [];
+  const named: Record<string, "found" | "closed" | "missing"> = {};
+  for (const w of wishes) named[w.name] = "missing";
 
   for (const e of pool) {
     const s = stopFrom(e, scope.origin);
     if (!s || s.km > radius) continue;
+    const asked = wishes.find((w) => namesPlace(s.title, w.name))?.name;
     const key = `${sameName(s.title)}|${s.when.day ?? ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -222,7 +256,25 @@ export function retrieve(
     }
     const verdict = onDay(s, date);
     if (verdict === "fail") {
+      if (asked && named[asked] !== "found") named[asked] = "closed";
       aside(s.nature === "event" ? "not on that day" : "closed that day");
+      continue;
+    }
+    // A place they named is theirs to ask for: only a closed day turns it away.
+    if (asked) {
+      named[asked] = "found";
+      out.push({
+        stop: s,
+        slot,
+        activities: activitiesOf(e).map((a) => a.key),
+        onDay: verdict,
+        ...(dollarsOf(s.price) !== undefined
+          ? { dollars: dollarsOf(s.price)! }
+          : {}),
+        ...(pricesOf(s.price) ? { prices: pricesOf(s.price) } : {}),
+        free: s.cost === "free",
+        asked,
+      });
       continue;
     }
     const text = `${s.title} ${s.subtype ?? ""} ${(e.knowledge?.affordances ?? []).map((a) => a.name).join(" ")}`;
@@ -295,5 +347,5 @@ export function retrieve(
       free,
     });
   }
-  return { candidates: out, inScope, setAside };
+  return { candidates: out, inScope, setAside, named };
 }

@@ -9,7 +9,12 @@ import {
   namesGrounded,
   type FactCard,
 } from "./ground";
-import { converseProvider, promptFor, thinkingOff } from "./provider";
+import {
+  converseProvider,
+  promptFor,
+  thinkingOff,
+  type ConverseProvider,
+} from "./provider";
 import { parseProfile, profileChips, type Profile } from "./profile";
 import type { ConverseState } from "./session";
 
@@ -203,21 +208,27 @@ export async function call<T>(
   user: string,
   schema: z.ZodType<T>,
   maxTokens: number,
+  /** The day planner passes its own (the gateway); Say It leaves this out. */
+  using: ConverseProvider | undefined = converseProvider(),
 ): Promise<{ value?: T; use?: ModelUse }> {
-  const provider = converseProvider();
+  const provider = using;
   if (!provider) return {};
   const { model } = provider;
+  // Gemini counts its thinking against the cap: leave room, or the answer is cut.
+  const cap = provider.kind === "gateway" ? maxTokens * 4 + 600 : maxTokens;
   const started = performance.now();
   try {
     const completion = await new OpenAI({
       apiKey: provider.apiKey,
       baseURL: provider.baseURL,
-      timeout: Number(process.env.OPENAI_CONVERSE_TIMEOUT_MS) || 12_000,
+      timeout:
+        Number(process.env.OPENAI_CONVERSE_TIMEOUT_MS) ||
+        (provider.kind === "gateway" ? 25_000 : 12_000),
       maxRetries: 0,
     }).chat.completions.create({
       model,
-      temperature: 0.4,
-      max_tokens: maxTokens,
+      temperature: provider.kind === "gateway" ? 0.2 : 0.4,
+      max_tokens: cap,
       ...thinkingOff(provider),
       response_format: { type: "json_object" },
       messages: [

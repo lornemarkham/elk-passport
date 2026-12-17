@@ -22,6 +22,7 @@ import {
   type PlanRequest,
 } from "./request";
 import { scopeFor, type Theme } from "./scopes";
+import { compareStay, type StayComparison } from "./stay";
 
 /**
  * **One planning turn: words in, a day out** (M1983).
@@ -92,6 +93,8 @@ export interface PlanAnswer {
   }[];
   readonly window: { readonly from: string; readonly to: string };
   readonly by: "model" | "words";
+  /** Stay the night before or drive up that morning, where they asked. */
+  readonly comparison?: StayComparison;
   /** Refinements worth one tap, as sentences. */
   readonly next: readonly string[];
 }
@@ -222,6 +225,8 @@ export async function planTurn(
         const index = keys.indexOf(key);
         const stop = it.stops[index];
         if (!c || !stop) continue;
+        // A place they named, or a time they gave, is not the model's to change.
+        if (stop.asked && pick.id !== stop.id) continue;
         // One place once: a pick already in another part of the day is not moved.
         if (pick.id !== stop.id && it.stops.some((s) => s.id === pick.id))
           continue;
@@ -259,6 +264,34 @@ export async function planTurn(
     at: clock(s.startMin),
     ...(whys[s.id] ? { why: whys[s.id] } : {}),
   }));
+  const first = it.stops[0];
+  const comparison = request.compareStay
+    ? compareStay({
+        pool: turn.pool,
+        scope,
+        request,
+        date,
+        firstAt: first?.startMin ?? it.fromMin,
+        ...(first && cards[first.id]
+          ? { firstTitle: cards[first.id]!.title }
+          : {}),
+      })
+    : undefined;
+  const askedNotes = Object.entries(retrieval.named).flatMap(([name, state]) =>
+    state === "found"
+      ? it.stops.some((s) => s.asked === name)
+        ? []
+        : [
+            `${name}: Atlas has it, but I couldn't fit it into the day you described — say where you'd like it.`,
+          ]
+      : state === "closed"
+        ? [
+            `${name} is listed as closed on ${longDay(date).split(",")[0]} — I haven't put it in.`,
+          ]
+        : [
+            `Atlas holds no place called "${name}" around ${scope.name}, so I haven't added it or guessed its hours.`,
+          ],
+  );
   return {
     request,
     heard: heardOf(request, date, scope),
@@ -282,7 +315,11 @@ export async function planTurn(
             `Atlas holds only ${retrieval.inScope} place${retrieval.inScope === 1 ? "" : "s"} around ${scope.name} so far — that's a gap in what we know, not a quiet town.`,
           ]
         : []),
+      ...askedNotes,
       ...notesOf(it, request, retrieval.setAside, cards),
+      ...(comparison
+        ? [`Not in Atlas: ${comparison.unavailable.join("; ")}.`]
+        : []),
     ],
     budget: it.budget,
     own: it.own.map((o) => ({
@@ -292,6 +329,7 @@ export async function planTurn(
     })),
     window: { from: clock(it.fromMin), to: clock(it.toMin) },
     by,
+    ...(comparison ? { comparison } : {}),
     next: nextOf(request, it),
   };
 }
@@ -390,6 +428,15 @@ export function heardOf(r: PlanRequest, date: string, scope: Scope): string[] {
       }`,
     );
   else if (r.hours) out.push(`${r.hours} hours`);
+  if (r.skiUntil !== undefined) out.push(`Skiing until ${clock(r.skiUntil)}`);
+  for (const [m, t] of Object.entries(r.mealAt ?? {}))
+    out.push(
+      `${m === "apres" ? "Drinks" : m[0]!.toUpperCase() + m.slice(1)} at ${clock(t)}`,
+    );
+  for (const [m, t] of Object.entries(r.mealBy ?? {}))
+    out.push(`${m[0]!.toUpperCase() + m.slice(1)} before ${clock(t)}`);
+  for (const w of r.named ?? []) out.push(`📍 ${w.name}`);
+  if (r.compareStay) out.push("Stay vs drive");
   for (const a of r.avoid ?? [])
     out.push(
       a === "skiing"
@@ -409,7 +456,7 @@ export function heardOf(r: PlanRequest, date: string, scope: Scope): string[] {
     out.push(i.replace(/-/g, " "));
   for (const m of r.moods ?? []) if (m !== "budget") out.push(m);
   for (const c of r.cautions ?? []) out.push(`⚠ ${c}`);
-  return out.slice(0, 12);
+  return out.slice(0, 16);
 }
 
 function summaryOf(

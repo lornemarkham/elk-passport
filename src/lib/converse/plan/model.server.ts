@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { call, type ModelUse } from "@/lib/converse/dialogue.model";
+import { planProvider } from "@/lib/converse/provider";
 import {
   claimsGrounded,
   fillTokens,
@@ -81,6 +82,7 @@ export async function understandWithModel(input: {
     ].join("\n"),
     z.record(z.string(), z.unknown()),
     MAX_TOKENS_PLAN.understand,
+    planProvider(),
   );
   if (!value) return { ...(use ? { use } : {}) };
   // Closed sets are enforced here; which fields are trusted is `trust.ts`.
@@ -188,6 +190,7 @@ export async function chooseWithModel(input: {
     ].join("\n\n"),
     chosen,
     MAX_TOKENS_PLAN.choose,
+    planProvider(),
   );
   if (!value) return use ? { picks: {}, use, refused: 0 } : undefined;
   const allowed = [
