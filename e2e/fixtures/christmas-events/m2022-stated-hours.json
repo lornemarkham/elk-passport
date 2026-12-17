@@ -1,0 +1,140 @@
+{
+  "candidates": [
+    {
+      "id": "e01deb58-7edf-4b13-91f0-38e9209aee99",
+      "kind": "Event",
+      "name": "Unlock the Mystery \"Pop Up\" Holiday Event",
+      "aliases": [],
+      "subtype": "Other",
+      "description": "This holiday season you will find elegance and intrigue that intertwine between strangers over traditional cocktails, canapes and \"Mile High\" decadent dessert.",
+      "heroUrl": "https://www.tourismvernon.com/sites/default/files/styles/scale_1280/public/2026-11/1000042239.jpg?itok=r4ZJTr6i",
+      "mediaCount": 1,
+      "containsCount": 0,
+      "regionIds": [],
+      "startTime": "2026-12-04T00:00:00.000Z",
+      "endTime": "2026-12-31T00:00:00.000Z",
+      "timePrecision": "day",
+      "availability": {
+        "basis": "event-interval"
+      },
+      "geography": {
+        "state": "observed",
+        "locality": "Vernon",
+        "localityBasis": "observed",
+        "coordinates": [-119.2662673, 50.2703323],
+        "coordinatesBasis": "observed",
+        "area": {
+          "id": "okanagan",
+          "name": "Okanagan"
+        },
+        "evidence": [
+          {
+            "basis": "geocoded-address",
+            "coordinates": [-119.2662673, 50.2703323],
+            "area": {
+              "id": "okanagan",
+              "name": "Okanagan"
+            },
+            "sourceRecordId": "eca06b0b-8d73-45e2-b08c-1d844e323de9",
+            "role": "venue"
+          },
+          {
+            "basis": "stated-location",
+            "locality": "Vernon",
+            "area": {
+              "id": "okanagan",
+              "name": "Okanagan"
+            },
+            "sourceRecordId": "ef35abb7-c72e-4517-9e1b-248962c4312b",
+            "role": "venue"
+          }
+        ]
+      },
+      "knowledge": {
+        "affordances": [],
+        "features": [],
+        "practical": [
+          {
+            "label": "Dates as the publisher states them",
+            "value": "Dec 4 - 31, 2026",
+            "sourceRecordId": "ef35abb7-c72e-4517-9e1b-248962c4312b"
+          },
+          {
+            "label": "Location",
+            "value": "Bean to cup, 3903 27th Street, Vernon, BC V1T 4X4",
+            "sourceRecordId": "ef35abb7-c72e-4517-9e1b-248962c4312b"
+          },
+          {
+            "label": "Schedule",
+            "value": "Fridays: Solo Soiree, Saturday's: Date Night. (Seating is limited)",
+            "sourceRecordId": "ef35abb7-c72e-4517-9e1b-248962c4312b"
+          },
+          {
+            "label": "Hours",
+            "value": "Doors open at 6:45pm, Curtain Call 9:00pm (Fridays: Solo Soiree, Saturdays: Date Night)",
+            "sourceRecordId": "3ddba6c1-d0f4-474d-8ce7-89c97e1850a1"
+          }
+        ],
+        "descriptionAddsKnowledge": true
+      },
+      "environment": {
+        "setting": "unknown",
+        "rain": {
+          "reading": "unknown",
+          "basis": "none"
+        },
+        "exposure": {
+          "value": "unknown",
+          "basis": "unknown"
+        }
+      },
+      "suitability": {
+        "stated": "unknown"
+      },
+      "occurrence": {
+        "weekdays": ["friday", "saturday"],
+        "reading": "recurring-in-run",
+        "actionable": true,
+        "because": "a fact states 2026-12-04 to 2026-12-31 as one range, and a weekday pattern recurs inside it"
+      },
+      "schedule": {
+        "stated": "stated",
+        "statements": [
+          {
+            "text": "Schedule: Fridays: Solo Soiree, Saturday's: Date Night. (Seating is limited)",
+            "scope": "subject",
+            "weekdays": ["friday", "saturday"],
+            "basis": "key-fact",
+            "sourceRecordId": "ef35abb7-c72e-4517-9e1b-248962c4312b",
+            "voice": "tourism-authority",
+            "seenAt": "2026-12-12"
+          },
+          {
+            "text": "Hours: Doors open at 6:45pm, Curtain Call 9:00pm (Fridays: Solo Soiree, Saturdays: Date Night)",
+            "scope": "subject",
+            "weekdays": ["friday", "saturday"],
+            "basis": "key-fact",
+            "sourceRecordId": "3ddba6c1-d0f4-474d-8ce7-89c97e1850a1",
+            "voice": "official",
+            "seenAt": "2026-12-13"
+          }
+        ]
+      },
+      "presentationImage": {
+        "url": "https://www.tourismvernon.com/sites/default/files/styles/scale_1280/public/2026-11/1000042239.jpg?itok=r4ZJTr6i",
+        "relationship": "exact",
+        "imageClass": "verified-photo",
+        "rights": "not-stated",
+        "depictsEntity": true,
+        "confidence": "high",
+        "source": {
+          "page": "https://www.tourismvernon.com/events/unlock-the-mystery-pop-up-holiday-event",
+          "host": "www.tourismvernon.com",
+          "evidence": "curator"
+        },
+        "attribution": "Photo of Unlock the Mystery \"Pop Up\" Holiday Event, from www.tourismvernon.com.",
+        "caption": "A 1920s-style dessert stand and parlour set for the Unlock the Mystery holiday soirée"
+      }
+    }
+  ]
+}
