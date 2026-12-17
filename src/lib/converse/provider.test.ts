@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { converseProvider, promptFor, thinkingOff } from "./provider";
+import {
+  converseProvider,
+  planProvider,
+  promptFor,
+  thinkingOff,
+  withGatewayIdentity,
+} from "./provider";
 
 describe("converseProvider — which model Say It talks to (M1261)", () => {
   it("is nothing with no configuration at all", () => {
@@ -91,5 +97,44 @@ describe("thinkingOff — the request parameter Ollama actually honours (M1309)"
   it("never sends it to the cloud, whose chat models refuse it", () => {
     const cloud = converseProvider({ OPENAI_API_KEY: "sk-x" })!;
     expect(thinkingOff(cloud)).toEqual({});
+  });
+});
+
+describe("planProvider — the day planner's model through Vercel AI Gateway (M2011)", () => {
+  it("is the gateway with Gemini Flash when a gateway key is present", () => {
+    expect(planProvider({ AI_GATEWAY_API_KEY: "gw-x" })).toEqual({
+      kind: "gateway",
+      baseURL: "https://ai-gateway.vercel.sh/v1",
+      apiKey: "gw-x",
+      model: "google/gemini-2.5-flash",
+    });
+  });
+  it("takes the deployment's own identity when there is no key", () => {
+    expect(planProvider({ VERCEL_OIDC_TOKEN: "oidc" })?.apiKey).toBe("oidc");
+  });
+  it("takes the model from configuration", () => {
+    expect(
+      planProvider({
+        AI_GATEWAY_API_KEY: "k",
+        PLAN_AI_MODEL: "google/gemini-2.5-flash-lite",
+      })?.model,
+    ).toBe("google/gemini-2.5-flash-lite");
+  });
+  it("is off when told, and falls back to Say It's provider with no identity", () => {
+    expect(
+      planProvider({ AI_GATEWAY_API_KEY: "k", PLAN_PROVIDER: "off" }),
+    ).toBeUndefined();
+    expect(planProvider({})).toBeUndefined();
+    expect(planProvider({ OPENAI_API_KEY: "sk-x" })?.kind).toBe("cloud");
+    expect(
+      planProvider({ OPENAI_API_KEY: "sk-x", AI_GATEWAY_API_KEY: "k" })?.kind,
+    ).toBe("gateway");
+  });
+  it("reads the request's identity header", async () => {
+    const req = new Request("http://x", {
+      headers: { "x-vercel-oidc-token": "from-header" },
+    });
+    const got = await withGatewayIdentity(req, async () => planProvider({}));
+    expect(got?.apiKey).toBe("from-header");
   });
 });

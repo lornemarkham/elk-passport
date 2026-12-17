@@ -43,7 +43,7 @@ test("a crew plans, plays, remembers and goes again", async ({
   );
   await shot(page, "01-home");
   await page
-    .getByRole("link", { name: /go have a snow day/i })
+    .getByRole("link", { name: /plan a snow day/i })
     .first()
     .click();
 

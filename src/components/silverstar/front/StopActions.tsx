@@ -29,8 +29,10 @@ import { useSavedOnPage } from "./Saved";
 /** Said on this window when this phone's SilverStar day changes. */
 export const DAY_CHANGED = "silverstar:day";
 
-const BTN =
+const DARK_BTN =
   "inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-white/25 bg-white/10 px-3 text-[13px] font-bold backdrop-blur transition hover:bg-white/20 active:scale-95";
+const LIGHT_BTN =
+  "inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-black/15 bg-white px-3 text-[13px] font-bold text-[#1b1712] transition hover:border-black/40 active:scale-95";
 
 function readPlan(): Plan {
   try {
@@ -57,10 +59,26 @@ function readPlan(): Plan {
 export function StopActions({
   stop,
   today,
+  day,
+  tone = "dark",
+  mountain = "SilverStar",
+  dayPlan = true,
 }: {
   readonly stop: Stop;
   readonly today: string;
+  /** The day the page is showing; "+ My day" plans that day (M1983). */
+  readonly day?: string;
+  /** The page the card sits on (M1965 mountain pages are light). */
+  readonly tone?: "dark" | "light";
+  /** The mountain's name, for the share text. */
+  readonly mountain?: string;
+  /**
+   * Whether "+ My day" is offered: it is the SilverStar village guide's day,
+   * so a mountain without a guide offers Save and Who's in? only.
+   */
+  readonly dayPlan?: boolean;
 }) {
+  const BTN = tone === "light" ? LIGHT_BTN : DARK_BTN;
   const [inDay, setInDay] = useState(false);
   const [href, setHref] = useState("/snow/silverstar/explore#my-day");
   const [saving, setSaving] = useState(false);
@@ -76,7 +94,8 @@ export function StopActions({
   }, [stop.id]);
 
   const addToDay = () => {
-    const p = withStop(readPlan(), stop, today);
+    const before = readPlan();
+    const p = withStop(before, stop, today, day);
     try {
       localStorage.setItem(PLAN_STORE, encodePlan(p));
     } catch {
@@ -85,7 +104,17 @@ export function StopActions({
     setInDay(true);
     setHref(planHref(p));
     window.dispatchEvent(new Event(DAY_CHANGED));
-    toast.success(`${stop.title} is in your SilverStar day.`, {
+    const on = new Date(`${p.date}T12:00:00Z`).toLocaleDateString("en-CA", {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    const moved = before.items.length > 0 && before.date !== p.date;
+    toast.success(`${stop.title} is in your SilverStar day for ${on}.`, {
+      ...(moved
+        ? { description: `Your day moved to ${on}, the day you're looking at.` }
+        : {}),
       action: {
         label: "Open my day",
         onClick: () => (window.location.href = planHref(p)),
@@ -138,7 +167,7 @@ export function StopActions({
 
   const share = async () => {
     const url = `${window.location.origin}/passport/${stop.id}`;
-    const text = `Who's in? ${stop.title} at SilverStar — ${whenLine(stop)}`;
+    const text = `Who's in? ${stop.title} at ${mountain} — ${whenLine(stop)}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: stop.title, text, url });
@@ -155,10 +184,10 @@ export function StopActions({
 
   return (
     <div className="flex flex-wrap gap-1.5" data-testid="stop-actions">
-      {inDay ? (
+      {!dayPlan ? null : inDay ? (
         <Link
           href={href}
-          className={`${BTN} border-[var(--sn-aurora)] text-[var(--sn-aurora)]`}
+          className={`${BTN} ${tone === "light" ? "border-[var(--mt-accent,#e2572b)] text-[var(--mt-accent,#e2572b)]" : "border-[var(--sn-aurora)] text-[var(--sn-aurora)]"}`}
           data-testid="in-my-day"
         >
           ✓ In my day

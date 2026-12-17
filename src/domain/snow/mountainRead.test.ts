@@ -137,3 +137,38 @@ describe("readDirectory", () => {
       expect((a.note ?? "").length).toBeLessThan(260);
   });
 });
+
+describe("individual lifts and runs (M1970)", () => {
+  const withItems = (o: unknown) => readMountain(o, undefined)!;
+  const base = JSON.parse(JSON.stringify(overview));
+  it("reads named lifts and runs when Atlas supplies them", () => {
+    base.live.counts.lifts.items = [
+      { name: "Summit Express", status: "open" },
+      { name: "Silver Queen", status: "Closed" },
+      { name: "Mystery", status: "weird" },
+      { name: "", status: "open" },
+    ];
+    base.live.counts.trails.items = [
+      {
+        name: "Runaround",
+        status: "open",
+        difficulty: "green",
+        grooming: "Groomed",
+      },
+    ];
+    const m = withItems(base);
+    expect(m.live.lifts?.items?.map((i) => [i.name, i.status])).toEqual([
+      ["Summit Express", "open"],
+      ["Silver Queen", "closed"],
+      ["Mystery", "unknown"],
+    ]);
+    expect(m.live.trails?.items?.[0]).toMatchObject({
+      difficulty: "green",
+      grooming: "Groomed",
+    });
+  });
+  it("has no items on today's counts-only contract", () => {
+    const m = readMountain(overview, webcams)!;
+    expect(m.live.lifts?.items).toBeUndefined();
+  });
+});

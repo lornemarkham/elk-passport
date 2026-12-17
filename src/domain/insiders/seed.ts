@@ -105,6 +105,7 @@ export const SEED: readonly Listing[] = [
       "The club's season schedule as given for CourtQueue (owner brief, mission 680); the club's public Facebook page.",
     schedule:
       "Mondays 7–9 pm and Thursdays 6:30–8:30 pm, October 5, 2026 to April 15, 2027",
+    scheduleUntil: "2027-04-15",
     access: "public",
     status: "published",
     verification: "community-reported",

@@ -156,6 +156,29 @@ describe("one SilverStar day for the front page and the guide", () => {
     expect(withStop(EMPTY_PLAN, venue, "2026-12-01").date).toBe("2026-12-01");
   });
 
+  it("follows the day the page shows, and never keeps a day already past (M1983)", () => {
+    const venue = stops.find((x) => !x.when.day)!;
+    const other = stops.find((x) => !x.when.day && x.id !== venue.id)!;
+    expect(withStop(EMPTY_PLAN, venue, "2026-12-16", "2026-12-19").date).toBe(
+      "2026-12-19",
+    );
+    const stale = {
+      ...EMPTY_PLAN,
+      date: "2026-12-01",
+      items: [{ id: venue.id }],
+    };
+    expect(withStop(stale, other, "2026-12-16").date).toBe("2026-12-16");
+    const saturday = {
+      ...EMPTY_PLAN,
+      date: "2026-12-19",
+      items: [{ id: venue.id }],
+    };
+    expect(withStop(saturday, other, "2026-12-16").date).toBe("2026-12-19");
+    expect(withStop(saturday, other, "2026-12-16", "2026-12-20").date).toBe(
+      "2026-12-20",
+    );
+  });
+
   it("opens the guide on the same day the link carries", () => {
     const p = withStop(EMPTY_PLAN, stops[0]!, "2026-12-01");
     const u = new URL(planHref(p), "https://gohaveaday.com");

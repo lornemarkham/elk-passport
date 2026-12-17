@@ -137,8 +137,11 @@ export function LocalFavouriteCard({
   headingLevel = "h2",
   linkToPage = true,
   priority = false,
+  compact = false,
 }: {
   favourite: LocalFavourite;
+  /** Between Discovery's shelves: a smaller card, not a banner. */
+  compact?: boolean;
   headingLevel?: "h1" | "h2" | "h3";
   /** Off on the favourite's own page. */
   linkToPage?: boolean;
@@ -151,7 +154,9 @@ export function LocalFavouriteCard({
       data-testid={`favourite-${f.slug}`}
       className="overflow-hidden rounded-[28px] bg-[#14110f] text-white shadow-[0_18px_50px_-24px_rgba(0,0,0,0.55)]"
     >
-      <div className="relative aspect-[4/3] sm:aspect-[16/8]">
+      <div
+        className={`relative ${compact ? "aspect-[16/9]" : "aspect-[4/3] sm:aspect-[16/8]"}`}
+      >
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element -- the publisher's own host, resized by address (sizedImage)
           <img
@@ -170,7 +175,9 @@ export function LocalFavouriteCard({
           <p className="text-[11px] font-bold tracking-[0.16em] text-[var(--gh-sun,#ffd166)] uppercase">
             {FAVOURITE_LABEL}
           </p>
-          <Heading className="ghad-display mt-1 text-4xl leading-[0.95] font-extrabold tracking-[-0.03em] sm:text-6xl">
+          <Heading
+            className={`ghad-display mt-1 leading-[0.95] font-extrabold tracking-[-0.03em] ${compact ? "text-2xl sm:text-3xl" : "text-4xl sm:text-6xl"}`}
+          >
             {f.name}
           </Heading>
           <p className="mt-2 flex items-center gap-1.5 text-base text-white/85">
@@ -354,7 +361,7 @@ export function LocalFavourites({
             key={f.slug}
             className={`shrink-0 snap-start lg:w-auto ${favourites.length > 1 ? "w-[86%]" : "w-full"}`}
           >
-            <LocalFavouriteCard favourite={f} headingLevel="h3" />
+            <LocalFavouriteCard favourite={f} headingLevel="h3" compact />
           </li>
         ))}
       </ul>

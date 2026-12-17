@@ -1245,6 +1245,76 @@ doors only — never a find's picture (2026-11-13 rule unchanged). The resort
 dashboard (season facts, official links, cameras) moves below, intact. One
 composition; it answers no open question below, and builds nothing in §13/§14.
 
+_Every mountain is one template 2026-12-16_ (owner brief "P0 — Operation First
+Chair: the mountain experience standard", mission 1965;
+`docs/product/mountain/FIRST-CHAIR-M1965.md`): **Snow Day is the mountain
+gateway** — choose a mountain, plan a personal or crew snow day, find Sesh Wars,
+nothing mountain-specific before a mountain is chosen. **Every mountain front
+page is one composition with its own configuration**
+(`src/domain/mountain/destinations.ts`, `src/app/snow/_mountain/MountainHome.tsx`):
+welcome → the mountain today (Atlas's reading with its source and age, never
+invented) → what's happening (Today · Tomorrow · This weekend · Upcoming, and
+Christmas in season; nothing past is offered) → things to do (only activities
+Atlas holds a record for there) → eat, drink & après (coffee, lunch,
+restaurants, pubs) → off the beaten path (equal cards; a featured business is
+one card among them, never a banner) → a map → make it a day (curated kinds of
+day opening Snow Day, Date Night, the village guide, Christmas) → bring your
+crew → Sesh Wars (one competition, each mountain its own page in it). One
+navigation on every mountain (Overview · Mountain Today · What's On · Things to
+Do · Eat & Drink · Map · Plan a Day). White and warm-white pages with the
+mountain's own photographs and accent colour; the dark treatment is kept for
+Sesh Wars. A page says it is an independent guide, not the resort's. SilverStar
+is the flagship configuration and Big White the second, sharing no
+mountain-specific code. **This supersedes**, for SilverStar, the 2026-12-15
+paragraph's order (the moment no longer reorders the page; it names the hour
+over _the mountain today_) and its dark composition; its capabilities (+ My
+day, Save, Who's in?, the crew day carrying picks, Mountain Pulse, game night,
+the Sesh door that points itself, the sentence box, the full report) are kept.
+Shared UI across the mountains of one Experience; it answers no open question
+below — §15.1 (what an Experience is) stays open — and builds nothing in §13/§14.
+
+_A mountain page makes a day, not a directory 2026-12-16_ (owner brief "P0 —
+SilverStar: make it a day", mission 1970; `docs/product/mountain/SATURDAY-M1970.md`):
+the shared template gains, near the top, **Your day** — a date in the address
+(`?date=`) and, for that date, the resort's published season and lift hours with
+their caveat, an early coffee, a late lunch, somewhere to meet and what is dated —
+each row carrying + My day, Save and Who's in?. Beneath the snow it names **open
+lifts and runs** area by area (individual names the moment Atlas supplies them), and
+the page gains **Where to stay** (the operator's own booking pages, never a rate or
+a vacancy), **passes, the road and a Christmas tree** (somebody else's pages, linked
+and named; no spot is named that Atlas does not hold) and **Beyond the mountain**
+(Discovery not held to the mountain). Accommodation sits in its own section a
+visitor navigates to, so §12's "a bed is asked for, never offered" (Discovery's
+feeds) is unchanged. It answers no open question in §15 and builds nothing in
+§13/§14.
+
+_A mountain page shows one thing at a time 2026-12-16_ (owner brief "P0 —
+SILVERSTAR: make it an awesome day", mission 1975;
+`docs/product/mountain/AWESOME-DAY-M1975.md`): the mountain's name leads the
+hero; a date and a sentence sit at the top; a category bar stays on screen and
+the page shows only the chosen category (the day, conditions, lifts, coffee,
+lunch, après, events, lessons, stay, nearby, map, crew), the date and category
+both in the address. A sentence is read by rules to the panel that answers it,
+else to Discovery held to the mountain. **Stay or drive** is a side-by-side
+from stated facts with a "leave by" from the visitor's own drive time. This
+supersedes the 2026-12-16 paragraphs' long single-page order; capabilities are
+kept. It answers no open question in §15 and builds nothing in §13/§14.
+
+_A sentence plans a day, 2026-12-16_ (owner brief "P0 — GIVE GO HAVE A DAY
+REAL INTELLIGENCE", mission 1983; `docs/product/plan/PLAN-FROM-WORDS-M1983.md`,
+[ADR 029](architecture/decisions/029-one-planner-a-model-reads-meaning-words-keep-facts.md)
+proposed): this amends the paragraph above. A sentence that asks for a day —
+who, when, money, "what should we do" — no longer opens the one category a
+keyword matched; it opens **Plan your day**: what was heard as chips, a timed
+day of Atlas records with why each fits, + My day / Swap / Not this, notes on
+what Atlas doesn't say, and refinement in words. It is one Passport planner,
+not a mountain chatbot: any mountain or Discovery town, themed for Christmas,
+Date Night, families or snow. **Words keep the facts** (date, times, money,
+counts, ages, place); a configured model reads meaning and chooses among
+Atlas's candidates; without a model the rules plan. Category chips, the date
+and the category bar stay deterministic. The page's date is the day planned,
+everywhere on the page. It informs §15.13 and answers nothing in §15.
+
 _Date Night joined the menu 2026-11-08_ (mission 642): six, each opening its
 own route (`/datenight`) under its own access rules.
 
@@ -1558,6 +1628,26 @@ reactions. Text first; photos and video are phase two. It answers no
 question in §15 (it is a step on §2.9 REMEMBER and the §2.10 return path),
 and "lived" state elsewhere is still undecided.
 
+### The homepage has one "Off the beaten path", of equal cards (2026-12-15)
+
+From the owner's _P0 — Fix Off the beaten path_ brief. The locals shelf and the
+wide Avaware banner are one section: three equal photographic cards across on a
+desktop, a sideways swipe on a phone, the whole card the link, each with a
+date and a place, with _Know something we're missing?_ and _See all_ kept.
+
+- **Nothing over, nothing text-only.** An event whose last day has passed, or a
+  listing last held with no new date (The Night Pig, last held 2026-10-10), is
+  not offered; it stays in the directory (`/local`) and returns the moment a new
+  date is confirmed. A recurring club stays while its season runs
+  (`scheduleUntil`). A card needs the thing's **own** photograph — never a
+  stand-in, never the venue's. No local listing carries a photograph yet, so
+  none is featured; Local favourites on Discovery are shown only with one.
+- **Nobody dominates.** One card per business, chosen by a rotation that changes
+  daily, so Avaware is an equal card that comes and goes. Its full profile and
+  courses stay on its own page. A card is not repeated from a shelf above it.
+- Atlas is asked for: photographs and a next date for the local listings, and a
+  photograph for Alexander's Beach Pub. Answers no question in §15.
+
 ### A town page is a door into Discovery, not a directory (2026-12-08)
 
 From the owner's _Go Have a Day organic growth engine_ brief (missions 1431,
@@ -1575,6 +1665,36 @@ From the owner's _Go Have a Day organic growth engine_ brief (missions 1431,
   swapped into a template never qualifies. Vernon is first.
 
 This answers no question in §15.
+
+### Something new: ideas you never considered, on five boards (2026-12-17)
+
+From the owner's _P0 — Operation Make 2027 Interesting_ brief (mission 2014),
+recorded in [`product/something-new/README.md`](product/something-new/README.md)
+with the ELL and ELK Calendar seams **proposed** in
+[ADR 030](architecture/decisions/030-something-new-hands-intent-to-learn-and-calendar.md):
+
+- **`/new` offers things a person never thought of** — amateur radio, welding,
+  sausage making, avalanche education, hunting education, clubs, classes,
+  adventures with kids, things for couples — as Passport's own _ideas_, each
+  said to be an idea and none naming a venue, price, date or availability (the
+  2026-11-17 "an experience need not be a listing" rule). Real clubs, classes and
+  places beside an idea are **Atlas's own records, shown with the word of theirs
+  that matched**; where Atlas holds none, the card says so and offers the shared
+  suggestion queue. Atlas has no Course, Instructor or Club entity yet (Atlas
+  ADR 054), so Passport does not call a record one.
+- **Five boards** — _learn, experience, explore, together, never considered_ —
+  kept on the person's device with no account. Items can be shared as a
+  read-only link (boards, never the diary), made into a day in Go Have a Day, or
+  given a time and exported as `.ics`.
+- **ELK Learn and ELK Calendar are reached by interface and file, not
+  duplicated.** Passport may hand ELL an intention, never a result; it keeps no
+  skill level or progress. ELK Calendar is private and has no API Passport may
+  call, so scheduling is the standard file; both ports say _not connected_.
+- **Named, not resolved:** it is a Labs entry (_Experimental_), not on the bar
+  (§9, 2026-11-17); boards are device-local and whether they become Atlas
+  boards beside My Stuff is open; idea tiles are drawn, not photographed (no
+  stand-in photograph for a find, 2026-11-13; immersive media is §13). It
+  answers no question in §15 and builds nothing in §13/§14.
 
 ### Real pictures, live possibilities, fast (decided 2026-11-13)
 
@@ -1892,6 +2012,10 @@ certainty. Do not invent an answer here to make the document feel finished.
     not Passport accounts, which departs from ADR 009's one foundation; that
     conflict is recorded in ADR 017 and left to the owner. One composition.
 13. **Exact AI / deterministic responsibility boundaries.** (§3)
+    _Informed 2026-12-16 by the planner_ (ADR 029, proposed): for planning a
+    day, the words' deterministic reading owns facts (date, times, money,
+    counts, ages, place) and a model owns meaning and the choice among Atlas
+    candidates. One boundary for one capability, not the general answer.
 14. **Product vocabulary for Want / Plan / Lived states.** (§2.9)
 15. **"THIS ENTITY SUCKS" — a human correction loop back into Atlas.**
     Passport sees knowledge defects that Atlas cannot see from the inside: a

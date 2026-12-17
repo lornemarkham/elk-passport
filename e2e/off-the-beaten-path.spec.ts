@@ -66,19 +66,25 @@ test.describe("Off the Beaten Path — Avaware", () => {
     expect((await page.goto("/off-the-beaten-path/nope"))?.status()).toBe(404);
   });
 
-  test("one featured experience is laid out wide under its own heading", async ({
+  test("on a mountain, a featured experience is one equal card, not a banner", async ({
     page,
   }) => {
+    // Owner brief M1965 (Operation First Chair): "Remove oversized individual
+    // business banners. Bradley and AvaWare remain discoverable as equal
+    // cards alongside other experiences." This supersedes the M1926 wide card.
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/snow/silverstar");
-    const section = page.getByTestId("silverstar-otbp");
+    // M1975: a mountain page shows one category at a time; this row is in Nearby.
+    await page.goto("/snow/silverstar?view=nearby");
     await expect(
-      section.getByRole("heading", { name: "Off the beaten path" }),
-    ).toBeVisible();
-    const box = await section.boundingBox();
-    const card = await section.getByTestId("otbp-card").boundingBox();
-    // The card fills its section instead of sitting in one column of three.
-    expect(card!.width).toBeGreaterThanOrEqual(box!.width * 0.95);
+      page.getByRole("heading", { name: "Off the beaten path" }),
+    ).toBeVisible({ timeout: 30_000 });
+    const row = page.getByTestId("silverstar-otbp");
+    const box = await row.boundingBox();
+    const card = await row.getByTestId("otbp-card").boundingBox();
+    expect(card!.width).toBeLessThan(box!.width * 0.4);
+    // It sits beside other things off the beaten path, the same size.
+    const other = await row.getByTestId("poster-card").first().boundingBox();
+    expect(Math.abs(other!.width - card!.width)).toBeLessThan(4);
   });
 
   test("Been there. Done that.: signed-out visitors are sent to sign in", async ({
@@ -161,7 +167,10 @@ test.describe("Off the Beaten Path — on a 390px phone", () => {
   // QA-9bc49a27b1640f6c: the section made the page 442px wide on a 390px screen.
   for (const path of ["/snow", "/snow/silverstar", "/off-the-beaten-path"]) {
     test(`${path} never scrolls sideways`, async ({ page }) => {
-      await page.goto(path);
+      // A mountain page shows one category at a time: the cards are in Nearby.
+      await page.goto(
+        path === "/snow/silverstar" ? `${path}?view=nearby` : path,
+      );
       await expect(page.getByTestId("otbp-card").first()).toBeVisible();
       const over = await page.evaluate(
         () =>
@@ -171,4 +180,56 @@ test.describe("Off the Beaten Path — on a 390px phone", () => {
       expect(over).toBeLessThanOrEqual(0);
     });
   }
+});
+
+test.describe("Discover: one Off the beaten path section", () => {
+  test("one section, no banner, real photographs, whole card links, retains the invitation", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/discovery");
+    const section = page.getByTestId("off-beaten-path");
+    await expect(section).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByRole("heading", { name: "Off the beaten path" }),
+    ).toHaveCount(1);
+    await expect(page.getByTestId("local-insiders")).toHaveCount(0);
+    await expect(page.getByTestId("discover-otbp")).toHaveCount(0);
+    await expect(section.getByTestId("share-something")).toBeVisible();
+    await expect(section.getByTestId("obp-see-all")).toBeVisible();
+    const cards = section.getByTestId("obp-card");
+    const n = await cards.count();
+    expect(n).toBeGreaterThan(0);
+    const boxes = [];
+    for (let i = 0; i < Math.min(n, 3); i++) {
+      const card = cards.nth(i);
+      await expect(card.locator("img")).toHaveCount(1);
+      await expect(card).toHaveAttribute("href", /^\//);
+      boxes.push(await card.boundingBox());
+    }
+    // Equal cards, side by side.
+    for (const b of boxes) {
+      expect(Math.abs(b!.height - boxes[0]!.height)).toBeLessThan(2);
+      expect(Math.abs(b!.width - boxes[0]!.width)).toBeLessThan(2);
+      expect(b!.width).toBeLessThan(500);
+    }
+    if (boxes.length > 1)
+      expect(Math.abs(boxes[1]!.y - boxes[0]!.y)).toBeLessThan(2);
+  });
+
+  test("on a 390px phone the row scrolls inside itself, never the page", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/discovery");
+    await expect(page.getByTestId("off-beaten-path")).toBeVisible({
+      timeout: 30_000,
+    });
+    const over = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(over).toBeLessThanOrEqual(0);
+  });
 });

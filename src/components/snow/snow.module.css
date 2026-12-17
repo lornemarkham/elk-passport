@@ -17,6 +17,26 @@
   color: var(--sn-ice);
   min-height: 100dvh;
 }
+/* The light mountain gateway (M1965): warm white, the same names. */
+.light {
+  --sn-ink: #1b1712;
+  --sn-deep: #ffffff;
+  --sn-ice: #1b1712;
+  --sn-frost: #5b6b78;
+  --sn-aurora: #0f766e;
+  --sn-line: rgba(27, 23, 18, 0.12);
+  background: #fbf8f3;
+  color: #1b1712;
+}
+.light .card {
+  background: #fff;
+}
+.light .btn {
+  background: #fff;
+}
+.light .muted {
+  color: rgba(27, 23, 18, 0.65);
+}
 .card {
   background: rgba(234, 244, 251, 0.06);
   border: 1px solid var(--sn-line);

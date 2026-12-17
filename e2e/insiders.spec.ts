@@ -129,24 +129,17 @@ test("5–7. it appears on Go Have a Day, by interest, linking to the organizer"
   );
   await expect(page.getByTestId("insider-squealing-pig")).toHaveCount(0);
 
-  // Discovery, someone saying what they're into.
-  await page.goto("/discovery?ask=roller%20skating");
-  const locals = page.getByTestId("local-insiders");
-  await expect(locals).toBeVisible({ timeout: 30_000 });
-  await expect(
-    locals.locator(`[data-testid^="insider-kal-roller-disco-${RUN}"]`),
-  ).toBeVisible();
-  await expect(locals.getByTestId("share-something")).toBeVisible();
-
-  // And dirt biking finds the Pigs — as past races, never as upcoming.
+  // Discovery shows ONE Off the beaten path section, and only things that are
+  // current and have a real photograph. A past race and a photo-less listing
+  // stay in the directory (/local) and off the homepage.
   await page.goto("/discovery?ask=dirt%20biking");
-  const pig = page
-    .getByTestId("local-insiders")
-    .getByTestId("insider-squealing-pig");
-  await expect(pig).toBeVisible({ timeout: 30_000 });
-  await expect(pig.getByTestId("insider-when")).toContainText(
-    "next date not announced yet",
-  );
+  const section = page.getByTestId("off-beaten-path");
+  await expect(section).toBeVisible({ timeout: 30_000 });
+  await expect(section.getByTestId("share-something")).toBeVisible();
+  await expect(section.getByTestId("obp-see-all")).toBeVisible();
+  await expect(page.getByTestId("insider-squealing-pig")).toHaveCount(0);
+  await expect(page.getByTestId("insider-night-pig")).toHaveCount(0);
+  await expect(page.getByTestId("local-insiders")).toHaveCount(0);
 });
 
 test("moderation: anyone can report or claim; it reaches the reviewer and changes nothing", async ({

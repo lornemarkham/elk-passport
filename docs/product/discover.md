@@ -351,9 +351,25 @@ corpus (no `?age=`, no `?on=`) is read through the shared slice
 immutable pieces of 400 subjects in the Data Cache behind a ten-minute index.
 A cold instance stitches them instead of waiting about 26 s on Atlas, which is
 what timed the guardian's 25 s read out on `gohaveaday.com/` (M1874). The
-page prints how it came by the read as hidden `data-discovery-read`.
+page prints how it came by the read as hidden `data-discovery-read`, and
+(M2020) where its server time went as hidden `data-discovery-ms`, also logged
+once a request as `[discovery] …`: each wait (`corpus`, `scope`, `reader`,
+`weather`, `insiders`) in milliseconds from the body's start, then `waits`,
+`shape` (mapping, pool and wire) and `n` sent.
 `?age=` and `?on=` still read Atlas directly and can still stall a cold
 instance.
+
+Since M2021 (2026-12-17) the `insiders` wait reads the Local Insider Network
+once a minute per server instance instead of once a request (M2020 measured
+0.1–0.85 s on production, the longest of the waits). A listing published or
+withdrawn on another instance reaches Discovery and `/local` there within a
+minute; review, an organizer's own listing and every change still read the
+network as stored (`publishedListings` in `src/lib/insiders/service.ts`).
+
+Since M1979 (2026-12-16) an instance that finds the newest index three or more
+buckets old answers from it and renews it from Atlas behind the answer, so
+the index no longer runs out while the site has readers; the record is
+`docs/product/silverstar/FRONT-PAGE-M1891.md` §13.
 
 **Scoping the wire to the active area was considered and not built**
 (M1878). Most of the roughly 16 MB page is other areas' subjects (M1874

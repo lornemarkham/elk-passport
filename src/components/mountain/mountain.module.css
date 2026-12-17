@@ -1,0 +1,52 @@
+/* One panel at a time (M1975). The view is an attribute on the root, set by
+   the server from ?view= and changed in place by the category bar; with no
+   script every panel is still in the HTML and the bar's links reload the page. */
+.root [data-panel] {
+  display: none;
+}
+.root[data-view="plan"] [data-panel~="plan"] {
+  display: block;
+}
+.root[data-view="snow"] [data-panel~="snow"] {
+  display: block;
+}
+.root[data-view="lifts"] [data-panel~="lifts"] {
+  display: block;
+}
+.root[data-view="coffee"] [data-panel~="coffee"] {
+  display: block;
+}
+.root[data-view="lunch"] [data-panel~="lunch"] {
+  display: block;
+}
+.root[data-view="apres"] [data-panel~="apres"] {
+  display: block;
+}
+.root[data-view="events"] [data-panel~="events"] {
+  display: block;
+}
+.root[data-view="do"] [data-panel~="do"] {
+  display: block;
+}
+.root[data-view="stay"] [data-panel~="stay"] {
+  display: block;
+}
+.root[data-view="nearby"] [data-panel~="nearby"] {
+  display: block;
+}
+.root[data-view="map"] [data-panel~="map"] {
+  display: block;
+}
+.root[data-view="crew"] [data-panel~="crew"] {
+  display: block;
+}
+
+/* The painted village: the three colours of Main Street, as one stripe. */
+.painted {
+  background: linear-gradient(
+    90deg,
+    #e2572b 0 33.33%,
+    #1f6fb2 33.33% 66.66%,
+    #2f9e6a 66.66% 100%
+  );
+}

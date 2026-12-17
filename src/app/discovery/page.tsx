@@ -13,6 +13,7 @@ import { dayLine } from "@/domain/discovery/dayLine";
 import { OCTOBER_PLACES } from "@/domain/environment/places";
 import { weatherToday } from "@/lib/environment/today";
 import { publishedListings } from "@/lib/insiders/service";
+import { stopwatch } from "@/lib/discovery/stopwatch";
 
 export const metadata: Metadata = {
   title: "Discovery — Passport",
@@ -103,11 +104,16 @@ async function DiscoveryBody({
   // the corpus out of the Data Cache instead of waiting ~26 s on Atlas, which
   // is what timed the guardian out on `gohaveaday.com/`. `?age=` and `?on=`
   // still ask Atlas directly (`discoveryPageCandidates`).
+  //
+  // **Each wait is timed** (M2020): the root answers its shell in 0.25 s and
+  // then went quiet for about 3 s on a warm instance with the corpus in
+  // memory, and nothing said which of these it was. `took` names them.
+  const took = stopwatch();
   const [atlas, scope, reader, weather, insiders] = await Promise.all([
-    discoveryPageCandidates(childAge, on),
+    took.wait("corpus", discoveryPageCandidates(childAge, on)),
     // The one call site that decides where Passport is looking.
-    activeScope(),
-    user,
+    took.wait("scope", activeScope()),
+    took.wait("reader", user),
     // **The weather, which the person should never have to type.** One area,
     // because a forecast per card is the mistake the batched port exists to
     // prevent — and **the corpus's area, not the reader's**: this page is
@@ -115,11 +121,12 @@ async function DiscoveryBody({
     // from, and nothing here guesses. The surface labels it as the default it
     // is, and offers to replace it with the reader's own. Started alongside
     // the corpus rather than after it, so the two waits overlap.
-    forecastForDiscovery(),
+    took.wait("weather", forecastForDiscovery()),
     // **What locals told us about** (the Local Insider Network, ADR 018):
     // published listings only, and never a reason for Discovery to fail.
-    publishedListings(now ? new Date(now) : new Date()),
+    took.wait("insiders", publishedListings(now ? new Date(now) : new Date())),
   ]);
+  took.mark("waits");
 
   // **What is sent, and what is not** — see `forDiscoveryWire`. The whole
   // pool is serialised to the browser so search can be instant, and most of
@@ -131,12 +138,20 @@ async function DiscoveryBody({
     atlas.candidates.map(candidateToExperience),
     new Date(now),
   ).map(forDiscoveryWire);
+  took.mark("shape");
+  const timing = took.line(experiences.length);
+  // One line a request in the runtime log, which otherwise carries no
+  // durations (M2017 could not see where the time went).
+  console.info(`[discovery] ${timing}`);
 
   return (
     <>
       {/* How this answer came by its Atlas read, for a probe (M1878, as M1832
           did for October). Hidden; only on Vercel. */}
       {atlas.via ? <span hidden data-discovery-read={atlas.via} /> : null}
+      {/* Where this answer's server time went before the list rendered
+          (M2020). Hidden, everywhere. */}
+      <span hidden data-discovery-ms={timing} />
       <DiscoveryListView
         experiences={experiences}
         scope={scope}
