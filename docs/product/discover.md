@@ -351,7 +351,11 @@ corpus (no `?age=`, no `?on=`) is read through the shared slice
 immutable pieces of 400 subjects in the Data Cache behind a ten-minute index.
 A cold instance stitches them instead of waiting about 26 s on Atlas, which is
 what timed the guardian's 25 s read out on `gohaveaday.com/` (M1874). The
-page prints how it came by the read as hidden `data-discovery-read`.
+page prints how it came by the read as hidden `data-discovery-read`, and
+(M2020) where its server time went as hidden `data-discovery-ms`, also logged
+once a request as `[discovery] …`: each wait (`corpus`, `scope`, `reader`,
+`weather`, `insiders`) in milliseconds from the body's start, then `waits`,
+`shape` (mapping, pool and wire) and `n` sent.
 `?age=` and `?on=` still read Atlas directly and can still stall a cold
 instance.
 
