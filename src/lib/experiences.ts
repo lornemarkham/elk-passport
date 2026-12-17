@@ -90,6 +90,18 @@ export interface LabsExperience extends PassportExperience {
  */
 export const LAB_EXPERIENCES: readonly LabsExperience[] = [
   {
+    href: "/new",
+    label: "Something New",
+    testId: "new",
+    also: ["/new/boards"],
+    status: "Experimental",
+    description:
+      "Things you never thought about doing: amateur radio, welding, sausage making, avalanche courses. Keep them on five boards, give one a time, and turn it into a day.",
+    statusNote:
+      "New (M2014). Ideas are Passport's; every club, class or place shown is a real Atlas record, and where Atlas holds none it says so. Boards are kept on this device.",
+    preview: "/labs/previews/new.jpg",
+  },
+  {
     href: "/labs/talk",
     label: "Say It",
     testId: "talk",

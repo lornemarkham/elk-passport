@@ -159,3 +159,20 @@ the model.
   a bed; unavailable facts listed, never estimated).
 - Tests: `plan/acceptance.test.ts` (the acceptance sentence on the SilverStar
   corpus), `api/plan/route.gateway.test.ts` (stubbed gateway).
+
+## Gateway verified live (M2014, 2026-12-17 03:09Z)
+
+`6df02c6` shipped (runner release `passport-6df02c6-20261217025438`). One POST
+of "Saturday at SilverStar, two of us, coffee early, lunch late, not too
+expensive" (`at: "silverstar"`, `theme: "snow"`) to `gohaveaday.com/api/plan`
+answered 200 with `meter`: `by: "model"`, `via: "gateway"`,
+`model: "google/gemini-2.5-flash"`, `modelCalls: 2`, `costUsd: 0.005672`,
+`poolSize: 11425`, and four stops, each an Atlas id (Coffee, Morning, Lunch,
+Afternoon). So the Vercel AI Gateway is enabled for the project and the OIDC
+identity reaches the function: the M2011 block is cleared.
+
+Not resolved: **latency**. 14.4 s end to end (model 9.9 s over two calls, Atlas
+4.1 s). `PLAN_AI_MODEL` is a Vercel environment variable (for example the
+flash-lite variant); changing it needs the Vercel project, which this mission
+did not touch. The "early coffee" request was placed at 10:00 a.m.; not
+investigated.

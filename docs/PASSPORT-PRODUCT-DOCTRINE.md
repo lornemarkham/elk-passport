@@ -1666,6 +1666,36 @@ From the owner's _Go Have a Day organic growth engine_ brief (missions 1431,
 
 This answers no question in §15.
 
+### Something new: ideas you never considered, on five boards (2026-12-17)
+
+From the owner's _P0 — Operation Make 2027 Interesting_ brief (mission 2014),
+recorded in [`product/something-new/README.md`](product/something-new/README.md)
+with the ELL and ELK Calendar seams **proposed** in
+[ADR 030](architecture/decisions/030-something-new-hands-intent-to-learn-and-calendar.md):
+
+- **`/new` offers things a person never thought of** — amateur radio, welding,
+  sausage making, avalanche education, hunting education, clubs, classes,
+  adventures with kids, things for couples — as Passport's own _ideas_, each
+  said to be an idea and none naming a venue, price, date or availability (the
+  2026-11-17 "an experience need not be a listing" rule). Real clubs, classes and
+  places beside an idea are **Atlas's own records, shown with the word of theirs
+  that matched**; where Atlas holds none, the card says so and offers the shared
+  suggestion queue. Atlas has no Course, Instructor or Club entity yet (Atlas
+  ADR 054), so Passport does not call a record one.
+- **Five boards** — _learn, experience, explore, together, never considered_ —
+  kept on the person's device with no account. Items can be shared as a
+  read-only link (boards, never the diary), made into a day in Go Have a Day, or
+  given a time and exported as `.ics`.
+- **ELK Learn and ELK Calendar are reached by interface and file, not
+  duplicated.** Passport may hand ELL an intention, never a result; it keeps no
+  skill level or progress. ELK Calendar is private and has no API Passport may
+  call, so scheduling is the standard file; both ports say _not connected_.
+- **Named, not resolved:** it is a Labs entry (_Experimental_), not on the bar
+  (§9, 2026-11-17); boards are device-local and whether they become Atlas
+  boards beside My Stuff is open; idea tiles are drawn, not photographed (no
+  stand-in photograph for a find, 2026-11-13; immersive media is §13). It
+  answers no question in §15 and builds nothing in §13/§14.
+
 ### Real pictures, live possibilities, fast (decided 2026-11-13)
 
 From the owner's _P0 — Go Have a Day: fix Discovery production experience_
