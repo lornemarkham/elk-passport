@@ -7,6 +7,7 @@ import { ATLAS_BASE_URL, atlasAuthHeaders } from "@/lib/data/atlasAuth";
 import { published, type Listing, type Network } from "@/domain/insiders/model";
 import { setAtlas, withSeed, type Actor } from "@/domain/insiders/review";
 import { SEED } from "@/domain/insiders/seed";
+import { askedOnce } from "@/lib/routing/answerMemo";
 import { changeNetwork, readNetwork, usesMemory } from "./store";
 
 export { NotReady } from "./store";
@@ -25,15 +26,45 @@ export async function network(): Promise<Network> {
 }
 
 /** A change, with the seed joined first so a seed listing can be reviewed like any other. */
-export function change<T>(
+export async function change<T>(
   fn: (n: Network) => { network: Network; result: T },
 ): Promise<T> {
-  return changeNetwork((stored) => fn(withSeed(stored, SEED)));
+  try {
+    return await changeNetwork((stored) => fn(withSeed(stored, SEED)));
+  } finally {
+    // This instance sees its own write on the next read, not a minute later.
+    readersNetwork.clear();
+  }
 }
+
+/**
+ * **What readers see, held for about a minute** (M2021). Discovery read the
+ * network from Supabase on every request, 0.1–0.85 s on production and the
+ * longest of its waits (M2020's `data-discovery-ms`). Readers now share one
+ * read a minute per server instance; identical reads in flight share one
+ * request, and a failure is never held.
+ *
+ * Only `publishedListings` reads through this. Review, the organizer's own
+ * listing and every change still read the network as stored. A listing
+ * published or withdrawn on another instance reaches readers there within
+ * `READERS_HOLD_MS`; on this instance, at once (`change` clears the hold).
+ * Reverse by calling `network()` directly again.
+ */
+export const READERS_HOLD_MS = 60_000;
+// On `globalThis`, like the store itself: Next.js gives route handlers and
+// pages their own copy of this module, and a review published through
+// `/api/...` must clear the hold the `/local` page reads.
+const held = globalThis as unknown as {
+  __insidersReaders?: ReturnType<typeof askedOnce<Network>>;
+};
+const readersNetwork = (held.__insidersReaders ??= askedOnce<Network>({
+  ttlMs: READERS_HOLD_MS,
+  max: 1,
+}));
 
 export async function publishedListings(now = new Date()) {
   try {
-    return published(await network(), now);
+    return published(await readersNetwork.ask("network", network), now);
   } catch (error) {
     // Discovery is never held hostage by the network: no store, no section.
     console.error(

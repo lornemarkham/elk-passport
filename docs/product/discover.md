@@ -359,6 +359,13 @@ once a request as `[discovery] …`: each wait (`corpus`, `scope`, `reader`,
 `?age=` and `?on=` still read Atlas directly and can still stall a cold
 instance.
 
+Since M2021 (2026-12-17) the `insiders` wait reads the Local Insider Network
+once a minute per server instance instead of once a request (M2020 measured
+0.1–0.85 s on production, the longest of the waits). A listing published or
+withdrawn on another instance reaches Discovery and `/local` there within a
+minute; review, an organizer's own listing and every change still read the
+network as stored (`publishedListings` in `src/lib/insiders/service.ts`).
+
 Since M1979 (2026-12-16) an instance that finds the newest index three or more
 buckets old answers from it and renews it from Atlas behind the answer, so
 the index no longer runs out while the site has readers; the record is
