@@ -1,10 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
-import { after } from "next/server";
-// Internal, but the `.external` modules are Next's own shared singletons:
-// the one place a request's unfinished Data Cache writes are listed (M2039).
-import { workAsyncStorage } from "next/dist/server/app-render/work-async-storage.external";
+import { keepWrites } from "@/lib/data/heldWrites";
 import {
   discoveryCandidates,
   holdsDiscoveryCandidates,
@@ -171,42 +168,8 @@ const seconds = (since: number) =>
 const pause = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/**
- * **Every Data Cache write this request has queued, settled** (M2039).
- * `unstable_cache` queues its write on the request's work store and returns
- * without awaiting it; Next awaits the queue at the shell and at the end of
- * `after()`, not in between. In an `after()` callback this is the same
- * store, so awaiting the whole queue here covers the writes neither
- * awaited. Outside a request there is no store and nothing to wait for.
- */
-export async function writesQueued(): Promise<number> {
-  const queued = Object.values(
-    workAsyncStorage.getStore()?.pendingRevalidates ?? {},
-  );
-  await Promise.allSettled(queued);
-  return queued.length;
-}
-
-/**
- * A fill behind the answer: let it finish and its writes land, say nothing
- * if it fails.
- */
-function keep(read: Promise<unknown>, label: string) {
-  try {
-    after(async () => {
-      await read.catch(() => undefined);
-      const since = performance.now();
-      const writes = await writesQueued();
-      if (writes) {
-        console.log(
-          `[${label}] held ${writes} cache writes open behind the answer, ${seconds(since)}`,
-        );
-      }
-    });
-  } catch {
-    // Outside a request (a script): nothing to keep.
-  }
-}
+/** A fill behind the answer: let it finish and its writes land (M2039). */
+const keep = (read: Promise<unknown>, label: string) => keepWrites(read, label);
 
 /** A bucket the lookback could not stitch, and why (M2039). */
 interface Miss {

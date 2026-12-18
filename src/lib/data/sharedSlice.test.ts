@@ -117,7 +117,7 @@ describe("sharedSlice holds its writes open (M2039)", () => {
   it("finishes at once, and says nothing, outside a request's store", async () => {
     workStore = undefined;
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const { writesQueued } = await import("./sharedSlice");
+    const { writesQueued } = await import("./heldWrites");
     expect(await writesQueued()).toBe(0);
     const store = await load();
     await store.read();
@@ -130,7 +130,7 @@ describe("sharedSlice holds its writes open (M2039)", () => {
     workStore = {
       pendingRevalidates: { lost: Promise.reject(new Error("write failed")) },
     };
-    const { writesQueued } = await import("./sharedSlice");
+    const { writesQueued } = await import("./heldWrites");
     expect(await writesQueued()).toBe(1);
   });
 });

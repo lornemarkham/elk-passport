@@ -71,7 +71,50 @@ const store = sharedSlice({
  * direct read, which is exactly the read the door made before.
  */
 export function octoberCandidates(): Promise<OctoberRead> {
-  return store.read();
+  const read = store.read();
+  if (!process.env.VERCEL) return read;
+  return answerWithin(read, ANSWER_WITHIN_MS);
+}
+
+/**
+ * **How long October waits for its corpus before it answers without it**
+ * (M2069). A cold instance whose shared slice could not be stitched reads
+ * Atlas's whole corpus (24–61 s measured on production, M2032), and the page
+ * streams nothing meanwhile: the guardian's probe, which waits 25 s for each
+ * read, called iamoctober.com unreachable on 2026-12-18 with M2039 twelve
+ * hours live, and a person waits a minute on a dark page. Past this wait the
+ * page answers that it cannot see what's on (the `Unanswered` line, never a
+ * quiet month), and the fill goes on behind the answer (`sharedSlice` holds
+ * it open), so the next look is warm. Under the probe's 25 s, with the
+ * shell's own time to spare.
+ */
+export const ANSWER_WITHIN_MS = 20_000;
+
+/** The read, or past `ms` an unanswered October that says how long it waited. */
+export async function answerWithin(
+  read: Promise<OctoberRead>,
+  ms: number,
+): Promise<OctoberRead> {
+  const since = performance.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<OctoberRead>((resolve) => {
+    timer = setTimeout(() => {
+      const waited = seconds(since);
+      console.warn(
+        `[october] corpus still filling after ${waited}: answered without it, the fill goes on behind`,
+      );
+      resolve({
+        candidates: [],
+        outage: "unavailable",
+        via: `still filling after ${waited}; answered without it, filling behind`,
+      });
+    }, ms);
+  });
+  try {
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
