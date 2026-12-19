@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
-import { after } from "next/server";
+import { keepWrites } from "@/lib/data/heldWrites";
 import {
   discoveryCandidates,
   holdsDiscoveryCandidates,
@@ -57,6 +57,22 @@ import type { AtlasFailure } from "@/lib/data/atlasAuth";
  * changed under an unchanged id set kept being served from the old pieces.
  * The cut is remembered per corpus copy (the same array atlas-repo holds),
  * so the hash is paid once per copy, not once per piece.
+ *
+ * **A fill's writes are held open until they land** (M2039). Production on
+ * 2026-12-17 (M2032) kept saying `filled from Atlas by a cold instance`
+ * minutes after another instance had written the same bucket's index and
+ * pieces, and the misses were a handful of pieces of an index that stood
+ * (`5 pieces written`, three times over). Next 16 hands an `unstable_cache`
+ * write to the platform's `waitUntil` only if it was queued before the
+ * page's shell went out (`executeRevalidates` in app-render), and an
+ * `after()` callback awaits only the writes queued while it runs. October
+ * and Discovery stream their read behind `loading.tsx`, so every index and
+ * piece a fill wrote was queued between the two and held open by nothing:
+ * an instance frozen after its answer lost whichever writes had not
+ * finished, and the next cold instance paid Atlas again. `keep` now also
+ * waits for every write the request has queued. And the note names what
+ * the lookback missed (`missing: b0 5/37 pieces (…) of <stamp>; b1–b6 no
+ * index`), so the next time production says so, it says which entry.
  *
  * Off Vercel there is no store: `read` is the direct read, exactly as before.
  */
@@ -142,6 +158,8 @@ interface Shared {
   readonly back: number;
   /** The last resort: nothing shared stood, so this instance read the corpus. */
   readonly forced: boolean;
+  /** The buckets passed over on the way, newest first (M2039). */
+  readonly misses: readonly Miss[];
 }
 
 const seconds = (since: number) =>
@@ -150,13 +168,42 @@ const seconds = (since: number) =>
 const pause = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** A refresh behind the answer: let it finish, say nothing if it fails. */
-function keep(read: Promise<unknown>) {
-  try {
-    after(() => read.catch(() => undefined));
-  } catch {
-    // Outside a request (a script): nothing to keep.
+/** A fill behind the answer: let it finish and its writes land (M2039). */
+const keep = (read: Promise<unknown>, label: string) => keepWrites(read, label);
+
+/** A bucket the lookback could not stitch, and why (M2039). */
+interface Miss {
+  readonly back: number;
+  readonly what: string;
+}
+
+/** How many missing piece numbers a note lists before it stops. */
+const LISTED = 8;
+
+/**
+ * `b0 5/37 pieces (3 7 9 20 31) of 1a2b3c4; b1–b6 no index`: runs of
+ * buckets that missed the same way said once.
+ */
+export function missingNote(misses: readonly Miss[]): string {
+  const runs: { from: number; to: number; what: string }[] = [];
+  for (const { back, what } of misses) {
+    const run = runs.at(-1);
+    if (run && run.what === what && run.to === back - 1) run.to = back;
+    else runs.push({ from: back, to: back, what });
   }
+  return runs
+    .map(
+      ({ from, to, what }) => `b${from}${to > from ? `–b${to}` : ""} ${what}`,
+    )
+    .join("; ");
+}
+
+/** Why a cache entry could not be had: the three a lookback passes over. */
+function why(error: unknown): string | undefined {
+  if (error instanceof ColdInstance) return "absent";
+  if (error instanceof StampMoved) return "stamp moved";
+  if (error instanceof PoolOutage) return "Atlas did not answer";
+  return undefined;
 }
 
 export function sharedSlice(options: SharedSliceOptions): {
@@ -242,14 +289,43 @@ export function sharedSlice(options: SharedSliceOptions): {
     { revalidate: false },
   );
 
-  async function stitch(bucket: number): Promise<DiscoveryCandidate[]> {
-    const index = await sharedIndex(bucket);
-    const pieces = await Promise.all(
+  /**
+   * The slice an index names, every piece of it; or the first reason one
+   * was missing, after saying (to `miss`) which entries were (M2039).
+   */
+  async function stitch(
+    bucket: number,
+    miss?: (what: string) => void,
+  ): Promise<DiscoveryCandidate[]> {
+    let index: Awaited<ReturnType<typeof sharedIndex>>;
+    try {
+      index = await sharedIndex(bucket);
+    } catch (error) {
+      const reason = why(error);
+      if (reason) miss?.(reason === "absent" ? "no index" : `index: ${reason}`);
+      throw error;
+    }
+    const settled = await Promise.allSettled(
       Array.from({ length: index.pieces }, (_, i) =>
         sharedPiece(index.stamp, i),
       ),
     );
-    return pieces.flat();
+    const lost = settled.flatMap((s, i) =>
+      s.status === "rejected" ? [i] : [],
+    );
+    if (lost.length) {
+      const first = (settled[lost[0]] as PromiseRejectedResult).reason;
+      const reason = why(first);
+      if (reason) {
+        const listed = lost.slice(0, LISTED).join(" ");
+        miss?.(
+          `${lost.length}/${index.pieces} pieces (${listed}${lost.length > LISTED ? " …" : ""}) ` +
+            `of ${index.stamp.slice(0, 7)}${reason === "absent" ? "" : `: ${reason}`}`,
+        );
+      }
+      throw first;
+    }
+    return settled.flatMap((s) => (s.status === "fulfilled" ? s.value : []));
   }
 
   /**
@@ -259,9 +335,13 @@ export function sharedSlice(options: SharedSliceOptions): {
   async function shared(): Promise<Shared> {
     const now = Math.floor(Date.now() / BUCKET_MS);
     refused = undefined;
+    const misses: Miss[] = [];
     for (let back = 0; back <= LOOKBACK; back += 1) {
       try {
-        return { candidates: await stitch(now - back), back, forced: false };
+        const candidates = await stitch(now - back, (what) =>
+          misses.push({ back, what }),
+        );
+        return { candidates, back, forced: false, misses };
       } catch (error) {
         if (
           error instanceof ColdInstance ||
@@ -275,7 +355,12 @@ export function sharedSlice(options: SharedSliceOptions): {
     }
     forcing = true;
     try {
-      return { candidates: await stitch(now), back: 0, forced: true };
+      return {
+        candidates: await stitch(now),
+        back: 0,
+        forced: true,
+        misses,
+      };
     } finally {
       forcing = false;
       refused = undefined;
@@ -344,7 +429,7 @@ export function sharedSlice(options: SharedSliceOptions): {
       if (held) {
         const age = Date.now() - held.at;
         const stale = age >= FRESH_MS;
-        if (stale) keep(settled(fill()));
+        if (stale) keep(settled(fill()), options.label);
         return {
           candidates: held.candidates,
           via: `memory, ${Math.round(age / 1000)} s old${stale ? ", refreshing" : ""}`,
@@ -353,7 +438,7 @@ export function sharedSlice(options: SharedSliceOptions): {
       // Held open behind the answer too (M1979): a page with a deadline may
       // stop waiting, and the fill must still reach the store.
       const filled = fill();
-      keep(settled(filled));
+      keep(settled(filled), options.label);
       const result = await filled;
       const cutHere = made.index - before.index;
       const written = made.pieces - before.pieces;
@@ -372,6 +457,9 @@ export function sharedSlice(options: SharedSliceOptions): {
             : "") +
           (!result.forced && result.back >= RENEW_BACK
             ? ", renewing behind"
+            : "") +
+          (result.misses.length
+            ? `, missing: ${missingNote(result.misses)}`
             : ""),
       };
     } catch (error) {

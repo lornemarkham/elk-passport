@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
-import { after } from "next/server";
+import { behindWithWrites, keepWrites } from "@/lib/data/heldWrites";
 import { listDiscoveryDistances } from "@/lib/data/atlas-repo";
 import { discoveryPageCandidates } from "@/lib/discovery/corpus";
 import { isAtlasUnavailable, type AtlasFailure } from "@/lib/data/atlasAuth";
@@ -128,6 +128,9 @@ class PoolOutage extends Error {
 const PIECE = Number(process.env.CHRISTMAS_SLICE_PIECE) || SLICE_PIECE;
 
 type SliceAsk = Pick<Ask, "at" | "km" | "ages" | "from" | "to">;
+
+/** Tag for the server log (`[christmas] held N cache writes…`). */
+const LABEL = "christmas";
 
 /**
  * **What this instance computed for the Data Cache**, counted so the page
@@ -338,16 +341,14 @@ function refreshBehind(ask: SliceAsk, bucket: number) {
   const id = `${bucket}:${JSON.stringify(ask)}`;
   if (refreshed.has(id)) return;
   refreshed.add(id);
-  try {
-    after(() =>
+  behindWithWrites(
+    () =>
       allowed(ask, () => stitch(ask, bucket)).then(
         () => undefined,
         () => refreshed.delete(id),
       ),
-    );
-  } catch {
-    refreshed.delete(id);
-  }
+    LABEL,
+  );
 }
 
 /** Town and day already warmed by this instance, and when. */
@@ -369,11 +370,7 @@ function warmTonight(ask: SliceAsk, today: string) {
     const now = Date.now();
     if (now - (warmed.get(id) ?? 0) < 600_000) continue;
     warmed.set(id, now);
-    try {
-      after(() => sharedSlice(key).catch(() => undefined));
-    } catch {
-      // Outside a request (a script): nothing to warm.
-    }
+    behindWithWrites(() => sharedSlice(key), LABEL);
   }
 }
 
@@ -504,14 +501,11 @@ function settles<T>(read: Promise<T>) {
   return { read, done: () => ok };
 }
 
-/** A read that is still Atlas's to give: let it finish and be kept. */
-function keep(read: Promise<unknown>) {
-  try {
-    after(() => read.catch(() => undefined));
-  } catch {
-    // Outside a request (a script): nothing to keep.
-  }
-}
+/**
+ * A read that is still Atlas's to give: let it finish and be kept, and its
+ * Data Cache writes land (M2069, October's M2039 hold).
+ */
+const keep = (read: Promise<unknown>) => keepWrites(read, LABEL);
 
 const seconds = (since: number) =>
   `${((performance.now() - since) / 1000).toFixed(1)} s`;
@@ -538,8 +532,13 @@ async function sharedFinds(ask: SliceAsk, today: string): Promise<PageFinds> {
   if (key.ages.length === 0 && key.from === undefined) {
     discoveryPageCandidates().catch(() => undefined);
   }
+  // The page streams this answer behind `Suspense`, so the index and pieces
+  // it fills are queued after the shell went out, where Next hands nothing
+  // to `waitUntil`: held open here until they land (M2069, after M2039).
+  const reading = sharedSlice(key);
+  keep(reading);
   try {
-    const { slice: shared, back, forced } = await sharedSlice(key);
+    const { slice: shared, back, forced } = await reading;
     // One slice serves every How far; the dining is cut to this one.
     const town = townById(ask.at);
     const experiences = christmasSlice(

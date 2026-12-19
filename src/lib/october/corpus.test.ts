@@ -231,7 +231,9 @@ describe("octoberCandidates on Vercel", () => {
       const read = await cold();
       expect(ids(read)).toEqual(sliceIds);
       expect(atlas).not.toHaveBeenCalled();
-      expect(read.via).toMatch(/^shared in \d+\.\d s, index 2 buckets back$/);
+      expect(read.via).toMatch(
+        /^shared in \d+\.\d s, index 2 buckets back, missing: b0–b1 no index$/,
+      );
       // Nothing was written for the bucket it could not cut.
       expect(store.has(indexKey(await bucketNow()))).toBe(false);
     });
@@ -270,7 +272,7 @@ describe("octoberCandidates on Vercel", () => {
         expect(ids(read)).toEqual(sliceIds);
         expect(atlas).not.toHaveBeenCalled();
         expect(read.via).toMatch(
-          /^shared in \d+\.\d s, index 3 buckets back, renewing behind$/,
+          /^shared in \d+\.\d s, index 3 buckets back, renewing behind, missing: b0–b2 no index$/,
         );
         const now = await bucketNow();
         expect(store.has(indexKey(now))).toBe(false);
@@ -369,7 +371,7 @@ describe("octoberCandidates on Vercel", () => {
       expect(atlas).toHaveBeenCalled();
       expect(store.size).toBe(3);
       expect(read.via).toMatch(
-        /^shared in \d+\.\d s, filled from Atlas by a cold instance, 2 pieces written$/,
+        /^shared in \d+\.\d s, filled from Atlas by a cold instance, 2 pieces written, missing: b0–b6 no index$/,
       );
     });
 
@@ -389,7 +391,40 @@ describe("octoberCandidates on Vercel", () => {
       const read = await cold();
       expect(ids(read)).toEqual(sliceIds);
       expect(atlas).not.toHaveBeenCalled();
-      expect(read.via).toMatch(/^shared in \d+\.\d s, index 1 bucket back$/);
+      expect(read.via).toMatch(
+        /^shared in \d+\.\d s, index 1 bucket back, missing: b0 1\/1 pieces \(0\) of moved$/,
+      );
+    });
+
+    it("names the pieces it could not find when an index stands without them (M2039)", async () => {
+      vi.useFakeTimers();
+      const { octoberCandidates, BUCKET_MS } = await load();
+      const now = await bucketNow();
+      // One fill this bucket: four subjects, two pieces of two.
+      holds.mockReturnValue(true);
+      vi.setSystemTime(now * BUCKET_MS + 1);
+      await octoberCandidates();
+      const index = store.get(indexKey(now)) as {
+        stamp: string;
+        pieces: number;
+      };
+      expect(index.pieces).toBe(2);
+      // The Data Cache lost the second piece; the index stands.
+      const lostKey = [...store.keys()].find(
+        (key) => key.includes("piece") && key.endsWith(",1]]"),
+      );
+      expect(lostKey).toBeDefined();
+      store.delete(lostKey!);
+      holds.mockReturnValue(false);
+      const { octoberCandidates: cold } = await load();
+      const read = await cold();
+      expect(ids(read)).toEqual(sliceIds);
+      expect(read.via).toMatch(
+        new RegExp(
+          `^shared in \\d+\\.\\d s, filled from Atlas by a cold instance, 1 pieces written, ` +
+            `missing: b0 1/2 pieces \\(1\\) of ${index.stamp.slice(0, 7)}; b1–b6 no index$`,
+        ),
+      );
     });
 
     it("reads directly when even the last resort cuts a slice the index does not name", async () => {
