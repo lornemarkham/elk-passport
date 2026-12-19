@@ -83,3 +83,36 @@ previews on Facebook.
 - No production credentials here: pending/rejected counts unread; the
   deployed result of this change is not yet verified (runner ships it).
 - Final-push audit of every Christmas page through Dec 25 was not done.
+
+## 5. Follow-up (M2082, 2026-12-18)
+
+- **dc6986e is live.** It is an ancestor of `origin/main`, and the rendered
+  production `/christmas/lights` carries "Share the map", "Share on Facebook"
+  and "Hot chocolate nearby".
+- **Atlas request written:** `ATLAS-REQUEST-LIGHTS-2026.md` (Lumby, Armstrong,
+  Lake Country, East Hill; nothing invented).
+- **Unconfirmed seeds (decision, HYPOTHESIS):** keep Coldstream 2025 and
+  Spirit Square as they are. Both already show dim, `running: over` or unknown,
+  and never enter a tour. A web search on 2026-12-18 found no 2026 date for
+  either, so neither can be re-confirmed from here; both are in the Atlas
+  request. If Atlas cannot confirm them before the 2027 season opens, retire
+  Spirit Square (its newest date is 2022) by deleting its entry in `seed.ts`.
+- **Christmas pages read from production, 2026-12-18** (rendered text of
+  `/christmas`, `/discover`, `/movies`, `/advent`, `/list`, `/dining`):
+  - No past-dated event is shown as current. Runs that end this weekend
+    (Downtown Vernon Christmas Saturdays, Dec 19; Santa Brunch, Dec 20) are
+    still listed with their stated end dates, which is correct today; they
+    drop out after.
+  - Two expired sentences come from Atlas descriptions (SilverStar "before
+    Nov 3rd", Centennial Rink "now closed for 2025-2026"): in the Atlas request.
+  - Many ongoing events say "Times not listed": honest, the source gives none.
+  - Photos: events carry a poster, venue photo or illustration credit; some
+    have none. Not a defect, but not counted either.
+  - `/christmas/dining` reads "0 within 30 km" and the location line says
+    "Around Mount Pleasant, Vancouver" for the anonymous renderer: its default
+    place was Vancouver, where Atlas holds no Christmas restaurants. Not
+    reproduced for a Vernon visitor; not changed. Worth a look by Lorne on a phone in Vernon.
+- **Playwright:** `e2e/christmas-lights-share-hours-m2082.spec.ts` covers the
+  share/copy-link fallback, the Facebook sharer link, the hot chocolate search
+  link, and the optional hours reaching the submit request. It needs no store
+  (the submit is intercepted).
