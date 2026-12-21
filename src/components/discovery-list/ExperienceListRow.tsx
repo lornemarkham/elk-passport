@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, MapPin } from "lucide-react";
 import type { Experience } from "@/domain/experience/types";
 import { destinationFor } from "@/domain/experience/destination";
 import { THUMB_WIDTHS, sizedImage } from "@/lib/media/sizedImage";
+import { failedBeforeHydration } from "@/lib/media/failedBeforeHydration";
 import { formatEventWhen } from "@/domain/experience/eventTime";
 
 interface ExperienceListRowProps {
@@ -52,6 +54,7 @@ export function ExperienceListRow({
   wanted = false,
   onWant,
 }: ExperienceListRowProps) {
+  const [pictureFailed, setPictureFailed] = useState(false);
   const tag =
     experience.subtype ?? experience.activities[0] ?? experience.moods[0];
   const destination = destinationFor(experience);
@@ -86,7 +89,7 @@ export function ExperienceListRow({
       )}
 
       <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#111]/[0.06]">
-        {experience.heroMedia?.src ? (
+        {experience.heroMedia?.src && !pictureFailed ? (
           // eslint-disable-next-line @next/next/no-img-element -- external Atlas-hosted images, not part of the Next image pipeline
           <img
             {...sizedImage(experience.heroMedia.src, THUMB_WIDTHS)}
@@ -94,6 +97,8 @@ export function ExperienceListRow({
             loading="lazy"
             decoding="async"
             alt=""
+            ref={failedBeforeHydration(() => setPictureFailed(true))}
+            onError={() => setPictureFailed(true)}
             className="h-full w-full object-cover"
           />
         ) : (
