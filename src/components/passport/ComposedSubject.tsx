@@ -7,6 +7,7 @@ import {
   type SubjectView,
 } from "@/lib/passport/subjectPage";
 import { formatEventWhen } from "@/domain/experience/eventTime";
+import { LeadImage } from "./LeadImage";
 import {
   actionsFor,
   whenSummary,
@@ -59,13 +60,12 @@ export function ComposedSubjectPage({
             so a gallery here would have shown those. The media lane picks a
             lead image or picks none, and a subject with none simply has no
             picture, which is the honest page. */}
+        {/* A publisher can take the picture down after Atlas chose it;
+            `LeadImage` then shows nothing, as for a subject with none. */}
         {subject.imageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <LeadImage
             src={subject.imageUrl}
-            alt=""
             className="border-border mt-6 aspect-[3/2] w-full rounded-2xl border object-cover"
-            loading="lazy"
           />
         )}
       </header>
