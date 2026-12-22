@@ -12,8 +12,13 @@ import {
 import { RememberMarket } from "@/components/markets/RememberMarket";
 import { SITE, siteUrl } from "@/lib/seo/site";
 
-/** Guides are written content with sourced facts: no Atlas read, fully static. */
-export const dynamic = "force-static";
+/** Guides are written content with sourced facts: no Atlas read. */
+/**
+ * Not `force-static`: the root layout's GlobalHeader reads the session, and a
+ * forced-static prerender builds a Supabase client at build time, which fails
+ * wherever the build has no Supabase env (the release runner). The content is
+ * still written and Atlas-free; only the header is per-request.
+ */
 
 type Props = { params: Promise<{ market: string }> };
 

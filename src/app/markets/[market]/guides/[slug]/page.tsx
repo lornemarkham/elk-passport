@@ -15,7 +15,12 @@ import { RememberMarket } from "@/components/markets/RememberMarket";
 import { ShareBar } from "@/components/markets/ShareBar";
 import { SITE, siteUrl } from "@/lib/seo/site";
 
-export const dynamic = "force-static";
+/**
+ * Not `force-static`: the root layout's GlobalHeader reads the session, and a
+ * forced-static prerender builds a Supabase client at build time, which fails
+ * wherever the build has no Supabase env (the release runner). The content is
+ * still written and Atlas-free; only the header is per-request.
+ */
 
 type Props = { params: Promise<{ market: string; slug: string }> };
 
