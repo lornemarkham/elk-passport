@@ -1666,6 +1666,33 @@ From the owner's _Go Have a Day organic growth engine_ brief (missions 1431,
 
 This answers no question in §15.
 
+### A new market is shown only as far as Atlas holds it (2026-12-21)
+
+From the owner's _P1 — United States market launch_ brief (mission 2209), recorded
+in [`product/markets/README.md`](product/markets/README.md): Go Have a Day is a
+North American brand, but Atlas's corpus is not yet. Measured on the production
+corpus that day, Denver has 384 events and nothing else, Park City 74 events and
+nothing else, Salt Lake City one event.
+
+- **`/markets/denver` and `/markets/utah` say what is on** — today, this weekend,
+  the next 30 days, what is running — from Atlas's own dated events, and **list
+  every other capability** (date night, family, ski, road trips, game days, food
+  and drink, a whole day) **as "not yet" with the number behind it.** A capability
+  turns on by itself when Atlas holds enough places of the right kind there
+  (12 described records); no flag is edited. §7's _a fiction_ and §12's _silence
+  removes nothing_ both apply: a page for a place we cannot send anybody around
+  is not launched.
+- **A market with fewer than 12 dated events is a 404**, is not offered to a
+  visitor, and is never listed. A market is indexable only with a written,
+  sourced lead, enough events and enough venues (the town-page rule).
+- **Dates, never clocks:** Atlas keeps one timezone and drops the publisher's
+  offset, so a stated date is the fact and no hour is printed.
+- A visitor near Denver, Salt Lake City or Park City is offered one line on
+  Discovery; everyone else sees nothing new.
+- **Named, not resolved:** the shared location picker (ADR 020) still covers BC
+  towns only. Adding US towns would offer planners a start with no places to
+  build a day from; it waits for Atlas places. Answers no question in §15.
+
 ### Something new: ideas you never considered, on five boards (2026-12-17)
 
 From the owner's _P0 — Operation Make 2027 Interesting_ brief (mission 2014),

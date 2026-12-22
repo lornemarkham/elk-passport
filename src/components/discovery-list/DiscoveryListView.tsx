@@ -30,6 +30,7 @@ import { listOctoberThings, wantToDo } from "@/lib/october/october-repo";
 import { isOctoberKind } from "@/lib/october/types";
 import { FeelLikeDoing } from "@/components/ghad/FeelLikeDoing";
 import { SeasonalShowcase } from "@/components/seasonal/SeasonalShowcase";
+import { MarketDoor } from "@/components/markets/MarketDoor";
 import { ThemeProvider } from "@/components/ghad/theme";
 import { excludesAge, ageEvidence } from "@/domain/discovery/suitability";
 import {
@@ -1931,6 +1932,7 @@ export function DiscoveryListView({
               Compact and under the questions, so ordinary Discovery is the
               first thing on the page and the season is one tap away. */}
           {!onSite && <SeasonalShowcase className="mt-2" />}
+          {!onSite && <MarketDoor className="mt-2" />}
 
           {/* Where a situation enters, rather than a search query. */}
           {/* **One answer to one question.** While a question's answer is on

@@ -5,6 +5,7 @@ import { siteUrl } from "@/lib/seo/site";
 import { MUNICIPALITIES } from "@/domain/discovery/towns";
 import { composeTownPage, townForPage } from "@/domain/towns/townPage";
 import { townPool } from "@/lib/towns/pool";
+import { MARKETS, composeMarket } from "@/domain/markets/markets";
 
 /**
  * `/sitemap.xml`: the public front doors, then every Atlas place whose page
@@ -41,8 +42,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "daily" as const,
     priority,
   }));
-  const [towns, places] = await Promise.all([townPages(), placePages()]);
-  return [...doors, ...towns, ...places];
+  const [towns, markets, places] = await Promise.all([
+    townPages(),
+    marketPages(),
+    placePages(),
+  ]);
+  return [...doors, ...towns, ...markets, ...places];
 }
 
 /**
@@ -63,6 +68,31 @@ async function townPages(): Promise<MetadataRoute.Sitemap> {
         },
       ];
     });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Market pages (`/markets/denver`) that pass `composeMarket().indexable`: a
+ * written, sourced lead and enough dated events across enough venues. None if
+ * Atlas cannot be read, and none for a market Atlas holds too little of.
+ */
+async function marketPages(): Promise<MetadataRoute.Sitemap> {
+  try {
+    const pool = await townPool();
+    const now = new Date();
+    return MARKETS.flatMap((market) =>
+      composeMarket(pool, market, now).indexable
+        ? [
+            {
+              url: siteUrl(`/markets/${market.id}`),
+              changeFrequency: "daily" as const,
+              priority: 0.7,
+            },
+          ]
+        : [],
+    );
   } catch {
     return [];
   }
