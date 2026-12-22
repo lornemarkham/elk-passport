@@ -9,13 +9,52 @@ import { expect, test, type Page } from "@playwright/test";
  * Needs the Atlas stand-in (E2E_ATLAS=1, the critic fixture): which rows
  * exist depends on the fixture's dates, so each check runs on whatever rows
  * the page draws and asserts there is at least one.
+ *
+ * With E2E_ATLAS_WINDOW=1 the stand-in serves the re-dated fixture
+ * (`e2e/fixtures/christmas-events/dated-window.mjs`, M1178), so Tomorrow and
+ * This weekend are drawn as well, and the last test requires them.
  */
 
 const WITH_ATLAS = process.env.E2E_ATLAS === "1";
+const WITH_WINDOW = WITH_ATLAS && process.env.E2E_ATLAS_WINDOW === "1";
+
+/** Each card's width, picture frame and actions, row by row. */
+const geometry = (page: Page, row: string) =>
+  page
+    .getByTestId(`coming-${row}`)
+    .getByTestId("find-card")
+    .evaluateAll((cards) =>
+      cards.map((c) => {
+        const r = c.getBoundingClientRect();
+        const frame = c
+          .querySelector("img, [data-testid='card-frame-empty']")!
+          .getBoundingClientRect();
+        return {
+          width: Math.round(r.width),
+          frame: frame.width / frame.height,
+          actions: ["save-find", "find-details"].every((id) =>
+            c.querySelector(`[data-testid='${id}']`),
+          ),
+          directions: [...c.querySelectorAll("a")].some((a) =>
+            /Directions/.test(a.textContent ?? ""),
+          ),
+        };
+      }),
+    );
+
+/**
+ * The page has streamed in: while React swaps a streamed boundary into
+ * place its content is briefly in the document twice (M1178: a reload read
+ * two finders), so wait for one before reading cards.
+ */
+async function settled(page: Page) {
+  await expect(page.getByTestId("finder")).toHaveCount(1);
+  await expect(page.getByTestId("finder")).toBeVisible();
+}
 
 async function open(page: Page) {
   await page.goto("/christmas?at=vernon");
-  await expect(page.getByTestId("finder")).toBeVisible();
+  await settled(page);
   await expect(page.getByTestId("chip-all")).toBeVisible();
 }
 
@@ -146,7 +185,7 @@ test.describe("desktop", () => {
       .all())
       await expect(button).toHaveAttribute("aria-pressed", "true");
     await page.reload();
-    await expect(page.getByTestId("finder")).toBeVisible();
+    await settled(page);
     const again = page
       .locator(`[data-find="${id}"] [data-testid="save-find"]`)
       .first();
@@ -159,6 +198,35 @@ test.describe("desktop", () => {
     await again.click();
     await expect(again).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByTestId("xmas-nav-count")).toHaveCount(0);
+  });
+});
+
+test.describe("Coming up, every row (dated window)", () => {
+  test.use({ viewport: { width: 1366, height: 900 } });
+
+  test("Tomorrow, This weekend and the next two weeks draw the same card", async ({
+    page,
+  }) => {
+    test.skip(
+      !WITH_WINDOW,
+      "needs the re-dated Atlas stand-in (E2E_ATLAS=1 E2E_ATLAS_WINDOW=1)",
+    );
+    await open(page);
+    const rows = ["tomorrow", "weekend", "soon"] as const;
+    const seen = [];
+    for (const row of rows) {
+      await expect(page.getByTestId(`coming-${row}`)).toBeVisible();
+      const cards = await geometry(page, row);
+      expect(cards.length, row).toBeGreaterThanOrEqual(3);
+      seen.push(...cards);
+    }
+    const width = seen[0]!.width;
+    for (const card of seen) {
+      expect(Math.abs(card.width - width)).toBeLessThanOrEqual(1);
+      expect(card.frame).toBeCloseTo(16 / 9, 1);
+      expect(card.actions).toBe(true);
+      expect(card.directions).toBe(true);
+    }
   });
 });
 
@@ -196,6 +264,24 @@ test.describe("phone", () => {
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - innerWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+  });
+
+  test("saving a card does not widen the page (the nav's screen-reader count stays inside its scroller)", async ({
+    page,
+  }) => {
+    test.skip(!WITH_ATLAS, "needs the Atlas stand-in (E2E_ATLAS=1)");
+    await open(page);
+    const save = page.getByTestId("save-find").first();
+    await save.scrollIntoViewIfNeeded();
+    await save.click();
+    await expect(save).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("xmas-nav-count")).toContainText("1");
+    // innerWidth grows with the overflow on a phone, so measure the screen.
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - visualViewport!.width,
       ),
     ).toBeLessThanOrEqual(0);
   });

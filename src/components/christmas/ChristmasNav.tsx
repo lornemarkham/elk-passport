@@ -127,7 +127,7 @@ export function ChristmasNav() {
       data-testid="christmas-nav"
       className="sticky top-0 z-40 border-b border-black/10 bg-[#082319] text-white"
     >
-      <ul className="mx-auto flex max-w-6xl items-center gap-x-1 overflow-x-auto px-3 sm:px-6">
+      <ul className="relative mx-auto flex max-w-6xl items-center gap-x-1 overflow-x-auto px-3 sm:px-6">
         {DESTINATIONS.map((d) => {
           const current = d.match(pathname);
           return (

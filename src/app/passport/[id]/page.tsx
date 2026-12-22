@@ -45,6 +45,7 @@ import { isOctoberKind } from "@/lib/october/types";
 import { octoberThingsFor } from "@/lib/october/octoberThings";
 import { formatEventWhen } from "@/domain/experience/eventTime";
 import { favouriteByAtlasId } from "@/domain/featured/locals";
+import { LeadImage } from "@/components/passport/LeadImage";
 import { PlaceDetailsPage } from "@/components/place-detail/details/PlaceDetailsPage";
 import { placeDetailsFromComposed } from "@/domain/place-details/fromComposed";
 import { nearbyFor } from "@/lib/passport/placeNearby";
@@ -640,19 +641,23 @@ function HeroBlock({
     entity.timePrecision,
   );
 
+  const noPhotograph = (
+    <div className="border-border bg-muted/40 flex h-56 w-full items-center justify-center rounded-2xl border border-dashed">
+      <p className="text-muted-foreground text-sm">No photograph yet</p>
+    </div>
+  );
+
   return (
     <header className="pt-10">
       {data?.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <LeadImage
           src={data.imageUrl}
           alt={entity.name}
           className="border-border h-72 w-full rounded-2xl border object-cover"
+          fallback={noPhotograph}
         />
       ) : (
-        <div className="border-border bg-muted/40 flex h-56 w-full items-center justify-center rounded-2xl border border-dashed">
-          <p className="text-muted-foreground text-sm">No photograph yet</p>
-        </div>
+        noPhotograph
       )}
       <p className="text-muted-foreground mt-6 text-xs font-medium tracking-widest uppercase">
         {kindLabel}

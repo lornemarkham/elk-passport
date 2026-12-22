@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Bookmark, Check } from "lucide-react";
 import type { Experience } from "@/domain/experience/types";
 import { destinationFor } from "@/domain/experience/destination";
 import { sizedImage } from "@/lib/media/sizedImage";
+import { failedBeforeHydration } from "@/lib/media/failedBeforeHydration";
 import {
   inspirationShelves,
   type Shelf,
@@ -125,6 +127,7 @@ function InspirationCard({
   wanted?: boolean;
   onWant?: () => void;
 }) {
+  const [pictureFailed, setPictureFailed] = useState(false);
   const destination = destinationFor(experience);
   const when =
     experience.kind === "Event"
@@ -152,13 +155,15 @@ function InspirationCard({
       )}
 
       <div className="relative h-40 w-full bg-[#efe7d8]">
-        {experience.heroMedia ? (
+        {experience.heroMedia && !pictureFailed ? (
           // URLs are arbitrary remote hosts; next/image would need every one
           // allow-listed in next.config, which is a separate decision.
           <img
             {...sizedImage(experience.heroMedia.src)}
             sizes="(min-width: 640px) 400px, 100vw"
             alt=""
+            ref={failedBeforeHydration(() => setPictureFailed(true))}
+            onError={() => setPictureFailed(true)}
             className="h-full w-full object-cover"
             loading="lazy"
             decoding="async"

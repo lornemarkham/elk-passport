@@ -15,6 +15,7 @@ import {
 import { isIllustrative } from "@/domain/discovery/illustrations";
 import { presentedLabel } from "@/lib/media/cardPicture";
 import { CARD_SIZES, sizedImage } from "@/lib/media/sizedImage";
+import { failedBeforeHydration } from "@/lib/media/failedBeforeHydration";
 import { distanceText } from "@/domain/discovery/proximity";
 import { describeJourney, routedShort } from "@/lib/routing/journey";
 import { ageLine } from "@/domain/discovery/suitability";
@@ -287,6 +288,7 @@ export function PossibilityCard({
             alt=""
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : "auto"}
+            ref={failedBeforeHydration(() => fail(picture))}
             onError={() => fail(picture)}
             className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
           />
@@ -308,6 +310,7 @@ export function PossibilityCard({
             title={presented.attribution}
             data-relationship={presented.relationship}
             loading={priority ? "eager" : "lazy"}
+            ref={failedBeforeHydration(() => fail(presented.url))}
             onError={() => fail(presented.url)}
             className="h-full w-full object-cover"
           />
@@ -331,6 +334,7 @@ export function PossibilityCard({
             decoding="async"
             alt={`${venuePicture.via.name}, where this happens`}
             loading={priority ? "eager" : "lazy"}
+            ref={failedBeforeHydration(() => fail(venuePicture.heroUrl))}
             onError={() => fail(venuePicture.heroUrl)}
             className="h-full w-full object-cover"
           />

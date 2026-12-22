@@ -129,3 +129,15 @@ describe("the row's navigation", () => {
     ).not.toContain("/places/");
   });
 });
+
+describe("ExperienceListRow broken picture", () => {
+  it("drops a picture that 404s and shows the pin instead", () => {
+    const { container } = row({
+      heroUrl: "https://example.test/gone.jpg",
+    });
+    const picture = container.querySelector("img");
+    expect(picture).not.toBeNull();
+    fireEvent.error(picture!);
+    expect(container.querySelector("img")).toBeNull();
+  });
+});
