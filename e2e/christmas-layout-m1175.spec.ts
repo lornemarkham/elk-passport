@@ -267,4 +267,22 @@ test.describe("phone", () => {
       ),
     ).toBeLessThanOrEqual(0);
   });
+
+  test("saving a card does not widen the page (the nav's screen-reader count stays inside its scroller)", async ({
+    page,
+  }) => {
+    test.skip(!WITH_ATLAS, "needs the Atlas stand-in (E2E_ATLAS=1)");
+    await open(page);
+    const save = page.getByTestId("save-find").first();
+    await save.scrollIntoViewIfNeeded();
+    await save.click();
+    await expect(save).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("xmas-nav-count")).toContainText("1");
+    // innerWidth grows with the overflow on a phone, so measure the screen.
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - visualViewport!.width,
+      ),
+    ).toBeLessThanOrEqual(0);
+  });
 });
