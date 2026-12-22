@@ -97,3 +97,22 @@ node scripts/markets/prospects.mjs corpus.json "Park City,Salt Lake City"
 - Not done: Playwright spec (needs the Atlas mock fixture to carry US events),
   a live-production check (not deployed from this checkout), search-console
   submission (owner action; see `growth-engine.md`).
+
+## Release status (M2218, 2026-12-22)
+
+- Markets (M2209/M2211, 58411c5) built and deployed as
+  `dpl_Ex6mvn9Qx7VM3LYRA9wk8bb3ovyg`, then rolled back: the production smoke
+  check got no answer for `/` and `/discovery` within its 20 s per-URL timeout
+  for 3 minutes. Production stayed on 7db7539, and `/markets/denver` is 404 live.
+- Markets do not change the server path of `/` or `/discovery`. 7db7539..58411c5
+  leaves `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/discovery/` and the
+  middleware unchanged. On Discovery it adds only `MarketDoor`, a client
+  component that fetches `/api/markets/near` after hydration. For a visitor
+  outside Denver/Utah, that route answers `null` without reading Atlas. The
+  pages that failed changed from one smoke round to the next (round 1: `/` and
+  iamoctober.com; round 2: `/`, `/discovery`, `/christmas` and iamoctober.com; round 3: `/` and
+  `/discovery`), and `/christmas` and iamoctober.com are untouched by the diff.
+  That fits the known post-deploy cold corpus fill (24–57 s) rather than a
+  regression from this release.
+- The release runner never retries a commit that failed. Only a new commit or a
+  person promoting the deployment in Vercel moves production forward.
