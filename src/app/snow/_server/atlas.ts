@@ -12,6 +12,7 @@ import {
   type Pick,
 } from "@/domain/snow/nearby";
 import { resortFacts } from "@/domain/snow/resorts";
+import { withDeadline } from "./mountain";
 
 /**
  * **Ski areas, as Atlas knows them.**
@@ -62,13 +63,30 @@ export function skiAreasFrom(pool: readonly Experience[]): AtlasArea[] {
     }));
 }
 
-export async function atlasSkiAreas(): Promise<AtlasAreas> {
-  const { candidates, outage } = await discoveryCandidates();
-  if (outage) return { status: "unavailable", areas: [] };
-  return {
-    status: "connected",
-    areas: skiAreasFrom(candidates.map(candidateToExperience)),
-  };
+/**
+ * The longest /snow/mountains waits on the corpus read (M2197; M1214 did the
+ * same for mountain/1). The read itself runs on, so it can still fill the
+ * shared slice for the next visitor; the page stops waiting here and says
+ * Atlas isn't answering rather than hold the whole page for 30 s.
+ */
+export const SKI_AREAS_DEADLINE_MS = 4_000;
+
+export async function atlasSkiAreas(
+  deadlineMs: number = SKI_AREAS_DEADLINE_MS,
+): Promise<AtlasAreas> {
+  const read = (async (): Promise<AtlasAreas> => {
+    const { candidates, outage } = await discoveryCandidates();
+    if (outage) return { status: "unavailable", areas: [] };
+    return {
+      status: "connected",
+      areas: skiAreasFrom(candidates.map(candidateToExperience)),
+    };
+  })();
+  read.catch(() => {}); // a late failure must not surface unhandled
+  return withDeadline(read, deadlineMs, () => ({
+    status: "unavailable",
+    areas: [],
+  }));
 }
 
 export type AtlasNearby =
@@ -101,4 +119,17 @@ export async function atlasNear(mountain: Mountain): Promise<AtlasNearby> {
     gaps,
     request: acquisitionRequest(mountain.name, facts, picks, gaps).text,
   };
+}
+
+/** `atlasSkiAreas` with how long the page waited on it, for the timing note. */
+export async function atlasSkiAreasTimed(): Promise<{
+  atlas: AtlasAreas;
+  ms: number;
+}> {
+  const t0 = Date.now();
+  const atlas = await atlasSkiAreas().catch((): AtlasAreas => ({
+    status: "unavailable",
+    areas: [],
+  }));
+  return { atlas, ms: Date.now() - t0 };
 }
