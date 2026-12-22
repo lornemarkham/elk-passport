@@ -10,6 +10,7 @@ import {
 import { townPool } from "@/lib/towns/pool";
 import { SITE, siteUrl } from "@/lib/seo/site";
 import { MarketEventList } from "../_card";
+import { guidesFor } from "@/domain/markets/guides";
 
 /**
  * **`/markets/denver`, `/markets/utah`: what is on, from Atlas, and what is not
@@ -101,6 +102,18 @@ export default async function MarketPageRoute({ params }: Props) {
       {page.editorial && (
         <p className="mt-3 max-w-2xl text-lg text-black/70">
           {page.editorial.lead}
+        </p>
+      )}
+
+      {guidesFor(page.market.id).length > 0 && (
+        <p className="mt-6">
+          <Link
+            href={`/markets/${page.market.id}/guides`}
+            className="inline-flex min-h-11 items-center rounded-full bg-black px-5 text-sm font-bold text-white"
+          >
+            {guidesFor(page.market.id).length} guides and day itineraries for{" "}
+            {page.market.name}
+          </Link>
         </p>
       )}
 

@@ -1693,6 +1693,29 @@ nothing else, Salt Lake City one event.
   towns only. Adding US towns would offer planners a start with no places to
   build a day from; it waits for Atlas places. Answers no question in §15.
 
+### Sourced guides where Atlas has no places yet (2026-12-22)
+
+From the owner's _P0 — Growth and market launch_ brief (mission 2211), recorded in
+[`product/markets/GUIDES-M2211.md`](product/markets/GUIDES-M2211.md): the owner
+told this mission not to wait for Atlas and to source destination content
+independently. `/markets/<market>/guides` therefore holds guides (a list with a
+lead) and day itineraries (the same, in the order of a day) for Denver and Utah.
+
+- **Every stop is a place plus one sentence a fetched page states, the page, the
+  day it was read, and a verbatim quote that was machine-checked against the
+  page text.** No stop without them is shipped. This is the Snow-resort-facts and
+  local-favourites exception (Passport keeps a sourced fact Atlas lacks), widened
+  from a handful of businesses to a destination's stops.
+- **No price, opening hour, ticket, season date, distance or superlative is
+  printed** (a unit test fails the build on one), and each page sends the reader
+  to the place for them. No restaurant is recommended: none is sourced.
+- **Atlas stays the record when it has one.** These pages are an interim, labelled
+  independent guide; when Atlas holds a place it should replace the stop.
+- **Named, not resolved:** §17's "Atlas understands; Passport inspires" and §1's
+  "not a directory" are strained by a hand-sourced list. The owner's brief
+  overrides for this launch; whether the stops should move into Atlas
+  (and by whose mission) is open. Answers no question in §15.
+
 ### Something new: ideas you never considered, on five boards (2026-12-17)
 
 From the owner's _P0 — Operation Make 2027 Interesting_ brief (mission 2014),

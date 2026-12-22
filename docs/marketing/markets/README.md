@@ -27,6 +27,16 @@ Use the Go Have a Day page link and let the preview draw itself (it is text-only
 **Voice.** Plain fact first, friendly, a little cheeky, never corporate
 (`src/lib/voice.ts`, doctrine §16). Not production strings: tune them.
 
+## Batch 1 (M2211)
+
+[`batch-1/assets.md`](batch-1/assets.md): drafts, one social post per live
+guide plus announcement, press, host, tourism and venue packages.
+[`batch-1/venue-prospects.csv`](batch-1/venue-prospects.csv): venues Atlas read
+from public listings. The "do not say" list above is **relaxed only for what the
+guides actually hold**: a guide may be called a date-night _idea_, a family
+_idea_, a ski _day_ or a road _trip_, because each lists sourced stops. It still
+may not call anything the best, quote a price or hour, or name a restaurant.
+
 ## Tracking
 
 Use `?src=<slug>&via=qr|card|share|link|email` on every link

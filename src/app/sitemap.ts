@@ -6,6 +6,11 @@ import { MUNICIPALITIES } from "@/domain/discovery/towns";
 import { composeTownPage, townForPage } from "@/domain/towns/townPage";
 import { townPool } from "@/lib/towns/pool";
 import { MARKETS, composeMarket } from "@/domain/markets/markets";
+import {
+  ALL_GUIDES,
+  guideIsIndexable,
+  guidePath,
+} from "@/domain/markets/guides";
 
 /**
  * `/sitemap.xml`: the public front doors, then every Atlas place whose page
@@ -47,7 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     marketPages(),
     placePages(),
   ]);
-  return [...doors, ...towns, ...markets, ...places];
+  return [...doors, ...towns, ...markets, ...guidePages(), ...places];
 }
 
 /**
@@ -96,6 +101,25 @@ async function marketPages(): Promise<MetadataRoute.Sitemap> {
   } catch {
     return [];
   }
+}
+
+/**
+ * Market guides and itineraries (`/markets/<market>/guides/...`): written,
+ * sourced content that needs no Atlas read, so it is listed even when Atlas
+ * cannot be reached. Same predicate as each page's own `robots`.
+ */
+function guidePages(): MetadataRoute.Sitemap {
+  const hubs = MARKETS.map((m) => ({
+    url: siteUrl(`/markets/${m.id}/guides`),
+    changeFrequency: "weekly" as const,
+    priority: 0.7,
+  }));
+  const pages = ALL_GUIDES.filter(guideIsIndexable).map((g) => ({
+    url: siteUrl(guidePath(g)),
+    changeFrequency: "monthly" as const,
+    priority: 0.6,
+  }));
+  return [...hubs, ...pages];
 }
 
 async function placePages(): Promise<MetadataRoute.Sitemap> {

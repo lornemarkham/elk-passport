@@ -4,6 +4,9 @@
 States market launch_. Doctrine entry: §12, "A new market is shown only as far
 as Atlas holds it".
 
+> **Update 2026-12-22 (M2211):** guides and day itineraries for both markets now
+> exist from sourced pages, not Atlas: see [GUIDES-M2211.md](GUIDES-M2211.md).
+
 ## What Atlas holds, measured (not assumed)
 
 Read from the production Discovery corpus on 2026-12-21 (10,842 records, no

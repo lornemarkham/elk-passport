@@ -13,7 +13,9 @@
  */
 import { readFileSync } from "node:fs";
 
-const [file, areasArg, todayArg] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const csv = args.includes("--csv");
+const [file, areasArg, todayArg] = args.filter((a) => a !== "--csv");
 if (!file || !areasArg) {
   console.error("usage: prospects.mjs <corpus.json> <area[,area]> [today]");
   process.exit(2);
@@ -39,6 +41,14 @@ for (const c of rows) {
 const out = [...venues.values()].sort(
   (a, b) => b.events - a.events || a.name.localeCompare(b.name),
 );
+if (csv) {
+  console.log("venue,upcoming_events,with_own_picture,next_date,tier");
+  for (const v of out)
+    console.log(
+      `"${v.name.replace(/"/g, '""')}",${v.events},${v.pictured},${v.next},${v.events >= 10 ? "A" : v.events >= 4 ? "B" : v.events >= 2 ? "C" : "D"}`,
+    );
+  process.exit(0);
+}
 console.log(
   `| Venue | Upcoming events in Atlas | With own picture | Next date |`,
 );
