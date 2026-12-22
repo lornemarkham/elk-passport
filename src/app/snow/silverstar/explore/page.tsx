@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SnowPage, SoftLink } from "@/components/snow/kit";
 import { Explorer } from "@/components/silverstar/Explorer";
+import { discoveryPool } from "@/lib/discovery/corpus";
 import { localDay } from "@/domain/experience/eventTime";
 import {
   PAGE_DEADLINE_MS,
@@ -37,11 +38,17 @@ export default async function SilverStarExplorePage({
     activities: [],
     mountain: "fault",
   };
-  const mt = await atlasMountain("silverstar", PAGE_DEADLINE_MS).catch(
+  // The mountain and the village corpus are independent reads: start both at
+  // once so a cold instance waits for the slower, not for the two in turn.
+  // The one deadline covers both.
+  const mtRead = atlasMountain("silverstar", PAGE_DEADLINE_MS).catch(
     () => null,
   );
+  const poolRead = discoveryPool().catch(() => undefined);
   const data = await withDeadline(
-    villageData(mt).catch(() => none),
+    Promise.all([mtRead, poolRead])
+      .then(([mt, pool]) => villageData(mt, pool))
+      .catch(() => none),
     VILLAGE_DEADLINE_MS,
     () => none,
   );
