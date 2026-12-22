@@ -1,15 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SnowPage, SoftLink } from "@/components/snow/kit";
-import { Explorer } from "@/components/silverstar/Explorer";
-import { discoveryPool } from "@/lib/discovery/corpus";
-import { localDay } from "@/domain/experience/eventTime";
-import {
-  PAGE_DEADLINE_MS,
-  atlasMountain,
-  withDeadline,
-} from "../../_server/mountain";
-import { villageData, type VillageData } from "../../_server/village";
+import { Suspense } from "react";
+import { VillageGuide } from "./VillageGuide";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title:
@@ -17,10 +12,6 @@ export const metadata: Metadata = {
   description:
     "Everything Atlas holds about SilverStar village: restaurants and pubs, today's and tonight's activities, events, tubing, skating, places to stay, directions and parking, and a day you can build.",
 };
-export const dynamic = "force-dynamic";
-
-/** The village read can take longer than the live conditions on a cold start. */
-const VILLAGE_DEADLINE_MS = 9_000;
 
 export default async function SilverStarExplorePage({
   searchParams,
@@ -28,36 +19,6 @@ export default async function SilverStarExplorePage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const fromChristmas = (await searchParams)?.from === "christmas";
-  const none: VillageData = {
-    status: "unavailable",
-    stops: [],
-    other: [],
-    resort: {},
-    maps: [],
-    services: [],
-    activities: [],
-    mountain: "fault",
-  };
-  // The mountain and the village corpus are independent reads: start both at
-  // once so a cold instance waits for the slower, not for the two in turn.
-  // The one deadline covers both.
-  const mtRead = atlasMountain("silverstar", PAGE_DEADLINE_MS).catch(
-    () => null,
-  );
-  const poolRead = discoveryPool().catch(() => undefined);
-  const data = await withDeadline(
-    Promise.all([mtRead, poolRead])
-      .then(([mt, pool]) => villageData(mt, pool))
-      .catch(() => none),
-    VILLAGE_DEADLINE_MS,
-    () => none,
-  );
-  // SILVERSTAR_TODAY pins the calendar for the e2e spec, as ADVENT_TODAY does.
-  const pinned = process.env.SILVERSTAR_TODAY;
-  const today =
-    pinned && /^\d{4}-\d{2}-\d{2}$/.test(pinned)
-      ? pinned
-      : localDay(new Date());
 
   return (
     <SnowPage>
@@ -93,8 +54,15 @@ export default async function SilverStarExplorePage({
             <SoftLink href="/snow/silverstar">The mountain today</SoftLink>
           </div>
         </header>
-        {data.read ? <span hidden data-village-read={data.read} /> : null}
-        <Explorer data={data} today={today} />
+        <Suspense
+          fallback={
+            <p role="status" className="text-[var(--sn-ice)]/80">
+              Reading the village from Atlas…
+            </p>
+          }
+        >
+          <VillageGuide />
+        </Suspense>
       </main>
     </SnowPage>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The village guide reads the mountain and the corpus at once (QA-0145ea3e2a53af7b):
-// a cold instance waited for both in turn and could outrun a visitor's patience.
+// The village guide reads the mountain and the corpus at once, and the page
+// streams its shell without waiting for either (QA-0145ea3e2a53af7b).
 const order: string[] = [];
 let releaseMountain: (v: null) => void = () => {};
 
@@ -29,9 +29,18 @@ vi.mock("@/components/snow/kit", () => ({
 vi.mock("@/components/silverstar/Explorer", () => ({ Explorer: () => null }));
 
 describe("SilverStar explore page", () => {
-  it("starts the corpus read while the mountain read is still pending", async () => {
+  it("returns its shell without reading the village", async () => {
+    order.length = 0;
     const { default: Page } = await import("./page");
-    const done = Page({ searchParams: Promise.resolve({}) });
+    const el = await Page({ searchParams: Promise.resolve({}) });
+    expect(el).toBeTruthy();
+    expect(order).toEqual([]);
+  });
+
+  it("starts the corpus read while the mountain read is still pending", async () => {
+    order.length = 0;
+    const { VillageGuide } = await import("./VillageGuide");
+    const done = VillageGuide();
     await new Promise((r) => setTimeout(r, 10));
     expect(order).toEqual(["mountain:start", "pool:start"]);
     releaseMountain(null);
