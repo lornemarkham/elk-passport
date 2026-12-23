@@ -107,7 +107,13 @@ export interface DayState {
   me: string | null;
   setMe: (personId: string) => void;
   /** Present only for a day shared between phones. */
-  shared?: { readonly isOwner: boolean };
+  shared?: {
+    readonly isOwner: boolean;
+    /** Crew-sesh tables exist on the server (undefined: not known yet). */
+    readonly seshReady?: boolean;
+    /** Changes saved on this phone, waiting for signal to reach the crew. */
+    readonly queued: number;
+  };
 }
 
 /**
@@ -130,7 +136,6 @@ export function useSnowDay(id: string) {
     setDay(d);
     setMeState(readMe(id));
     setStatus(d ? "ready" : "missing");
-    /* eslint-enable react-hooks/set-state-in-effect */
   }, [id]);
 
   const act = useCallback((action: Action): boolean => {
@@ -210,6 +215,83 @@ interface ServerView {
   day: SnowDay;
   me: string;
   isOwner: boolean;
+  seshReady?: boolean;
+}
+
+// ----------------------------------------------------------- offline outbox
+
+/**
+ * **Weak signal on a mountain is normal.** A change that is safe to send
+ * twice (a sesh entry carries its own id; a vote and a tick are "set", not
+ * "add") is kept on the phone when the network fails and sent, in order,
+ * when it returns. Everything else says plainly that it did not reach the
+ * crew. The last view of the day is kept too, so a phone that opens the day
+ * with no signal still shows what the crew last had.
+ */
+const OUTBOX = (id: string) => `snow:outbox:${id}`;
+const VIEW = (id: string) => `snow:view:${id}`;
+const QUEUEABLE = new Set([
+  "seshEntry",
+  "seshVote",
+  "seshRemove",
+  "complete",
+  "uncomplete",
+  "pack",
+  "vote",
+  "voteIdea",
+  "guess",
+]);
+export const isQueueable = (a: Action) => QUEUEABLE.has(a.type);
+
+export function readOutbox(id: string): Action[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OUTBOX(id)) ?? "[]");
+    return Array.isArray(raw) ? (raw as Action[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** False when the phone has no room to hold it. */
+export function writeOutbox(id: string, list: readonly Action[]): boolean {
+  try {
+    if (list.length === 0) localStorage.removeItem(OUTBOX(id));
+    else localStorage.setItem(OUTBOX(id), JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readView(id: string): ServerView | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(VIEW(id)) ?? "null");
+    const day = raw ? parseDay(raw.day) : null;
+    return day && typeof raw.me === "string"
+      ? { day, me: raw.me, isOwner: !!raw.isOwner, seshReady: raw.seshReady }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeView(id: string, view: ServerView) {
+  try {
+    localStorage.setItem(VIEW(id), JSON.stringify(view));
+  } catch {
+    /* the live copy is the one that matters */
+  }
+}
+
+/** The view with every waiting change applied again on top of it. */
+function withQueued(view: ServerView, queue: readonly Action[]): ServerView {
+  let day = view.day;
+  const now = new Date().toISOString();
+  for (const action of queue) {
+    const out = plan(day, action, { me: view.me, isOwner: view.isOwner }, now);
+    if (out.ok) day = out.day;
+  }
+  return { ...view, day };
 }
 
 const POLL_MS = 5000;
@@ -231,16 +313,61 @@ export function useSharedSnowDay(id: string): DayState {
   // middle must not undo them.
   const pending = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const [queued, setQueued] = useState(0);
+  const outbox = useRef<Action[]>([]);
+  const flushing = useRef(false);
 
-  const adopt = useCallback((next: ServerView) => {
-    ref.current = next;
-    setView(next);
-    setStatus("ready");
-    rememberSharedDay(next.day.id, next.day.title);
-  }, []);
+  const adopt = useCallback(
+    (next: ServerView) => {
+      // What is still waiting stays on top of what the server says.
+      const shown = outbox.current.length
+        ? withQueued(next, outbox.current)
+        : next;
+      ref.current = shown;
+      setView(shown);
+      setStatus("ready");
+      writeView(id, next);
+      rememberSharedDay(next.day.id, next.day.title);
+    },
+    [id],
+  );
+
+  /** Send what is waiting, in order. Stops at the first network failure. */
+  const flush = useCallback(async (): Promise<boolean> => {
+    if (flushing.current) return false;
+    flushing.current = true;
+    try {
+      while (outbox.current.length > 0) {
+        const next = outbox.current[0]!;
+        let res: Response;
+        try {
+          res = await fetch(`/snow/api/${id}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: next }),
+          });
+        } catch {
+          return false;
+        }
+        if (res.status >= 500) return false;
+        if (res.status === 401) return false;
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok && typeof body?.error === "string") setProblem(body.error);
+        outbox.current = outbox.current.slice(1);
+        writeOutbox(id, outbox.current);
+        setQueued(outbox.current.length);
+        if (res.ok && body && !body.left && outbox.current.length === 0)
+          adopt(body as ServerView);
+      }
+      return true;
+    } finally {
+      flushing.current = false;
+    }
+  }, [id, adopt]);
 
   const refresh = useCallback(async () => {
     if (pending.current > 0) return;
+    if (outbox.current.length > 0 && !(await flush())) return;
     try {
       const res = await fetch(`/snow/api/${id}`, { cache: "no-store" });
       if (pending.current > 0) return;
@@ -252,10 +379,20 @@ export function useSharedSnowDay(id: string): DayState {
       // No signal: keep showing the last thing the crew had.
       if (!ref.current) setStatus("down");
     }
-  }, [id, adopt]);
+  }, [id, adopt, flush]);
 
   useEffect(() => {
-    /* eslint-disable-next-line react-hooks/set-state-in-effect -- the first read of the shared day */
+    // The phone's own copy comes first: weak signal shouldn't blank the day.
+    outbox.current = readOutbox(id);
+    const cached = readView(id);
+    setQueued(outbox.current.length);
+    if (cached && !ref.current) {
+      const shown = withQueued(cached, outbox.current);
+      ref.current = shown;
+      setView(shown);
+      setStatus("ready");
+    }
+
     void refresh();
     const tick = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
@@ -270,7 +407,7 @@ export function useSharedSnowDay(id: string): DayState {
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("online", back);
     };
-  }, [refresh]);
+  }, [id, refresh]);
 
   const act = useCallback(
     (action: Action): boolean => {
@@ -291,8 +428,28 @@ export function useSharedSnowDay(id: string): DayState {
       const optimistic = { ...current, day: decided.day };
       ref.current = optimistic;
       setView(optimistic);
+      // A change that is safe to repeat is kept on the phone if the network
+      // fails, instead of being lost.
+      const keep = (): boolean => {
+        const next = [...outbox.current, action];
+        if (!writeOutbox(id, next)) return false;
+        outbox.current = next;
+        setQueued(next.length);
+        setProblem(
+          "No signal. Saved on your phone, and it will reach the crew as soon as you're back online.",
+        );
+        return true;
+      };
       pending.current += 1;
       queue.current = queue.current.then(async () => {
+        if (outbox.current.length > 0 && isQueueable(action)) {
+          // Order matters: don't jump the queue.
+          if (keep()) {
+            // The next poll (or the `online` event) sends the queue in order.
+            pending.current -= 1;
+            return;
+          }
+        }
         try {
           const res = await fetch(`/snow/api/${id}`, {
             method: "POST",
@@ -305,7 +462,9 @@ export function useSharedSnowDay(id: string): DayState {
             return;
           }
           if (res.ok) adopt(body as ServerView);
-          else {
+          else if (res.status >= 502 && isQueueable(action) && keep()) {
+            // The server is unreachable (a gateway error on a weak link).
+          } else {
             setProblem(
               typeof body?.error === "string"
                 ? body.error
@@ -316,6 +475,7 @@ export function useSharedSnowDay(id: string): DayState {
             pending.current += 1;
           }
         } catch {
+          if (isQueueable(action) && keep()) return;
           setProblem(
             "No signal — that change didn't reach the crew. Try again when you're back online.",
           );
@@ -339,6 +499,8 @@ export function useSharedSnowDay(id: string): DayState {
     clearProblem: () => setProblem(null),
     me: view?.me ?? null,
     setMe: () => undefined,
-    shared: view ? { isOwner: view.isOwner } : undefined,
+    shared: view
+      ? { isOwner: view.isOwner, seshReady: view.seshReady, queued }
+      : undefined,
   };
 }

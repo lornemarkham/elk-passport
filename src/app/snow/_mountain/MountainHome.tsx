@@ -1236,7 +1236,9 @@ async function VillageSections({
               <p className="text-xs opacity-70">
                 One competition, every mountain: riders answer each other across
                 parks, and each mountain&apos;s features have their own
-                champions.
+                champions. Not a park rider? Start a crew sesh instead: photos,
+                trivia, bingo, outfits and après for the whole family, skiing or
+                not.
               </p>
             </div>
             <div className="flex flex-col items-start gap-2">
@@ -1245,6 +1247,13 @@ async function VillageSections({
                 className="inline-flex min-h-12 items-center rounded-full border-2 border-[#2b2a27] bg-[#c8641e] px-6 text-sm font-extrabold text-white uppercase"
               >
                 {door.cta} →
+              </Link>
+              <Link
+                href={`/snow/new?mountain=${dest.id}&sesh=1`}
+                className="inline-flex min-h-11 items-center rounded-full border-2 border-[#efe6cf] px-5 text-sm font-extrabold uppercase"
+                data-testid="door-sesh-crew"
+              >
+                Whole mountain: start a crew sesh
               </Link>
               <Link
                 href={door.other.href}

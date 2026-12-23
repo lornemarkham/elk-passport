@@ -1202,6 +1202,16 @@ head-to-head challenges, and the mountain votes champions in. Its fictional
 activity lives only in `/snow/sesh-wars/demo`, on the visitor's own phone,
 never beside real riders.
 
+_Sesh Wars grew to the whole mountain 2026-12-23_ (owner brief "SESH WARS: THE
+WHOLE MOUNTAIN", mission 2266; `docs/product/snow/SESH-WARS-WHOLE-MOUNTAIN.md`):
+a crew competition, in a Snow Day's own Sesh Wars tab, for everyone on the
+hill, skiing or not: photos, a funny clip, exploring, outfits, trivia, bingo,
+mystery landmarks, après and the crew's own challenges, scored by the crew's
+votes and a daily table, with a shared recap. It times and ranks no speed; a
+timed run belongs to a sanctioned, resort-run course and is not built. Whether
+this is an "elaborate social game" (§14) is still the owner's open call
+(`SESH-WARS.md` §9.1); this records what was built, it does not answer it.
+
 _SilverStar is Snow's flagship mountain 2026-11-28_ (owner brief "SESH WARS — SILVERSTAR SHOWCASE", mission 1188;
 `docs/product/snow/SILVERSTAR.md`): `/snow/silverstar` is the front door for the
 mountain a crew most likely skis. It starts a snow day there, quotes the

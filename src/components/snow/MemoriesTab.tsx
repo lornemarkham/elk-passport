@@ -7,28 +7,9 @@ import { personName } from "@/domain/snow/day";
 import { LIMITS } from "@/domain/snow/day";
 import type { TabProps } from "./tabs";
 import { newId } from "./store";
+import { shrink } from "./media";
+import { SeshRecapCard } from "./SeshRecapCard";
 import { Card, btn, field, styles } from "./kit";
-
-/** Downscale on the phone: ~900px JPEG keeps a day's photos inside storage. */
-async function shrink(file: File): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((ok, bad) => {
-      const i = new Image();
-      i.onload = () => ok(i);
-      i.onerror = () => bad(new Error("not an image"));
-      i.src = url;
-    });
-    const scale = Math.min(1, 900 / Math.max(img.width, img.height));
-    const c = document.createElement("canvas");
-    c.width = Math.max(1, Math.round(img.width * scale));
-    c.height = Math.max(1, Math.round(img.height * scale));
-    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.72);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
 
 /** Memories and recap: what happened, in the order you'd tell it. */
 export function MemoriesTab({ day, me, act, shared }: TabProps) {
@@ -72,6 +53,7 @@ export function MemoriesTab({ day, me, act, shared }: TabProps) {
 
   return (
     <div className="space-y-4">
+      <SeshRecapCard day={day} />
       <Card className="space-y-3" data-testid="recap">
         <p className="text-xs font-bold tracking-widest text-[var(--sn-aurora)] uppercase">
           The recap

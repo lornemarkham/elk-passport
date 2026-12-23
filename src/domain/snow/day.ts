@@ -6,6 +6,16 @@ import {
   type Discipline,
 } from "./ability";
 import { checkChallengeText, challengeById } from "./challenges";
+import {
+  MODES,
+  checkEntry,
+  entriesOf,
+  groupOf,
+  isDate,
+  SESH_LIMITS,
+  type SeshBallot,
+  type SeshEntry,
+} from "./sesh/crew";
 
 /**
  * **A snow day, as a plain value.**
@@ -155,6 +165,9 @@ export interface SnowDay {
   readonly predictions: readonly Prediction[];
   /** The crew's group chat, oldest first. Only a shared day has one. */
   readonly chat: readonly ChatMessage[];
+  /** Sesh Wars, the whole mountain (`sesh/crew.ts`). Absent on older days. */
+  readonly seshEntries?: readonly SeshEntry[];
+  readonly seshBallots?: readonly SeshBallot[];
 }
 
 export const LIMITS = {
@@ -236,7 +249,16 @@ export type Action =
   | { type: "guess"; id: string; personId: string; says: boolean | null }
   | { type: "settle"; id: string; outcome: boolean | null }
   | { type: "say"; id: string; by: string; text: string }
-  | { type: "unsay"; id: string };
+  | { type: "unsay"; id: string }
+  | {
+      type: "seshEntry";
+      /** The client makes the id (a uuid), so a retry is the same entry. */
+      entry: Omit<SeshEntry, "at" | "photoId">;
+      /** A small still (a photo, or a frame of a clip). Raster data URL. */
+      photo?: { src: string };
+    }
+  | { type: "seshRemove"; id: string }
+  | { type: "seshVote"; entryId: string; personId: string; on: boolean };
 
 export type Result = { ok: true; day: SnowDay } | { ok: false; reason: string };
 
@@ -528,7 +550,8 @@ export function applyAction(day: SnowDay, action: Action, now: string): Result {
     case "photo": {
       if (!has(day, action.photo.personId))
         return no("They aren't in this crew.");
-      if (day.photos.length >= LIMITS.photos)
+      const sesh = new Set(entriesOf(day).map((x) => x.id));
+      if (day.photos.filter((x) => !sesh.has(x.id)).length >= LIMITS.photos)
         return no(`A day keeps ${LIMITS.photos} photos. Remove one first.`);
       return ok({
         ...day,
@@ -690,6 +713,99 @@ export function applyAction(day: SnowDay, action: Action, now: string): Result {
         ...day,
         chat: day.chat.filter((m) => m.id !== action.id),
       });
+    case "seshEntry": {
+      const e = action.entry;
+      const wantsPhoto = e.kind === "photo" || e.kind === "video";
+      if (wantsPhoto && !action.photo) return no("Add the photo first.");
+      const entry: SeshEntry = {
+        ...e,
+        text: e.text ? clean(e.text, SESH_LIMITS.caption) : undefined,
+        photoId: wantsPhoto ? e.id : undefined,
+        at: now,
+      };
+      const checked = checkEntry(day, entry);
+      if (!checked.ok) return no(checked.reason);
+      const all = entriesOf(day);
+      if (all.some((x) => x.id === e.id)) return day_noop(day);
+      // One answer per person per prompt per day. Answering again replaces it
+      // (and the votes it had); a tick that is already there is simply there.
+      const same = all.find(
+        (x) =>
+          x.personId === e.personId &&
+          x.challengeId === e.challengeId &&
+          x.d === e.d,
+      );
+      if (same && e.kind === "tick") return day_noop(day);
+      if (!same) {
+        if (all.length >= SESH_LIMITS.entries)
+          return no("This sesh is full. Remove an entry first.");
+        if (
+          all.filter((x) => x.personId === e.personId && x.d === e.d).length >=
+          SESH_LIMITS.perPersonPerDay
+        )
+          return no("That's plenty for one day. Go and ride.");
+      }
+      const dropped = same ? same.id : null;
+      return ok({
+        ...day,
+        seshEntries: [...all.filter((x) => x.id !== dropped), entry],
+        seshBallots: (day.seshBallots ?? []).filter(
+          (b) => b.entryId !== dropped,
+        ),
+        photos: [
+          ...day.photos.filter((p) => p.id !== dropped),
+          ...(wantsPhoto && action.photo
+            ? [
+                {
+                  id: e.id,
+                  personId: e.personId,
+                  caption: clean(e.text ?? "", 120),
+                  src: action.photo.src,
+                  at: now,
+                },
+              ]
+            : []),
+        ],
+      });
+    }
+    case "seshRemove": {
+      if (!entriesOf(day).some((x) => x.id === action.id)) return day_noop(day);
+      return ok({
+        ...day,
+        seshEntries: entriesOf(day).filter((x) => x.id !== action.id),
+        seshBallots: (day.seshBallots ?? []).filter(
+          (b) => b.entryId !== action.id,
+        ),
+        photos: day.photos.filter((p) => p.id !== action.id),
+      });
+    }
+    case "seshVote": {
+      if (!has(day, action.personId)) return no("Only the crew votes.");
+      const target = entriesOf(day).find((x) => x.id === action.entryId);
+      if (!target) return no("That entry isn't there any more.");
+      if (!MODES[target.mode].voted) return no("That one isn't voted on.");
+      if (target.personId === action.personId)
+        return no("You can't vote for your own. Cheer for someone else.");
+      const rest = (day.seshBallots ?? []).filter(
+        (b) =>
+          !(
+            b.personId === action.personId &&
+            (b.entryId === action.entryId ||
+              (() => {
+                const o = entriesOf(day).find((x) => x.id === b.entryId);
+                return (
+                  !!o && o.d === target.d && groupOf(o) === groupOf(target)
+                );
+              })())
+          ),
+      );
+      return ok({
+        ...day,
+        seshBallots: action.on
+          ? [...rest, { entryId: action.entryId, personId: action.personId }]
+          : rest,
+      });
+    }
   }
 }
 
@@ -802,6 +918,20 @@ export function parseDay(raw: unknown): SnowDay | null {
     ideas: arr<Idea>(d.ideas),
     chat: arr<ChatMessage>(d.chat).filter(
       (m) => m && typeof m.id === "string" && typeof m.text === "string",
+    ),
+    seshEntries: arr<SeshEntry>(d.seshEntries).filter(
+      (e) =>
+        e &&
+        typeof e.id === "string" &&
+        typeof e.personId === "string" &&
+        typeof e.challengeId === "string" &&
+        typeof e.mode === "string" &&
+        e.mode in MODES &&
+        isDate(e.d),
+    ),
+    seshBallots: arr<SeshBallot>(d.seshBallots).filter(
+      (b) =>
+        b && typeof b.entryId === "string" && typeof b.personId === "string",
     ),
     predictions: arr<Prediction>(d.predictions).filter(
       (p) =>

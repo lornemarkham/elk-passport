@@ -14,7 +14,12 @@ export interface TabProps {
   /** Jump to another section of the day. */
   readonly go: (tab: TabKey) => void;
   /** Present only when the day is shared between phones. */
-  readonly shared?: { readonly id: string; readonly isOwner: boolean };
+  readonly shared?: {
+    readonly id: string;
+    readonly isOwner: boolean;
+    readonly seshReady?: boolean;
+    readonly queued: number;
+  };
 }
 
 export const TABS = [
@@ -22,6 +27,7 @@ export const TABS = [
   ["crew", "Crew"],
   ["hype", "Get ready"],
   ["play", "Challenges"],
+  ["sesh", "Sesh Wars"],
   ["mountain", "On the hill"],
   ["memories", "Memories"],
 ] as const;

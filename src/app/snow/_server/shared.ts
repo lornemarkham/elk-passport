@@ -10,6 +10,7 @@ import {
 } from "@/lib/adventures/store";
 import type { Ability, Discipline } from "@/domain/snow/ability";
 import type { Action, SnowDay } from "@/domain/snow/day";
+import { entriesOf, groupOf } from "@/domain/snow/sesh/crew";
 import {
   assemble,
   plan,
@@ -53,6 +54,8 @@ export type Outcome =
   | { readonly ok: false; readonly reason: string };
 
 export interface SharedView {
+  /** The crew-sesh tables exist (their migration is applied). */
+  readonly seshReady?: boolean;
   readonly day: SnowDay;
   /** The caller's own person id in `day`. */
   readonly me: string;
@@ -72,6 +75,24 @@ function check(error: { code?: string; message: string } | null) {
 }
 
 class Declined extends Error {}
+
+/**
+ * Crew sesh tables arrive with their own migration. Until then a read says
+ * "not there yet" (the day still loads) and a write says so in words.
+ */
+const MISSING = new Set(["42P01", "PGRST205", "PGRST200"]);
+const missing = (error: { code?: string } | null) =>
+  !!error?.code && MISSING.has(error.code);
+
+function seshCheck(error: { code?: string; message: string } | null) {
+  if (missing(error))
+    throw new Declined(
+      "Shared scoring is warming up. Your crew's sesh will work on this day as soon as it's switched on.",
+    );
+  // A retry of the same entry (a phone that lost signal after sending).
+  if (error?.code === "23505") return;
+  check(error);
+}
 
 function reasonFor(error: { hint?: string | null; message: string }): string {
   if (error.hint === "rate") return "Easy — give it a few seconds.";
@@ -238,6 +259,7 @@ export async function loadDay(
       .order("created_at", { ascending: false })
       .limit(NOTICES),
     // Not `photo`: a poll must not carry every picture. Photos have a route.
+    // (Crew sesh entries are read the same way, below.)
     db
       .from("passport_adventure_moments")
       .select("id, user_id, kind, body, created_at")
@@ -247,6 +269,27 @@ export async function loadDay(
       .limit(MOMENTS),
   ]);
   for (const r of [adventure, members, day, people, ...rest]) check(r.error);
+  // Crew sesh: its own migration, so a missing table is "not yet", not "down".
+  const [seshEntries, seshBallots] = await Promise.all([
+    db
+      .from("passport_snow_sesh_entries")
+      .select(
+        "id, user_id, mode, challenge_id, d, kind, body, n, pick, clip, has_photo, created_at",
+      )
+      .eq("adventure_id", id)
+      .order("created_at", { ascending: true })
+      .limit(400),
+    db
+      .from("passport_snow_sesh_ballots")
+      .select("entry_id, user_id")
+      .eq("adventure_id", id)
+      .limit(2000),
+  ]);
+  const seshReady = !missing(seshEntries.error) && !missing(seshBallots.error);
+  if (seshReady) {
+    check(seshEntries.error);
+    check(seshBallots.error);
+  }
 
   const row = adventure.data as { kind: string } | null;
   // Not yours, not there, or not a snow day: the same answer.
@@ -265,9 +308,12 @@ export async function loadDay(
     ...Object.fromEntries(names.map((n, i) => [n, rest[i].data ?? []])),
     notices: notices.data ?? [],
     moments: moments.data ?? [],
+    sesh_entries: seshReady ? (seshEntries.data ?? []) : [],
+    sesh_ballots: seshReady ? (seshBallots.data ?? []) : [],
   } as unknown as SharedRows;
 
   return {
+    seshReady,
     day: assemble(rows),
     me: mine.member_id,
     isOwner: mine.role === "owner",
@@ -290,7 +336,18 @@ export async function photoOf(
     .eq("kind", "photo")
     .maybeSingle();
   check(error);
-  const photo = (data as { photo: string | null } | null)?.photo;
+  let photo = (data as { photo: string | null } | null)?.photo;
+  if (!photo) {
+    // A crew-sesh entry's picture (its own row, see 20261224000000).
+    const entry = await db
+      .from("passport_snow_sesh_entries")
+      .select("photo")
+      .eq("adventure_id", id)
+      .eq("id", photoId)
+      .maybeSingle();
+    if (!missing(entry.error)) check(entry.error);
+    photo = (entry.data as { photo: string | null } | null)?.photo;
+  }
   // The core's table takes any text; Snow serves rasters only. Postgres's
   // snow guard enforces this on insert, and this is the second wall for a
   // row written another way.
@@ -546,6 +603,93 @@ async function write(
             .insert({ adventure_id: id, kind: "moment", body: op.text })
         ).error,
       );
+    case "seshEntry": {
+      if (op.replaces)
+        seshCheck(
+          (
+            await db
+              .from("passport_snow_sesh_entries")
+              .delete()
+              .eq("adventure_id", id)
+              .eq("id", op.replaces)
+          ).error,
+        );
+      const e = op.entry;
+      const inserted = await db.from("passport_snow_sesh_entries").insert({
+        id: e.id,
+        adventure_id: id,
+        mode: e.mode,
+        challenge_id: e.challengeId,
+        d: e.d,
+        kind: e.kind,
+        body: e.text ?? null,
+        n: e.n ?? null,
+        pick: e.pick ?? null,
+        clip: e.clip ?? false,
+        photo: op.src,
+      });
+      if (inserted.error?.code === "23505") {
+        // A retry of an entry this phone already sent is fine; an id that is
+        // somebody else's, or another day's, is not "saved".
+        const mine = await db
+          .from("passport_snow_sesh_entries")
+          .select("id")
+          .eq("adventure_id", id)
+          .eq("id", e.id)
+          .eq("user_id", me)
+          .maybeSingle();
+        if (mine.data) return;
+        throw new Declined("That entry couldn't be saved. Try again.");
+      }
+      return seshCheck(inserted.error);
+    }
+    case "seshRemove":
+      return seshCheck(
+        (
+          await db
+            .from("passport_snow_sesh_entries")
+            .delete()
+            .eq("adventure_id", id)
+            .eq("id", op.id)
+        ).error,
+      );
+    case "seshVote": {
+      if (!op.on)
+        return seshCheck(
+          (
+            await db
+              .from("passport_snow_sesh_ballots")
+              .delete()
+              .eq("entry_id", op.entryId)
+              .eq("user_id", me)
+          ).error,
+        );
+      // One pick per group per day: lift my other ballot in this group first.
+      const entries = entriesOf(before.day);
+      const target = entries.find((x) => x.id === op.entryId);
+      const mineHere = target
+        ? entries
+            .filter((x) => x.d === target.d && groupOf(x) === groupOf(target))
+            .map((x) => x.id)
+        : [];
+      if (mineHere.length)
+        seshCheck(
+          (
+            await db
+              .from("passport_snow_sesh_ballots")
+              .delete()
+              .eq("user_id", me)
+              .in("entry_id", mineHere)
+          ).error,
+        );
+      return seshCheck(
+        (
+          await db
+            .from("passport_snow_sesh_ballots")
+            .insert({ entry_id: op.entryId, adventure_id: id })
+        ).error,
+      );
+    }
     case "unmoment":
       return changed(
         await db

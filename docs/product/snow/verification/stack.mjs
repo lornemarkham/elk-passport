@@ -605,6 +605,20 @@ async function services({ fresh }) {
       await sql(sesh);
       await sql(sesh);
     }
+    // Sesh Wars, the whole mountain (M2266): crew entries and ballots on a
+    // shared snow day, twice. SESH_CREW_NO_MIGRATION=1 rehearses a database
+    // without it ("shared scoring is warming up").
+    if (!process.env.SESH_CREW_NO_MIGRATION) {
+      const crew = fs.readFileSync(
+        path.join(
+          repo,
+          "supabase/migrations/20261224000000_passport_snow_sesh.sql",
+        ),
+        "utf8",
+      );
+      await sql(crew);
+      await sql(crew);
+    }
   }
 
   pids.rest = launch("rest", path.join(STACK, "bin/postgrest"), [], {
