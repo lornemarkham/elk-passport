@@ -82,6 +82,13 @@ export function CompetitionsHub({
           >
             Season standings
           </Link>
+          <Link
+            href="/rail-jam"
+            data-testid="rail-jam-pilot-door"
+            className="inline-flex min-h-12 items-center rounded-full border-2 border-[#2b2a27] px-6 text-sm font-extrabold uppercase"
+          >
+            Rail Jam pilot (demonstration)
+          </Link>
         </div>
       </header>
 
