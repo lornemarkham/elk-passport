@@ -10,7 +10,6 @@ import {
   assignJudges,
   back,
   buildHeats,
-  checkIn,
   confirmSponsor,
   makeFinals,
   moveHeat,
@@ -18,7 +17,6 @@ import {
   moveRiderToHeat,
   publish,
   publishIssues,
-  registerRider,
   removeJudge,
   schedule,
   setCriteria,
@@ -27,7 +25,6 @@ import {
   toTemplate,
   unpublish,
   updateDetails,
-  withdraw,
   type Out,
 } from "@/domain/railjam/operations";
 import {
@@ -58,8 +55,25 @@ import {
 } from "./kit";
 import { History } from "./Judge";
 import { newId, useRailJam } from "./store";
+import { DashboardTab } from "./manage/Dashboard";
+import { SetupTab } from "./manage/Setup";
+import { PeopleTab } from "./manage/People";
+import { MessagesTab } from "./manage/Messages";
+import { ReportTab } from "./manage/Report";
+import { Volunteers } from "./manage/Volunteers";
+import { SponsorPipeline } from "./manage/SponsorPipeline";
 
-type Tab = "overview" | "riders" | "judges" | "heats" | "results" | "extras";
+type Tab =
+  | "dashboard"
+  | "setup"
+  | "overview"
+  | "riders"
+  | "judges"
+  | "messages"
+  | "heats"
+  | "results"
+  | "extras"
+  | "report";
 
 function download(name: string, text: string) {
   const a = document.createElement("a");
@@ -73,7 +87,7 @@ const csvCell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 export function Organizer({ eventId }: { eventId: string }) {
   const rj = useRailJam();
   const { ready, eventById, logOf, update } = rj;
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("dashboard");
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>({});
   if (!ready)
     return (
@@ -138,15 +152,29 @@ export function Organizer({ eventId }: { eventId: string }) {
           setMsg({});
         }}
         tabs={[
+          ["dashboard", "Dashboard"],
+          ["setup", "Setup & fees"],
           ["overview", "Overview"],
           ["riders", "Riders & check-in"],
-          ["judges", "Judges & criteria"],
+          ["judges", "Judges & volunteers"],
+          ["messages", "Reminders"],
           ["heats", "Heats & order"],
           ["results", "Results"],
           ["extras", "Sponsors & more"],
+          ["report", "Report & repeat"],
         ]}
       />
       <Say error={msg.error} ok={msg.ok} />
+      {tab === "dashboard" ? (
+        <DashboardTab event={event} run={run} log={log} go={(t) => setTab(t)} />
+      ) : null}
+      {tab === "setup" ? <SetupTab event={event} run={run} log={log} /> : null}
+      {tab === "messages" ? (
+        <MessagesTab event={event} run={run} log={log} />
+      ) : null}
+      {tab === "report" ? (
+        <ReportTab event={event} run={run} log={log} />
+      ) : null}
       {tab === "overview" ? <Overview event={event} run={run} /> : null}
       {tab === "riders" ? <RidersTab event={event} run={run} /> : null}
       {tab === "judges" ? <JudgesTab event={event} run={run} /> : null}
@@ -477,209 +505,7 @@ function Overview({ event, run }: { event: RailEvent; run: Run }) {
 }
 
 function RidersTab({ event, run }: { event: RailEvent; run: Run }) {
-  const [q, setQ] = useState("");
-  const [add, setAdd] = useState({
-    name: "",
-    sport: "snowboard" as "ski" | "snowboard",
-    divisionId: event.divisions[0]?.id ?? "",
-  });
-  const rs = event.riders.filter((r) =>
-    r.name.toLowerCase().includes(q.toLowerCase()),
-  );
-  const here = event.riders.filter((r) => r.status === "checked-in").length;
-  const tot = event.riders.filter((r) => r.status !== "withdrawn").length;
-  return (
-    <div className="space-y-5">
-      <Card
-        title="Check-in"
-        aside={
-          <Chip tone="ok">
-            {here} of {tot} here
-          </Chip>
-        }
-        testId="org-riders"
-      >
-        <input
-          aria-label="Find a rider"
-          placeholder="Find a rider by name"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className={`${inputCls} mb-3`}
-        />
-        <ul className="divide-y divide-[#e7ecf3]">
-          {rs.map((r) => (
-            <li
-              key={r.id}
-              data-testid="org-rider"
-              className="flex flex-wrap items-center gap-3 py-2"
-            >
-              <span
-                className="grid h-9 w-9 place-items-center rounded-full text-sm font-black text-white"
-                style={{ background: "var(--rj-accent)" }}
-              >
-                {r.bib}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-bold">
-                  {r.name}{" "}
-                  {r.status === "withdrawn" ? (
-                    <Chip tone="warn">withdrawn</Chip>
-                  ) : null}
-                </p>
-                <p className="text-xs text-[#14202e]/60">
-                  {sportWord(r.sport)} ·{" "}
-                  {event.divisions.find((d) => d.id === r.divisionId)?.label}
-                </p>
-              </div>
-              {r.status === "checked-in" ? (
-                <>
-                  <Chip tone="ok">Checked in</Chip>
-                  <Btn
-                    small
-                    kind="ghost"
-                    onClick={() => run((e, n) => checkIn(e, r.id, n, true))}
-                  >
-                    Undo
-                  </Btn>
-                </>
-              ) : r.status === "registered" ? (
-                <>
-                  <Btn
-                    small
-                    testId={`checkin-${r.id}`}
-                    onClick={() =>
-                      run(
-                        (e, n) => checkIn(e, r.id, n),
-                        `${r.name} is checked in.`,
-                      )
-                    }
-                  >
-                    Check in
-                  </Btn>
-                  <Btn
-                    small
-                    kind="ghost"
-                    onClick={() =>
-                      run(
-                        (e, n) => withdraw(e, r.id, n),
-                        `${r.name} withdrawn.`,
-                      )
-                    }
-                  >
-                    Withdraw
-                  </Btn>
-                </>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Btn
-            small
-            kind="ghost"
-            testId="org-checkin-all"
-            onClick={() => {
-              for (const r of event.riders.filter(
-                (x) => x.status === "registered",
-              ))
-                run((e, n) => checkIn(e, r.id, n));
-            }}
-          >
-            Check in everyone registered
-          </Btn>
-          <Btn
-            small
-            kind="ghost"
-            onClick={() =>
-              download(
-                `${event.id}-riders.csv`,
-                [
-                  "bib,name,sport,division,status,contact",
-                  ...event.riders.map((r) =>
-                    [
-                      r.bib,
-                      r.name,
-                      r.sport,
-                      r.divisionId,
-                      r.status,
-                      r.contact ?? "",
-                    ]
-                      .map(csvCell)
-                      .join(","),
-                  ),
-                ].join("\n"),
-              )
-            }
-          >
-            Download roster (CSV, includes contacts)
-          </Btn>
-        </div>
-      </Card>
-      <Card title="Add a rider at the desk">
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Field label="Name">
-            <input
-              data-testid="org-add-name"
-              className={inputCls}
-              value={add.name}
-              onChange={(e) => setAdd({ ...add, name: e.target.value })}
-            />
-          </Field>
-          <Field label="Ski or board">
-            <select
-              className={inputCls}
-              value={add.sport}
-              onChange={(e) =>
-                setAdd({ ...add, sport: e.target.value as "ski" | "snowboard" })
-              }
-            >
-              <option value="snowboard">Snowboard</option>
-              <option value="ski">Ski</option>
-            </select>
-          </Field>
-          <Field label="Division">
-            <select
-              className={inputCls}
-              value={add.divisionId}
-              onChange={(e) => setAdd({ ...add, divisionId: e.target.value })}
-            >
-              {event.divisions.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <div className="flex items-end">
-            <Btn
-              testId="org-add-rider"
-              onClick={() => {
-                if (
-                  run(
-                    (e, n) =>
-                      registerRider(
-                        e,
-                        { ...add, waiverAccepted: true },
-                        newId(),
-                        n,
-                      ),
-                    `${add.name} added.`,
-                  )
-                )
-                  setAdd({ ...add, name: "" });
-              }}
-            >
-              Add and register
-            </Btn>
-          </div>
-        </div>
-        <p className="mt-2 text-xs text-[#14202e]/60">
-          Adding at the desk records that the rider accepted the waiver in
-          person.
-        </p>
-      </Card>
-    </div>
-  );
+  return <PeopleTab event={event} run={run} log={[]} />;
 }
 
 function CriteriaEditor({ event, run }: { event: RailEvent; run: Run }) {
@@ -836,6 +662,7 @@ function JudgesTab({ event, run }: { event: RailEvent; run: Run }) {
         event={event}
         run={run}
       />
+      <Volunteers event={event} run={run} log={[]} />
     </div>
   );
 }
@@ -1358,6 +1185,7 @@ function ExtrasTab({ event, run }: { event: RailEvent; run: Run }) {
   );
   return (
     <div className="space-y-5">
+      <SponsorPipeline event={event} run={run} log={[]} />
       {sec(
         "Sponsors",
         <>

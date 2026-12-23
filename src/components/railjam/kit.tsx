@@ -47,7 +47,16 @@ export function Page({
     "id" | "title" | "demo" | "resortId" | "date" | "status"
   > | null;
   children: ReactNode;
-  nav?: "spectator" | "organizer" | "judge" | "rider" | "register" | "hub";
+  nav?:
+    | "spectator"
+    | "organizer"
+    | "judge"
+    | "rider"
+    | "register"
+    | "hub"
+    | "event"
+    | "checkin"
+    | "feedback";
   wide?: boolean;
 }) {
   const brand = brandOf(event?.resortId ?? resortId);
@@ -55,6 +64,7 @@ export function Page({
   const links = id
     ? [
         ["spectator", "Live", `${rjBase}/${id}`],
+        ["event", "Event page", `${rjBase}/${id}/event`],
         ["register", "Register", `${rjBase}/${id}/register`],
         ["judge", "Judges", `${rjBase}/${id}/judge`],
         ["organizer", "Organizer", `${rjBase}/${id}/organize`],
@@ -142,6 +152,7 @@ export function Card({
   return (
     <section
       data-testid={testId}
+      id={testId === "landing-watch" ? "landing-watch" : undefined}
       className={`rounded-2xl border border-[#d5dde8] bg-white p-4 shadow-sm sm:p-5 ${className}`}
     >
       {title || aside ? (

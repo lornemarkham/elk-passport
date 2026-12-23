@@ -93,6 +93,7 @@ import {
 } from "../_server/mountain";
 import { villageData, type VillageData } from "../_server/village";
 import { seshLive } from "../_server/seshLive";
+import { EventsBand } from "@/components/railjam/EventsBand";
 
 /** The village read can take longer than the live conditions on a cold start. */
 const VILLAGE_DEADLINE_MS = 9_000;
@@ -1285,6 +1286,8 @@ async function VillageSections({
             </div>
           </div>
         </div>
+
+        <EventsBand resortId={dest.id} />
 
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white p-5 ring-1 ring-black/[0.07]">
           <p className="max-w-xl text-[#1b1712]/80">

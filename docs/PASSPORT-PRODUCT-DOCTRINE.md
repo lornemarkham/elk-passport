@@ -1243,6 +1243,19 @@ always-on mountain-wide board is still not built); payments and organizer
 accounts, which are the owner's. Events live on the organizer's device until
 a shared tier is approved. It answers no question in §15.
 
+_Sesh Wars grew event management 2026-12-23_ (mission 2270;
+`docs/product/snow/EVENT-MANAGEMENT.md`): the SilverStar Rail Jam pilot became an
+organizer's working tool: public event page, age and skill divisions, capacity
+and waitlist, organizer-approved waivers with guardian consent for minors, fee
+and refund _records_, prepared reminders, volunteers and judges, gated digital
+check-in, a dashboard of what needs attention, sponsor pipeline, post-event
+report, feedback, and repeat / season creation. Lines that are code: **the
+organizer approves before anything is public; Passport takes no money and sends
+no message; a freed place is offered by the organizer.** Still on the organizer's
+device; accounts, payments, processors and minors' data retention are the
+owner's and PROTECTED. Names no open question in §15 as resolved; §14 "elaborate
+social games" versus an organizer tool stays open.
+
 _SilverStar is Snow's flagship mountain 2026-11-28_ (owner brief "SESH WARS — SILVERSTAR SHOWCASE", mission 1188;
 `docs/product/snow/SILVERSTAR.md`): `/snow/silverstar` is the front door for the
 mountain a crew most likely skis. It starts a snow day there, quotes the

@@ -1,5 +1,6 @@
 "use client";
 
+import { EventsBand } from "@/components/railjam/EventsBand";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { calendar } from "@/domain/competitions/season";
@@ -91,6 +92,8 @@ export function CompetitionsHub({
           </Link>
         </div>
       </header>
+
+      <EventsBand resortId={mountain || "silverstar"} />
 
       <Card testId="honesty">
         <p className="text-sm">

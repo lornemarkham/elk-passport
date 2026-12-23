@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createFromTemplate } from "@/domain/railjam/operations";
+import { discoverable, manage } from "@/domain/railjam/manage";
+import { feeWords, spotsWords } from "./Landing";
+import { todayISO } from "./manage/common";
 import { seasonTable } from "@/domain/railjam/scoring";
 import {
   BRANDS,
@@ -56,7 +59,9 @@ export function Hub() {
       now: new Date().toISOString(),
     });
     if (!out.ok) return setErr(out.error);
-    const r = addEvent(out.event);
+    const now = new Date().toISOString();
+    const mg = manage(out.event, "Organizer", now);
+    const r = addEvent(mg.ok ? mg.event : out.event);
     if (!r.ok) return setErr(r.error);
     router.push(`${rjBase}/${out.event.id}/organize`);
   };
@@ -212,6 +217,33 @@ export function Hub() {
             </li>
           ))}
         </ul>
+      </Card>
+      <Card title="Events you can find and join" testId="hub-discover">
+        <ul className="divide-y divide-[#e7ecf3]">
+          {discoverable(events, todayISO()).map((e) => (
+            <li
+              key={e.id}
+              data-testid="hub-discover-item"
+              className="flex flex-wrap items-center gap-3 py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-extrabold">{e.title}</p>
+                <p className="text-xs text-[#14202e]/60">
+                  {brandOf(e.resortId).mountain} · {dateWords(e.date)} ·{" "}
+                  {feeWords(e)} · {spotsWords(e, e.divisions[0]!.id)}
+                  {e.demo ? " · demonstration" : ""}
+                </p>
+              </div>
+              <Btn small href={`${rjBase}/${e.id}/event`}>
+                Event page
+              </Btn>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-[#14202e]/60">
+          Your events (organize them in the list above). An event shows here
+          only after its organizer approves it.
+        </p>
       </Card>
       <Card title="Season championship" testId="hub-season">
         <p className="text-sm">

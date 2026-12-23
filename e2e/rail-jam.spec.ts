@@ -224,6 +224,16 @@ test.describe("organizer: the whole day", () => {
     await page.getByTestId("demo-reset-before").click();
     await page.getByTestId("tab-riders").click();
     await page.getByTestId("org-checkin-all").click();
+    // M2270: check-in holds back riders with an open waiver or fee; the
+    // organizer lets those through one by one, and it is written to the audit.
+    await expect(page.getByText(/held back/i)).toBeVisible();
+    for (let i = 0; i < 20; i++) {
+      if (await page.getByText("27 of 27 here").count()) break;
+      const next = page.locator("[data-testid^='checkin-']").first();
+      await next.click();
+      const through = page.getByRole("button", { name: "Let through anyway" });
+      if (await through.count()) await through.first().click();
+    }
     await expect(page.getByText("27 of 27 here")).toBeVisible();
     await page.getByTestId("tab-overview").click();
     await page
@@ -309,6 +319,8 @@ test.describe("rider", () => {
     await page.getByTestId("reg-submit").click();
     await expect(page.locator("p[role=alert]")).toContainText("waiver");
     await page.getByTestId("reg-waiver").check();
+    await page.getByTestId("reg-birth").fill("1998-05-05");
+    await page.getByTestId("reg-signed").fill("Test Rider Seven");
     await page.getByTestId("reg-submit").click();
     await expect(page.getByTestId("rider-name")).toHaveText("Test Rider Seven");
     await expect(page.getByText("Your bib is 28")).toBeVisible();
@@ -323,6 +335,11 @@ test.describe("rider", () => {
       .getByRole("textbox", { name: "Find a rider" })
       .fill("Test Rider Seven");
     await page.locator("[data-testid^='checkin-']").first().click();
+    // they owe the entry fee, so the desk holds them until it's recorded
+    await expect(page.getByTestId("org-riders")).toContainText(
+      "Entry fee not paid",
+    );
+    await page.getByRole("button", { name: "Let through anyway" }).click();
     await expect(page.getByTestId("org-riders")).toContainText("Checked in");
   });
 });

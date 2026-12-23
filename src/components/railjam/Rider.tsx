@@ -5,6 +5,23 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { registerRider, schedule } from "@/domain/railjam/operations";
 import {
+  ageBandWords,
+  ageFits,
+  ageOn,
+  checkInCode,
+  isManaged,
+  mgmtOf,
+  money,
+  register,
+  registrationWindow,
+  suggestDivision,
+  waiverState,
+  waitlistPosition,
+  withdrawRider,
+} from "@/domain/railjam/manage";
+import { spotsWords } from "./Landing";
+import { todayISO } from "./manage/common";
+import {
   achievementsFor,
   boards,
   runScores,
@@ -69,6 +86,8 @@ export function Register({ eventId }: { eventId: string }) {
         <NotFound what="event" />
       </Page>
     );
+  if (isManaged(event))
+    return <ManagedRegister eventId={eventId} event={event} />;
   const closed = event.status === "complete";
   const divisionId = f.divisionId || event.divisions[0]?.id || "";
   const submit = () => {
@@ -203,6 +222,273 @@ export function Register({ eventId }: { eventId: string }) {
                 ) : null}
               </span>
             </label>
+            <Say error={err} />
+            <Btn type="submit" testId="reg-submit">
+              Register
+            </Btn>
+          </form>
+        </Card>
+      )}
+    </Page>
+  );
+}
+
+function ManagedRegister({
+  eventId,
+  event,
+}: {
+  eventId: string;
+  event: RailEvent;
+}) {
+  const { update } = useRailJam();
+  const router = useRouter();
+  const m = mgmtOf(event);
+  const [f, setF] = useState({
+    name: "",
+    sport: "snowboard" as "ski" | "snowboard",
+    divisionId: "",
+    birth: "",
+    hometown: "",
+    contact: "",
+    waiver: false,
+    signed: "",
+    gName: "",
+    gRel: "Parent",
+    gContact: "",
+    gSigned: "",
+  });
+  const [err, setErr] = useState<string | null>(null);
+  const win = registrationWindow(event, todayISO());
+  const age = f.birth ? ageOn(f.birth, event.date) : null;
+  const minor = age !== null && age < m.minorAge;
+  const fit = suggestDivision(event, age);
+  const divisionId = f.divisionId || fit?.id || event.divisions[0]?.id || "";
+  const div = event.divisions.find((d) => d.id === divisionId);
+  const refused =
+    win === "closed"
+      ? "Registration is closed."
+      : win === "not-yet"
+        ? m.regOpens && todayISO() < m.regOpens
+          ? `Registration opens ${m.regOpens}.`
+          : "Registration isn't open yet: the organizer hasn't published this event."
+        : !m.waiver.approvedBy
+          ? "Registration opens once the organizer approves the waiver."
+          : null;
+  const submit = () => {
+    setErr(null);
+    if (!f.waiver) return setErr("Tick the box to accept the waiver.");
+    if (div && age !== null && !ageFits(div, age)) {
+      const s = suggestDivision(event, age);
+      return setErr(
+        `${div.label} is for ${ageBandWords(div)}; you'll be ${age} on the day.${s ? ` Try ${s.label}.` : ""}`,
+      );
+    }
+    const id = newId();
+    const r = update(eventId, (e, now) =>
+      register(
+        e,
+        {
+          name: f.name,
+          sport: f.sport,
+          divisionId,
+          birthDate: f.birth || undefined,
+          hometown: f.hometown,
+          contact: f.contact,
+          signedName: f.signed,
+          guardian: minor
+            ? {
+                name: f.gName,
+                relationship: f.gRel,
+                contact: f.gContact,
+                signedName: f.gSigned,
+              }
+            : undefined,
+        },
+        id,
+        now,
+        { today: todayISO() },
+      ),
+    );
+    if (!r.ok) return setErr(r.error);
+    router.push(`${rjBase}/${eventId}/rider/${id}?welcome=1`);
+  };
+  return (
+    <Page event={event} nav="register">
+      <h1 className="text-3xl font-black tracking-tight">Register to ride</h1>
+      <p className="text-sm text-[#14202e]/75">
+        {event.title} · {dateWords(event.date)}
+        {event.demo ? " (demonstration date)" : ""}.
+      </p>
+      {refused ? (
+        <Card testId="reg-refused">
+          <p>{refused}</p>
+        </Card>
+      ) : (
+        <Card>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+            className="space-y-4"
+            data-testid="rj-register-form"
+          >
+            <Field label="Rider name" hint="Shown on the standings.">
+              <input
+                data-testid="reg-name"
+                className={inputCls}
+                value={f.name}
+                onChange={(e) => setF({ ...f, name: e.target.value })}
+                autoComplete="off"
+              />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Birth date"
+                hint="Decides your division and the waiver. Only the organizer sees it."
+              >
+                <input
+                  data-testid="reg-birth"
+                  type="date"
+                  className={inputCls}
+                  value={f.birth}
+                  onChange={(e) => setF({ ...f, birth: e.target.value })}
+                />
+              </Field>
+              <Field label="Ski or snowboard">
+                <select
+                  data-testid="reg-sport"
+                  className={inputCls}
+                  value={f.sport}
+                  onChange={(e) =>
+                    setF({ ...f, sport: e.target.value as "ski" | "snowboard" })
+                  }
+                >
+                  <option value="snowboard">Snowboard</option>
+                  <option value="ski">Ski</option>
+                </select>
+              </Field>
+              <Field label="Division">
+                <select
+                  data-testid="reg-division"
+                  className={inputCls}
+                  value={divisionId}
+                  onChange={(e) => setF({ ...f, divisionId: e.target.value })}
+                >
+                  {event.divisions.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.label} ({ageBandWords(d)}): {spotsWords(event, d.id)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Home town (optional)">
+                <input
+                  className={inputCls}
+                  value={f.hometown}
+                  onChange={(e) => setF({ ...f, hometown: e.target.value })}
+                />
+              </Field>
+              <Field
+                label={minor ? "Your contact (optional)" : "Email or phone"}
+                hint="Only the organizer sees this."
+              >
+                <input
+                  data-testid="reg-contact"
+                  className={inputCls}
+                  value={f.contact}
+                  onChange={(e) => setF({ ...f, contact: e.target.value })}
+                />
+              </Field>
+            </div>
+            {minor ? (
+              <fieldset
+                data-testid="reg-guardian"
+                className="space-y-3 rounded-xl border-2 border-[var(--rj-accent)] p-3"
+              >
+                <legend className="px-1 text-sm font-black">
+                  Parent or guardian (riders under {m.minorAge})
+                </legend>
+                <p className="text-xs text-[#14202e]/70">
+                  The guardian&apos;s contact is where reminders go.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Guardian name">
+                    <input
+                      data-testid="reg-guardian-name"
+                      className={inputCls}
+                      value={f.gName}
+                      onChange={(e) => setF({ ...f, gName: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Relationship">
+                    <input
+                      className={inputCls}
+                      value={f.gRel}
+                      onChange={(e) => setF({ ...f, gRel: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Guardian email or phone">
+                    <input
+                      data-testid="reg-guardian-contact"
+                      className={inputCls}
+                      value={f.gContact}
+                      onChange={(e) => setF({ ...f, gContact: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Guardian types their full name to consent">
+                    <input
+                      data-testid="reg-guardian-signed"
+                      className={inputCls}
+                      value={f.gSigned}
+                      onChange={(e) => setF({ ...f, gSigned: e.target.value })}
+                    />
+                  </Field>
+                </div>
+              </fieldset>
+            ) : null}
+            <div>
+              <p className="text-sm font-black">
+                Waiver (version {m.waiver.version})
+              </p>
+              <div
+                data-testid="reg-waiver-text"
+                className="mt-1 max-h-40 overflow-y-auto rounded-xl bg-[#f4f6f9] p-3 text-sm whitespace-pre-wrap"
+              >
+                {m.waiver.text}
+              </div>
+              <label className="mt-2 flex items-start gap-3 text-sm">
+                <input
+                  data-testid="reg-waiver"
+                  type="checkbox"
+                  className="mt-1 h-5 w-5"
+                  checked={f.waiver}
+                  onChange={(e) => setF({ ...f, waiver: e.target.checked })}
+                />
+                <span>I have read and accept the waiver.</span>
+              </label>
+              <div className="mt-2">
+                <Field label="Type your full name to sign">
+                  <input
+                    data-testid="reg-signed"
+                    className={inputCls}
+                    value={f.signed}
+                    onChange={(e) => setF({ ...f, signed: e.target.value })}
+                  />
+                </Field>
+              </div>
+            </div>
+            <p className="text-sm" data-testid="reg-fee">
+              {m.fee.cents > 0 ? (
+                <>
+                  <strong>Entry {money(m.fee.cents, m.fee.currency)}.</strong>{" "}
+                  Pay the organizer: {m.fee.howToPay || "they'll tell you how"}.
+                  Passport collects no money. {m.fee.refundPolicy}
+                </>
+              ) : (
+                <strong>Free entry.</strong>
+              )}
+            </p>
             <Say error={err} />
             <Btn type="submit" testId="reg-submit">
               Register
@@ -384,7 +670,7 @@ export function RiderProfile({
   riderId: string;
   welcome?: boolean;
 }) {
-  const { ready, eventById, logOf } = useRailJam();
+  const { ready, eventById, logOf, update } = useRailJam();
   const origin = useOrigin();
   if (!ready)
     return (
@@ -415,11 +701,19 @@ export function RiderProfile({
   const divLabel = event.divisions.find(
     (d) => d.id === rider.divisionId,
   )?.label;
+  const managed = isManaged(event);
+  const wl = rider.status === "waitlisted";
+  const ws = waiverState(event, rider);
+  const pay = rider.payment;
   return (
     <Page event={event} nav="rider">
       {welcome ? (
         <Say
-          ok={`You're registered, ${rider.name}. Your bib is ${rider.bib}. Bring this page (or its QR code) to check-in.`}
+          ok={
+            wl
+              ? `You're on the waitlist, ${rider.name}: position ${waitlistPosition(event, riderId)}. The organizer will message you if a place opens.`
+              : `You're registered, ${rider.name}. Your bib is ${rider.bib}. Bring this page (or its QR code) to check-in.`
+          }
         />
       ) : null}
       <div className="flex flex-wrap items-center gap-4">
@@ -447,11 +741,72 @@ export function RiderProfile({
                 ? "Checked in"
                 : rider.status === "withdrawn"
                   ? "Withdrawn"
-                  : "Registered"}
+                  : wl
+                    ? `Waitlist #${waitlistPosition(event, riderId)}`
+                    : "Registered"}
             </Chip>
           </div>
         </div>
       </div>
+      {managed && rider.status !== "withdrawn" ? (
+        <Card title="Your entry" testId="rider-entry">
+          {!wl ? (
+            <div
+              data-testid="rider-code"
+              className="mb-3 rounded-2xl p-4 text-center text-white"
+              style={{ background: "var(--rj-deep)" }}
+            >
+              <p className="text-xs font-bold uppercase">Your check-in code</p>
+              <p className="text-5xl font-black tracking-[0.2em]">
+                {checkInCode(event, rider)}
+              </p>
+              <Link
+                href={`${rjBase}/${event.id}/checkin`}
+                className="mt-2 inline-block text-sm font-bold underline"
+              >
+                Check in on your phone
+              </Link>
+            </div>
+          ) : null}
+          <ul className="space-y-1 text-sm">
+            <li data-testid="rider-waiver">
+              {ws === "done"
+                ? "Waiver signed."
+                : ws === "needs-guardian"
+                  ? "Waiver: a parent or guardian still needs to give consent. See the desk."
+                  : ws === "outdated"
+                    ? "Waiver: it changed since you signed. Please sign again at the desk."
+                    : "Waiver: not signed yet. See the desk before you ride."}
+            </li>
+            <li data-testid="rider-pay">
+              {pay && pay.state === "unpaid"
+                ? `Entry fee: unpaid (${money(pay.dueCents - pay.paidCents, mgmtOf(event).fee.currency)}). Pay the organizer as described: ${mgmtOf(event).fee.howToPay || "ask the organizer"}.`
+                : pay && pay.state === "paid"
+                  ? "Entry fee: paid."
+                  : pay && pay.state === "waived"
+                    ? "Entry fee: waived."
+                    : pay && pay.state !== "none"
+                      ? `Entry fee: ${pay.state}.`
+                      : "Free entry."}
+            </li>
+          </ul>
+          {rider.status !== "checked-in" ? (
+            <div className="mt-3">
+              <Btn
+                small
+                kind="ghost"
+                testId="rider-withdraw"
+                onClick={() => {
+                  if (window.confirm("Withdraw from this event?"))
+                    update(eventId, (e, now) => withdrawRider(e, riderId, now));
+                }}
+              >
+                Withdraw
+              </Btn>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
       {rider.bio ? <p className="text-sm">{rider.bio}</p> : null}
       {ach.length ? (
         <ul data-testid="rj-achievements" className="flex flex-wrap gap-2">
