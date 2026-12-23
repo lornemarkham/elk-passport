@@ -25,11 +25,11 @@ import type {
   ScoreEntry,
   Sport,
   Sponsor,
-  Template,
   Volunteer,
   VolunteerRole,
   VolunteerStatus,
 } from "./types";
+import { announceIssues } from "@/domain/competitions/announce";
 
 /**
  * **Event management** (M2270): everything an organizer does around the
@@ -62,11 +62,7 @@ export const MIN_WAIVER = 120;
 export const WAIVER_DRAFT =
   "TEMPLATE WORDING, REPLACE WITH THE RESORT'S OWN WAIVER. I understand that terrain park riding and competing carry real risk of serious injury. I will inspect features before I use them, ride within my ability, wear a helmet, and follow the instructions of event staff and ski patrol. I release the organizer and the resort as far as the law allows. If I am under the age of majority, my parent or guardian has read this and consents.";
 
-export function defaultMgmt(
-  t?: Pick<Template, "divisions">,
-  organizer = "Organizer",
-): Management {
-  void t;
+export function defaultMgmt(organizer = "Organizer"): Management {
   return {
     organizer,
     capacityTotal: null,
@@ -127,7 +123,7 @@ export function manage(e: RailEvent, organizer: string, now: string): Out {
   if (e.mgmt) return ok(e);
   return ok(
     audit(
-      { ...e, mgmt: defaultMgmt(undefined, organizer) },
+      { ...e, mgmt: defaultMgmt(organizer) },
       organizer,
       "Event management switched on",
       now,
@@ -344,6 +340,55 @@ export type WaiverState =
 
 export function isMinor(e: RailEvent, r: Pick<Rider, "age">): boolean {
   return r.age !== undefined && r.age < mgmtOf(e).minorAge;
+}
+
+/**
+ * A minor for public display: their stated age is under the guardian age, or
+ * their division only takes riders under it (Groms), so a pilot-era or demo
+ * rider without a birth date is still protected.
+ */
+export function isPublicMinor(
+  e: RailEvent,
+  r: Pick<Rider, "age" | "divisionId">,
+): boolean {
+  if (isMinor(e, r)) return true;
+  const d = e.divisions.find((x) => x.id === r.divisionId);
+  return d?.maxAge !== undefined && d.maxAge < mgmtOf(e).minorAge;
+}
+
+/**
+ * The name a public page prints. Same rule as the M2268 competitions
+ * `publicName`: an adult is the name they chose, a minor is first name only,
+ * so a child is never findable by full name on a public leaderboard.
+ */
+export function publicRiderName(
+  e: RailEvent,
+  r: Pick<Rider, "name" | "age" | "divisionId">,
+): string {
+  if (!isPublicMinor(e, r)) return r.name;
+  return r.name.trim().split(/\s+/)[0] ?? r.name;
+}
+
+/**
+ * The event as a public page may hold it: minors by first name, and none of
+ * the organizer-only fields (contact, birth date, guardian, waiver, payment).
+ */
+export function publicEvent(e: RailEvent): RailEvent {
+  return {
+    ...e,
+    riders: e.riders.map((r) => ({
+      id: r.id,
+      name: publicRiderName(e, r),
+      sport: r.sport,
+      divisionId: r.divisionId,
+      bib: r.bib,
+      hometown: isPublicMinor(e, r) ? undefined : r.hometown,
+      bio: r.bio,
+      waiverAccepted: r.waiverAccepted,
+      status: r.status,
+      demo: r.demo,
+    })),
+  };
 }
 
 export function waiverState(e: RailEvent, r: Rider): WaiverState {
@@ -894,29 +939,82 @@ export function selfCheckIn(
 // ------------------------------------------------------------- listing
 
 /** Everything between this event and being shown to the public. Empty = approvable. */
+/** Who is the first-aid / ski-patrol contact: named in safety, or a confirmed volunteer. */
+export function firstAidContact(e: RailEvent): string {
+  const m = mgmtOf(e);
+  return (
+    m.safety?.firstAid?.trim() ||
+    m.volunteers.find((v) => v.role === "first-aid" && v.status === "confirmed")
+      ?.name ||
+    ""
+  );
+}
+
+/**
+ * What stands between the event and the public. The rules are the shared
+ * Sesh Wars announcement gate (`competitions/announce.ts`), so a Rail Jam and
+ * an M2268 competition ask the same questions. The resort's permission is
+ * recorded at approval (`approveListing`), not here.
+ */
 export function listingIssues(e: RailEvent, today: string): string[] {
   const m = mgmtOf(e);
-  const out: string[] = [];
-  if (e.title.trim().length < 4) out.push("Give the event a name.");
-  if (!isDate(e.date)) out.push("Set the date.");
-  else if (e.date < today) out.push("The date has already passed.");
-  if (!e.venue.trim()) out.push("Say where it is.");
-  if (e.divisions.length === 0) out.push("Choose at least one division.");
-  if (!m.waiver.approvedBy)
-    out.push("Approve the waiver: your name on the resort's wording.");
-  if (m.fee.cents > 0) {
-    if (!m.fee.refundPolicy.trim())
-      out.push("A paid event needs a refund policy.");
-    if (!m.fee.howToPay.trim())
-      out.push("Say how riders pay you. Passport collects no money.");
-  }
-  if (!m.organizer.trim()) out.push("Say who is organizing it.");
-  const unconfirmed = e.sponsors.filter((s) => !s.confirmed);
-  if (unconfirmed.length)
-    out.push(
-      `${unconfirmed.map((s) => s.name).join(", ")} hasn't confirmed being named. Confirm or remove.`,
-    );
-  return out;
+  return announceIssues(
+    {
+      title: e.title,
+      venue: e.venue,
+      organizer: m.organizer,
+      date: e.date,
+      divisions: e.divisions.length,
+      registrationOpens: m.regOpens,
+      registrationCloses: m.regCloses,
+      waiver: {
+        ready: !!m.waiver.approvedBy,
+        issue: "Approve the waiver: your name on the resort's wording.",
+      },
+      safety: {
+        firstAid: firstAidContact(e),
+        courseInspection: !!m.safety?.courseInspection,
+        insuranceConfirmed: !!m.safety?.insuranceConfirmed,
+      },
+      judged: true,
+      judges: e.judges.length,
+      paid: m.fee.cents > 0,
+      refundPolicy: m.fee.refundPolicy,
+      howToPay: m.fee.howToPay,
+      unconfirmedSponsors: e.sponsors
+        .filter((s) => !s.confirmed)
+        .map((s) => s.name),
+    },
+    today,
+  );
+}
+
+/** The organizer confirms the safety floor. Recorded on the audit trail. */
+export function setSafety(
+  e: RailEvent,
+  p: {
+    firstAid?: string;
+    courseInspection?: boolean;
+    insuranceConfirmed?: boolean;
+  },
+  by: string,
+  now: string,
+): Out {
+  const cur = mgmtOf(e).safety;
+  const next = {
+    firstAid: (p.firstAid ?? cur?.firstAid ?? "").trim() || undefined,
+    courseInspection: p.courseInspection ?? cur?.courseInspection ?? false,
+    insuranceConfirmed:
+      p.insuranceConfirmed ?? cur?.insuranceConfirmed ?? false,
+  };
+  return ok(
+    audit(
+      withMgmt(e, { safety: next }),
+      by.trim() || "Organizer",
+      `Safety: first aid ${next.firstAid ?? "(volunteer list)"}, inspection ${next.courseInspection ? "confirmed" : "not confirmed"}, insurance ${next.insuranceConfirmed ? "confirmed" : "not confirmed"}`,
+      now,
+    ),
+  );
 }
 
 /**
@@ -1776,14 +1874,46 @@ export interface Report {
     name: string;
     score: number;
   }[];
-  readonly newRiders: number;
+  /**
+   * Riders who came and had not ridden an earlier event of the same series.
+   * `null` when the series history was not supplied (or the event has no series).
+   */
+  readonly newRiders: number | null;
   readonly lessons: readonly string[];
+}
+
+/** Same person across events: events are separate records, so match on the name. */
+const personKey = (name: string) =>
+  name.trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * Riders who came to `e` and did not come to any earlier event of its series
+ * in `history`. `null` when there is no history to compare against.
+ */
+export function newRidersAt(
+  e: RailEvent,
+  history?: readonly RailEvent[],
+): number | null {
+  if (!history || !e.series) return null;
+  const seen = new Set(
+    history
+      .filter((x) => x.id !== e.id && x.series === e.series && x.date < e.date)
+      .flatMap((x) =>
+        x.riders
+          .filter((r) => r.status === "checked-in")
+          .map((r) => personKey(r.name)),
+      ),
+  );
+  return e.riders.filter(
+    (r) => r.status === "checked-in" && !seen.has(personKey(r.name)),
+  ).length;
 }
 
 export function eventReport(
   e: RailEvent,
   log: readonly ScoreEntry[],
   today: string,
+  history?: readonly RailEvent[],
 ): Report {
   const m = mgmtOf(e);
   const in_ = e.riders.filter(holdsSpot);
@@ -1864,7 +1994,7 @@ export function eventReport(
     feedback: fb,
     spectators: spectatorCount(e),
     winners,
-    newRiders: 0,
+    newRiders: newRidersAt(e, history),
     lessons,
   };
 }
@@ -1881,6 +2011,9 @@ export function reportText(e: RailEvent, r: Report): string {
       (d) =>
         `  ${d.label}: ${d.attended}/${d.registered}${d.cap ? ` (limit ${d.cap})` : ""}`,
     ),
+    ...(r.newRiders !== null
+      ? [`New to the series: ${r.newRiders} of the ${r.attended} who came`]
+      : []),
     `Spectators who said they were coming: ${r.spectators}`,
     "",
     `Entry fees: ${money(r.money.collectedCents, c)} collected, ${money(r.money.refundedCents, c)} refunded, ${money(r.money.netCents, c)} net, ${money(r.money.outstandingCents, c)} outstanding`,

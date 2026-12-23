@@ -20,7 +20,7 @@ const stars = (n: number) =>
 
 export function ReportTab({ event, run, log }: TabProps) {
   const router = useRouter();
-  const { addEvent } = useRailJam();
+  const { addEvent, events } = useRailJam();
   const [say, setSay] = useState<{ error?: string; ok?: string }>({});
   const [again, setAgain] = useState({ date: "", title: "" });
   const [season, setSeason] = useState({
@@ -28,7 +28,7 @@ export function ReportTab({ event, run, log }: TabProps) {
     every: "two-weeks" as Every,
     count: 4,
   });
-  const r = eventReport(event, log, todayISO());
+  const r = eventReport(event, log, todayISO(), events);
   const cur = mgmtOf(event).fee.currency;
   const fbPath = `${rjBase}/${event.id}/feedback`;
   const series =
@@ -168,6 +168,13 @@ export function ReportTab({ event, run, log }: TabProps) {
               {r.volunteers.confirmed} volunteers confirmed across{" "}
               {r.volunteers.roles} roles. {r.spectators} spectators said they
               were coming.
+              {r.newRiders !== null ? (
+                <span data-testid="report-new-riders">
+                  {" "}
+                  {r.newRiders} of the {r.attended} riders who came were new to
+                  the series.
+                </span>
+              ) : null}
             </p>
           </div>
           <div>

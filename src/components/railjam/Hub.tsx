@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createFromTemplate } from "@/domain/railjam/operations";
-import { discoverable, manage } from "@/domain/railjam/manage";
+import { discoverable, manage, publicRiderName } from "@/domain/railjam/manage";
 import { feeWords, spotsWords } from "./Landing";
 import { todayISO } from "./manage/common";
 import { seasonTable } from "@/domain/railjam/scoring";
@@ -364,7 +364,7 @@ export function Season({ series }: { series: string }) {
         count · 100, 80, 60, 50, 45, 40 points.
       </p>
       {labels.map((l) => {
-        const rows = seasonTable(inSeries, l).slice(0, 10);
+        const rows = seasonTable(inSeries, l, 3, publicRiderName).slice(0, 10);
         return (
           <Card key={l} title={l} testId="season-table">
             {rows.length === 0 ? (

@@ -9,6 +9,12 @@ import {
   dashboard,
   planDay,
   discoverable,
+  newRidersAt,
+  reportText,
+  publicEvent,
+  publicRiderName,
+  isPublicMinor,
+  setSafety,
   eventReport,
   feedbackSummary,
   icsFor,
@@ -41,8 +47,11 @@ import {
   waiverState,
   withdrawRider,
 } from "./manage";
-import { createFromTemplate } from "./operations";
-import { seedDemo } from "./seed";
+import { addJudge, createFromTemplate } from "./operations";
+import { DEMO_RAIL_JAM } from "@/domain/competitions/demo";
+import { publishIssues } from "@/domain/competitions/rules";
+import { seedDemo, seedPrevious } from "./seed";
+import { seasonTable } from "./scoring";
 import { TEMPLATES, type RailEvent } from "./types";
 
 const T = "2027-02-01T18:00:00.000Z";
@@ -69,6 +78,19 @@ function base(date = "2027-03-06", listed = true): RailEvent {
   e = must(manage(e, "Pat Organizer", T));
   e = must(setWaiverText(e, REAL_WAIVER, T));
   e = must(approveWaiver(e, "Pat Organizer", T));
+  e = must(addJudge(e, "Judge Ana", "j1", T));
+  e = must(
+    setSafety(
+      e,
+      {
+        firstAid: "Ski patrol, base radio ch 3",
+        courseInspection: true,
+        insuranceConfirmed: true,
+      },
+      "Pat Organizer",
+      T,
+    ),
+  );
   if (listed)
     e = must(
       approveListing(
@@ -452,6 +474,47 @@ describe("listing: the organizer approves, nothing is public before", () => {
     expect(issues).toMatch(/waiver/i);
     expect(issues).toMatch(/refund policy/i);
     expect(issues).toMatch(/how riders pay/i);
+    // The shared Sesh Wars gate (M2271): the same safety floor as a competition.
+    expect(issues).toMatch(/first-aid/);
+    expect(issues).toMatch(/inspected/);
+    expect(issues).toMatch(/insurance/);
+    expect(issues).toMatch(/at least one judge/);
+  });
+
+  it("asks the same questions as an M2268 competition", () => {
+    const e = base("2027-03-06", false);
+    expect(listingIssues(e, TODAY)).toEqual([]);
+    const bare = {
+      ...e,
+      judges: [],
+      mgmt: { ...e.mgmt!, safety: undefined, volunteers: [] },
+    };
+    const rail = listingIssues(bare, TODAY);
+    const comp = publishIssues(
+      {
+        ...DEMO_RAIL_JAM,
+        date: "2027-03-06",
+        judges: [],
+        safety: {
+          ...DEMO_RAIL_JAM.safety,
+          firstAid: "",
+          courseInspection: false,
+          insuranceConfirmed: false,
+        },
+      },
+      TODAY,
+    );
+    for (const line of rail) expect(comp).toContain(line);
+    // A confirmed first-aid volunteer counts as the contact.
+    const vol = must(
+      addVolunteer(
+        bare,
+        { name: "Sam Patrol", role: "first-aid", status: "confirmed" },
+        "v9",
+        T,
+      ),
+    );
+    expect(listingIssues(vol, TODAY).join()).not.toMatch(/first-aid/);
   });
 
   it("never lists the demonstration as a real event", () => {
@@ -608,6 +671,76 @@ describe("feedback, spectators, report", () => {
     expect(r.winners.length).toBe(3);
     expect(r.scoring.runsScored).toBeGreaterThan(30);
     expect(r.money.collectedCents).toBeGreaterThan(0);
+    // No series history supplied: unknown, not zero.
+    expect(r.newRiders).toBeNull();
+  });
+
+  it("counts riders new to the series against earlier events", () => {
+    const b = seedDemo("finished");
+    const prev = seedPrevious().event;
+    const cameBefore = new Set(
+      prev.riders
+        .filter((x) => x.status === "checked-in")
+        .map((x) => x.name.toLowerCase()),
+    );
+    const came = b.event.riders.filter((x) => x.status === "checked-in");
+    const expected = came.filter(
+      (x) => !cameBefore.has(x.name.toLowerCase()),
+    ).length;
+    expect(expected).toBeGreaterThan(0);
+    expect(expected).toBeLessThan(came.length);
+    const r = eventReport(b.event, b.log, "2027-02-14", [prev, b.event]);
+    expect(r.newRiders).toBe(expected);
+    expect(reportText(b.event, r)).toContain(
+      `New to the series: ${expected} of the ${r.attended} who came`,
+    );
+    // A later event in the series does not make earlier riders "returning".
+    const later = { ...prev, id: "later", date: "2027-03-01" };
+    expect(eventReport(b.event, b.log, "2027-02-14", [later]).newRiders).toBe(
+      came.length,
+    );
+    expect(newRidersAt({ ...b.event, series: undefined }, [prev])).toBeNull();
+  });
+});
+
+describe("public pages hold minors by first name (same rule as M2268)", () => {
+  it("masks Groms and under-age riders, keeps adults, drops organizer-only fields", () => {
+    const e = seedDemo("finished").event;
+    const pub = publicEvent(e);
+    const grom = e.riders.find((r) => r.divisionId === "groms")!;
+    const adult = e.riders.find(
+      (r) => r.divisionId !== "groms" && !isPublicMinor(e, r),
+    )!;
+    expect(grom.name.split(" ").length).toBeGreaterThan(1);
+    const pg = pub.riders.find((r) => r.id === grom.id)!;
+    expect(pg.name).toBe(grom.name.split(" ")[0]);
+    expect(pg.hometown).toBeUndefined();
+    expect(pub.riders.find((r) => r.id === adult.id)!.name).toBe(adult.name);
+    for (const r of pub.riders) {
+      expect(r.contact).toBeUndefined();
+      expect(r.birthDate).toBeUndefined();
+      expect(r.guardian).toBeUndefined();
+      expect(r.payment).toBeUndefined();
+    }
+    // A stated age under the guardian age counts too, whatever the division.
+    expect(
+      publicRiderName(e, { name: "Kit Young", age: 16, divisionId: "open" }),
+    ).toBe("Kit");
+  });
+
+  it("season table prints the public name but keeps full-name identity", () => {
+    const b = seedDemo("finished");
+    const ev = { ...b.event, resultsPublished: true };
+    const label = ev.divisions.find((d) => d.id === "groms")!.label;
+    const rows = seasonTable(
+      [{ event: ev, log: b.log }],
+      label,
+      3,
+      publicRiderName,
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(r.name).not.toMatch(/\s/);
+    expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
   });
 });
 

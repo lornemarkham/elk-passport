@@ -477,6 +477,15 @@ export interface Management {
   /** Offer a freed spot to the waitlist on its own. Default: the organizer taps. */
   readonly autoPromote: boolean;
   readonly selfCheckIn: boolean;
+  /**
+   * The safety floor the shared announcement gate asks for (M2271). Absent =
+   * not confirmed. First aid is a confirmed "first-aid" volunteer, or named here.
+   */
+  readonly safety?: {
+    readonly firstAid?: string;
+    readonly courseInspection: boolean;
+    readonly insuranceConfirmed: boolean;
+  };
   /** The organizer's approval to list the event publicly. */
   readonly listing?: {
     readonly approvedBy: string;

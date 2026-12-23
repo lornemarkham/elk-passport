@@ -37,6 +37,41 @@ test.describe("organizer dashboard", () => {
   });
 });
 
+test.describe("M2271: one gate, new riders, minors in public", () => {
+  test("setup asks the shared safety floor", async ({ page }) => {
+    await before(page);
+    await page.getByTestId("tab-setup").click();
+    await expect(page.getByTestId("setup-safety")).toBeVisible();
+    await expect(page.getByTestId("setup-safety-inspection")).toBeVisible();
+    await expect(page.getByTestId("setup-safety-insurance")).toBeVisible();
+  });
+
+  test("the report counts riders new to the series", async ({ page }) => {
+    await page.goto(`${DEMO}/organize`);
+    await page.getByTestId("org-title").waitFor();
+    await page.getByTestId("demo-reset-finished").click();
+    await page.getByTestId("tab-report").click();
+    await expect(page.getByTestId("report-new-riders")).toContainText(
+      /\d+ of the \d+ riders who came were new to the series/,
+    );
+  });
+
+  test("Groms appear by first name on the public standings", async ({
+    page,
+  }) => {
+    await page.goto(`${DEMO}/organize`);
+    await page.getByTestId("org-title").waitFor();
+    await page.getByTestId("demo-reset-finished").click();
+    await page.goto(DEMO);
+    await expect(page.getByTestId("div-groms")).toBeVisible();
+    await page.getByTestId("div-groms").click();
+    await expect(page.getByTestId("rj-standings")).toContainText("Juniper");
+    await expect(page.getByTestId("rj-standings")).not.toContainText(
+      "Juniper Vale",
+    );
+  });
+});
+
 test.describe("public event page", () => {
   test("shows divisions, places left, fee, and registers", async ({ page }) => {
     await before(page);

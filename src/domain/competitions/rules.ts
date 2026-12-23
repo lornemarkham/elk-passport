@@ -1,4 +1,5 @@
 import { checkCaption, checkName } from "@/domain/snow/sesh/safety";
+import { announceIssues } from "./announce";
 import type {
   AgeBand,
   Competition,
@@ -31,7 +32,6 @@ export const isAnnounced = (c: Pick<Competition, "status">) =>
   c.status === "complete";
 
 const MIN_WAIVER = 40;
-const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 /**
  * Everything standing between this competition and being announced. Empty
@@ -39,48 +39,39 @@ const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
  * act on.
  */
 export function publishIssues(c: Competition, today: string): string[] {
-  const out: string[] = [];
-  if (c.title.trim().length < 4) out.push("Give the competition a name.");
-  if (!c.venue.trim())
-    out.push("Name the feature or course, as the resort calls it.");
-  if (!c.organizer.name.trim()) out.push("Say who is organizing it.");
-  if (!isDate(c.date)) out.push("Set the date.");
-  else if (c.date < today) out.push("The date has already passed.");
+  const out = announceIssues(
+    {
+      title: c.title,
+      venue: c.venue,
+      organizer: c.organizer.name,
+      date: c.date,
+      divisions: c.divisions.length,
+      registrationOpens: c.registrationOpens,
+      registrationCloses: c.registrationCloses,
+      waiver: {
+        ready: c.waiver.trim().length >= MIN_WAIVER,
+        issue:
+          "Add the waiver riders accept. Passport doesn't write legal text for you.",
+      },
+      safety: c.safety,
+      permission: {
+        granted: c.permission.status === "granted",
+        by: c.permission.by,
+        ref: c.permission.ref,
+      },
+      judged: isJudged(c),
+      judges: c.judges.length,
+      paid: isPaid(c),
+      refundPolicy: c.fee.refundPolicy,
+      howToPay: c.fee.howToPay,
+      unconfirmedSponsors: c.sponsors
+        .filter((s) => !s.confirmed)
+        .map((s) => s.name),
+    },
+    today,
+  );
+  // Format-specific: only the competitions model has timed and team formats.
   if (c.sports.length === 0) out.push("Choose ski, snowboard, or both.");
-  if (c.divisions.length === 0)
-    out.push("Choose at least one division (beginner, intermediate, expert).");
-  if (
-    isDate(c.registrationOpens) &&
-    isDate(c.registrationCloses) &&
-    c.registrationCloses < c.registrationOpens
-  )
-    out.push("Registration closes before it opens.");
-  if (
-    isDate(c.registrationCloses) &&
-    isDate(c.date) &&
-    c.registrationCloses > c.date
-  )
-    out.push("Registration must close by the event day.");
-  if (c.waiver.trim().length < MIN_WAIVER)
-    out.push(
-      "Add the waiver riders accept. Passport doesn't write legal text for you.",
-    );
-  if (!c.safety.firstAid.trim())
-    out.push("Name the first-aid or ski-patrol contact for the day.");
-  if (!c.safety.courseInspection)
-    out.push(
-      "Confirm the course or feature is inspected before riders use it.",
-    );
-  if (!c.safety.insuranceConfirmed)
-    out.push("Confirm insurance or the resort's sanction covers the event.");
-  if (
-    c.permission.status !== "granted" ||
-    !c.permission.by?.trim() ||
-    !c.permission.ref?.trim()
-  )
-    out.push(
-      "The resort's permission is needed: who gave it, and a reference (email, permit number).",
-    );
   if (isTimed(c)) {
     if (!c.timing?.timekeeper.trim() || !c.timing.course.trim())
       out.push("A timed event needs a named timekeeper and course.");
@@ -89,8 +80,6 @@ export function publishIssues(c: Competition, today: string): string[] {
         "Times come only from a designated, resort-run race course. Tick that it is one.",
       );
   }
-  if (isJudged(c) && c.judges.length === 0)
-    out.push("Name at least one judge.");
   if (c.format === "team") {
     const t = c.team;
     if (
@@ -102,17 +91,6 @@ export function publishIssues(c: Competition, today: string): string[] {
     )
       out.push("Set the team size and how many results count.");
   }
-  if (isPaid(c)) {
-    if (!c.fee.refundPolicy.trim())
-      out.push("A paid event needs a refund policy.");
-    if (!c.fee.howToPay.trim())
-      out.push("Say how riders pay you (Passport collects no money).");
-  }
-  const named = c.sponsors.filter((s) => !s.confirmed);
-  if (named.length)
-    out.push(
-      `${named.map((s) => s.name).join(", ")} hasn't confirmed being named. Confirm them or remove them.`,
-    );
   return out;
 }
 

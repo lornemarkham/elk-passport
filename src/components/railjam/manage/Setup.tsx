@@ -5,6 +5,7 @@ import {
   ageBandWords,
   approveListing,
   approveWaiver,
+  firstAidContact,
   isManaged,
   listingIssues,
   manage,
@@ -14,6 +15,7 @@ import {
   setFee,
   setPolicies,
   setRegistrationWindow,
+  setSafety,
   setWaiverText,
   unlist,
 } from "@/domain/railjam/manage";
@@ -54,6 +56,7 @@ export function SetupTab({ event, run }: TabProps) {
   return (
     <div className="space-y-5">
       <ListingCard event={event} run={run} />
+      <SafetyCard event={event} run={run} />
       <WindowCard key={`w${event.date}`} event={event} run={run} />
       <CapacityCard event={event} run={run} />
       <DivisionsCard event={event} run={run} />
@@ -155,6 +158,74 @@ function ListingCard({ event, run }: P) {
           )}
         </>
       ) : null}
+    </Card>
+  );
+}
+
+function SafetyCard({ event, run }: P) {
+  const m = mgmtOf(event);
+  const [aid, setAid] = useState(m.safety?.firstAid ?? "");
+  const contact = firstAidContact(event);
+  const save = (p: Parameters<typeof setSafety>[1], said: string) =>
+    run((e, n) => setSafety(e, p, m.organizer, n), said);
+  return (
+    <Card title="Safety" testId="setup-safety">
+      <p className="mb-3 text-sm">
+        The same floor every Sesh Wars event stands on before it is listed. You
+        confirm each one; Passport only records that you did.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field
+          label="First-aid or ski-patrol contact"
+          hint={
+            contact && !m.safety?.firstAid
+              ? `From your volunteers: ${contact}`
+              : "Or add a confirmed first-aid volunteer"
+          }
+        >
+          <div className="flex gap-2">
+            <input
+              data-testid="setup-safety-firstaid"
+              className={inputCls}
+              value={aid}
+              onChange={(e) => setAid(e.target.value)}
+            />
+            <Btn
+              small
+              kind="ghost"
+              onClick={() => save({ firstAid: aid }, "Saved.")}
+            >
+              Save
+            </Btn>
+          </div>
+        </Field>
+        <label className="flex min-h-11 items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            data-testid="setup-safety-inspection"
+            checked={!!m.safety?.courseInspection}
+            onChange={(e) =>
+              save({ courseInspection: e.target.checked }, "Saved.")
+            }
+          />
+          <span>
+            <b>The feature is inspected</b> before riders use it, on the day.
+          </span>
+        </label>
+        <label className="flex min-h-11 items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            data-testid="setup-safety-insurance"
+            checked={!!m.safety?.insuranceConfirmed}
+            onChange={(e) =>
+              save({ insuranceConfirmed: e.target.checked }, "Saved.")
+            }
+          />
+          <span>
+            <b>Insurance or the resort&apos;s sanction</b> covers the event.
+          </span>
+        </label>
+      </div>
     </Card>
   );
 }

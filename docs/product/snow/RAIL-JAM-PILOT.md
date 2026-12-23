@@ -97,10 +97,12 @@ Demo controls (organizer page): reset to **before / mid-event / finished**, and
    moderation decision (ADR 019).
 3. **No sign-in for judges** in the demo; no payments (M2268 stands: the
    organizer collects).
-4. **Not wired to the M2268 competitions reducer.** The pilot has its own
-   event model; reconciling the two (permission, safety, waiver gates,
-   minors rules) before a _real_ announcement is the next step, and the
-   publish gates in `competitions/rules.ts` still apply to any real event.
+4. **Its own event model, one announcement gate (M2271).** The pilot is not
+   merged into the M2268 competitions reducer, but both now list an event
+   only through `competitions/announce.ts` (permission, safety floor, waiver,
+   judges, fees, sponsors), and public pages print minors by first name
+   under the same rule. Remaining differences (age bands vs birth dates) are
+   named in ADR 031's addendum.
 5. **Real events:** SilverStar's agreement, sponsors, waiver and insurance
    wording, and the date are the resort's and the owner's. Nothing here
    announces or claims any of it.

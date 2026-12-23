@@ -122,7 +122,7 @@ test("organizer → participant: draft, gates, approve, open, register, go live,
   // blank: cannot approve, and says why
   await expect(page.getByTestId("approve")).toBeDisabled();
   await expect(page.getByTestId("checklist")).toContainText(
-    "Give the competition a name",
+    "Give the event a name",
   );
 
   const date = plus(30);

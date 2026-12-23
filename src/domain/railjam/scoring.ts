@@ -375,6 +375,8 @@ export function seasonTable(
   events: readonly { event: RailEvent; log: readonly ScoreEntry[] }[],
   divisionLabel: string,
   counting = 3,
+  /** The printed name; identity stays the full name + sport. */
+  display: (e: RailEvent, r: Rider) => string = (_e, r) => r.name,
 ): SeasonRow[] {
   const per = new Map<string, { name: string; pts: number[] }>();
   for (const { event, log } of events) {
@@ -382,7 +384,10 @@ export function seasonTable(
     const b = boards(event, log).find((x) => x.label === divisionLabel);
     for (const row of b?.rows ?? []) {
       const key = `${row.rider.name.toLowerCase()}|${row.rider.sport}`;
-      const cur = per.get(key) ?? { name: row.rider.name, pts: [] };
+      const cur = per.get(key) ?? {
+        name: display(event, row.rider),
+        pts: [],
+      };
       cur.pts.push(pointsFor(row.rank));
       per.set(key, cur);
     }

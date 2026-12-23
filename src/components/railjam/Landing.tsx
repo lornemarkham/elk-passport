@@ -229,7 +229,11 @@ export function Landing({ eventId }: { eventId: string }) {
         </p>
       </Card>
       <div className="grid gap-5 md:grid-cols-2">
-        <Card title="Coming to watch?" testId="landing-watch">
+        <Card
+          title="Coming to watch?"
+          testId="landing-watch"
+          id="landing-watch"
+        >
           <p className="text-sm">
             <strong data-testid="landing-people">{people}</strong>{" "}
             {people === 1 ? "person says" : "people say"} they&apos;re coming.

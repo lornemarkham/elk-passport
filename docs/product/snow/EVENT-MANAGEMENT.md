@@ -40,13 +40,24 @@ event has no `mgmt` and no gate applies to it. UI: `src/components/railjam/manag
 
 - **Nothing is public until the organizer approves it**: `approveListing` needs
   their name, the resort's permission reference, an approved waiver, and a
-  refund policy and "how to pay" for a paid event. The demonstration can never be listed.
+  refund policy and "how to pay" for a paid event. Since M2271 it also asks
+  the same safety floor as an M2268 competition (one gate,
+  `competitions/announce.ts`): a first-aid or ski-patrol contact (named in
+  Setup → Safety, or a confirmed first-aid volunteer), feature inspection
+  confirmed, insurance or the resort's sanction confirmed, and at least one
+  judge. The demonstration can never be listed.
 - **No payment is taken.** `Payment` is the organizer's ledger. The only
   processor decision (and PROTECTED payments handling) is the owner's.
 - **Nothing is sent.** Reminders are prepared messages, Bcc'd via `mailto:`.
 - **A withdrawal moves nobody** unless `autoPromote` is on.
 - **Check-in is gated** but never stuck: the organizer can let someone through and it is written to the audit trail.
 - Birth date, contact and guardian details are organizer-only and appear on no public page.
+  The spectator page and season table read `publicEvent()`: a minor (under the
+  guardian age, or in a division only for riders under it, such as Groms) is
+  printed by first name only, without hometown (M2271, the M2268 rule).
+- The post-event report counts **riders new to the series** (came to this
+  event and to no earlier event of the same series on this device; matched by
+  name, since events are separate records).
 
 ## Honest limits
 

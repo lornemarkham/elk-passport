@@ -141,18 +141,21 @@ export function Card({
   className = "",
   title,
   testId,
+  id,
   aside,
 }: {
   children: ReactNode;
   className?: string;
   title?: string;
   testId?: string;
+  /** An anchor other pages can link to (`#id`). */
+  id?: string;
   aside?: ReactNode;
 }) {
   return (
     <section
       data-testid={testId}
-      id={testId === "landing-watch" ? "landing-watch" : undefined}
+      id={id}
       className={`rounded-2xl border border-[#d5dde8] bg-white p-4 shadow-sm sm:p-5 ${className}`}
     >
       {title || aside ? (

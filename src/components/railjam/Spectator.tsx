@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { schedule } from "@/domain/railjam/operations";
+import { publicEvent } from "@/domain/railjam/manage";
 import { boards, runScores, runningHeat } from "@/domain/railjam/scoring";
 import {
   brandOf,
@@ -411,7 +412,9 @@ export function Spectator({ eventId }: { eventId: string }) {
         <Loading />
       </Page>
     );
-  const event = eventById(eventId);
+  const found = eventById(eventId);
+  // A public page: minors by first name, no organizer-only fields (M2271).
+  const event = found ? publicEvent(found) : undefined;
   if (!event)
     return (
       <Page nav="spectator">
