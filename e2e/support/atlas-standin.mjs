@@ -6,7 +6,11 @@
 // it: straight line from stated coordinates, or "unknown". It is a stand-in,
 // not Atlas: nothing it says about routing is a real route.
 //
-//   node e2e/support/atlas-standin.mjs [body.json[.gz]] [port]
+//   node e2e/support/atlas-standin.mjs [body.json[.gz]] [port] [--markets]
+//
+// `--markets` adds fictional Denver events dated from today
+// (`markets-fixture.mjs`), for `e2e/markets.spec.ts`; the saved corpus holds
+// no Denver record.
 //
 // Modes are switched at runtime so one server can play every failure:
 //   POST /__mode  {"candidates":"ok|empty|500|slow", "distance":"ok|500",
@@ -21,16 +25,19 @@
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { marketEvents } from "./markets-fixture.mjs";
 
 const [
   file = "docs/product/critic/evidence/atlas-candidates-2026-10-11.json.gz",
   port = "3123",
-] = process.argv.slice(2);
+] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const withMarkets = process.argv.includes("--markets");
 const raw = readFileSync(file);
 const parsed = JSON.parse(
   (file.endsWith(".gz") ? gunzipSync(raw) : raw).toString("utf8"),
 );
-const body = Array.isArray(parsed) ? parsed : parsed.candidates;
+const saved = Array.isArray(parsed) ? parsed : parsed.candidates;
+const body = withMarkets ? [...saved, ...marketEvents()] : saved;
 const byId = new Map(body.map((c) => [c.id, c]));
 
 const modes = {

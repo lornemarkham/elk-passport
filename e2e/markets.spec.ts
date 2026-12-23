@@ -1,12 +1,21 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * **Denver and Utah: what is on, and nothing pretended** (M2209). Against an
- * Atlas stand-in serving the production corpus (`scripts/critic/atlas-mock.mjs`),
- * which holds Denver, Park City and Salt Lake City events and no US places.
+ * **Denver and Utah: what is on, and nothing pretended** (M2209). The two
+ * Denver tests need Atlas to hold Denver events and no US places. The saved
+ * corpus holds none, so they run against the stand-in's own markets fixture
+ * (fictional events dated from the day it starts), and skip without it:
+ *
+ *   node e2e/support/atlas-standin.mjs <corpus> 3126 --markets
+ *   ATLAS_API_URL=http://localhost:3126 npx next start -p 3120
+ *   E2E_PORT=3120 E2E_ATLAS=1 E2E_MARKETS=1 npx playwright test e2e/markets.spec.ts
  */
+const MARKETS = process.env.E2E_MARKETS === "1";
+const NEEDS = "needs the stand-in's Denver fixture (--markets, E2E_MARKETS=1)";
+
 test.describe("markets", () => {
   test("Denver says what is on and what it cannot do yet", async ({ page }) => {
+    test.skip(!MARKETS, NEEDS);
     await page.goto("/markets/denver");
     await expect(
       page.getByRole("heading", { level: 1, name: /What.s on in Denver/ }),
@@ -32,6 +41,7 @@ test.describe("markets", () => {
   test("a visitor near Denver is offered one line; one in BC is not", async ({
     browser,
   }) => {
+    test.skip(!MARKETS, NEEDS);
     const near = await browser.newContext({
       extraHTTPHeaders: {
         "x-vercel-ip-latitude": "39.74",
