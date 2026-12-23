@@ -70,16 +70,47 @@ not endorsed by SilverStar_. Every page is `noindex`.
 Demo controls (organizer page): reset to **before / mid-event / finished**, and
 "other judges score the current rider" (stands in for other phones).
 
-### Suggested 10-minute walk-through
+### Coordinator walk-through (M2283, replaces the M2269 list)
 
-1. `/rail-jam`: the honesty card, then **Run it as the organizer** > Reset: before the event.
-2. Riders & check-in: check in everyone; Heats: build, show the order moves, set
-   panel; Overview: go live; start a heat.
-3. Phone (scan the judge QR from Judges): score a rider; flip airplane mode
-   (or the demo switch), score again, show "saved on this phone", reconnect.
-4. Correct a score with a reason, show the history, then the organizer's audit.
-5. Spectator QR: standings move; show schedule, highlights, sponsors.
-6. Reset: finished: results official, rider profile, achievements, share card, season table.
+The organizer page of the sample event opens with a **Coordinator
+walk-through** card (`components/railjam/Walkthrough.tsx`): eight steps, the
+next one open, each with the one or two taps that do it, every tap the real
+operation. `/rail-jam` leads with "Walk through it as a coordinator · 10 min".
+
+| Step                   | What the coordinator does                                                                                                     | Stand-ins (labelled)                    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 1. Create the event    | **Reset the sample event**: set up from the classic template, closed, nobody registered (`seedDemo("start")`)                 | the sample event itself                 |
+| 2. Open registration   | one tap; until then the rider form refuses                                                                                    |                                         |
+| 3. Register riders     | sign one rider up on the real form (opens beside), then **Add 8 sample riders** (`addSampleRiders`, Open division, adults)    | 8 fictional riders                      |
+| 4. Check in            | Riders tab: Check in everyone; held-back riders get "Let through anyway" on their row; **Edit** and **Withdraw** per rider    |                                         |
+| 5. Heats and run order | Build, move a rider up/down or to another heat                                                                                |                                         |
+| 6. Go live and judge   | start a heat, open **Judge's sheet** in a second tab, score, correct with a reason; **Sample judges finish this heat**; final | sample judges (`finishHeatWithSamples`) |
+| 7. Live leaderboard    | the spectator page, provisional, with "How ties are broken"                                                                   |                                         |
+| 8. Publish and export  | publish with a name, **Download results (CSV)**, **Print view** (`/rail-jam/<id>/results`)                                    |                                         |
+
+Other demo resets (before the event, mid-event, finished) stay in "Sample event
+controls". `?tab=` opens an organizer tab directly. Acceptance:
+`e2e/rail-jam-coordinator.spec.ts` at 375 px (every control ≥ 44 px, no
+sideways scroll); `RJ_SHOTS=1` writes the step pictures to
+`docs/product/snow/verification/screenshots/rail-jam-demo/`.
+
+**Tie-break** (stated in the app by `tieBreakWords`, applied by `boards`):
+finalists above non-finalists; then the round score (best run, or the best two
+added); then the better second run; still level = shared place, shown T.
+
+**Offline:** `public/rail-jam-sw.js` (production builds only, scope
+`/rail-jam`) answers pages and data from cache when the network fails, network
+first otherwise. Scores never pass through it; they are in the browser's
+storage and the judge outbox.
+
+**Entry point (HYPOTHESIS, reversible):** `/rail-jam` is where a coordinator
+starts; `/snow/sesh-wars/competitions` links to it ("Showing this to an event
+coordinator?"). The two event models are not merged. Reverse by removing that
+card and pointing the hub's walk-through button elsewhere.
+
+**For the coordinator:** `/rail-jam/about`, one page on what this is and what
+it isn't yet (one device, no accounts, no money, no messages, no video
+hosting; what a shared event server would add).
 
 ## Honest limits (read before promising anything)
 

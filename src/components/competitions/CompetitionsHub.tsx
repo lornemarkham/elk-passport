@@ -93,6 +93,19 @@ export function CompetitionsHub({
         </div>
       </header>
 
+      {/* M2283 (HYPOTHESIS, reversible): /rail-jam is the coordinator entry
+          point for the SilverStar pilot demo; this platform links to it. */}
+      <Card testId="coordinator-door">
+        <p className="text-sm">
+          <strong>Showing this to an event coordinator?</strong> Start at the{" "}
+          <Link href="/rail-jam" className="font-bold underline">
+            Rail Jam pilot
+          </Link>
+          : a sample SilverStar event you can walk through on a phone in about
+          ten minutes, from registration to published results.
+        </p>
+      </Card>
+
       <EventsBand resortId={mountain || "silverstar"} />
 
       <Card testId="honesty">

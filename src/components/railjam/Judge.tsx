@@ -71,7 +71,7 @@ export function JudgePicker({ eventId }: { eventId: string }) {
               <Card>
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+                    <p className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
                       Judge
                     </p>
                     <p className="text-lg font-black">{j.name}</p>
@@ -120,7 +120,7 @@ function MarkRow({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-extrabold">{c.label}</p>
-          <p className="text-xs text-[#14202e]/60">{c.hint}</p>
+          <p className="text-xs text-[#14202e]/80">{c.hint}</p>
         </div>
         <p
           data-testid={`mark-${c.id}-value`}
@@ -267,7 +267,7 @@ function Scorer({
       ) : null}
       <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-3 border-t border-[#d5dde8] bg-white/95 px-4 py-3 backdrop-blur">
         <div>
-          <p className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+          <p className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
             Run total
           </p>
           <p
@@ -295,7 +295,7 @@ function Scorer({
         <div>
           <button
             type="button"
-            className="text-sm font-bold underline"
+            className="inline-flex min-h-11 items-center text-sm font-bold underline"
             onClick={() => setShowHist((s) => !s)}
           >
             {showHist ? "Hide" : "Show"} history for this run
@@ -328,7 +328,7 @@ export function History({ entries }: { entries: ScoreEntry[] }) {
             </span>
           )}
           {s.reason ? (
-            <span className="block text-xs text-[#14202e]/70">
+            <span className="block text-xs text-[#14202e]/80">
               Reason: {s.reason}
             </span>
           ) : null}
@@ -404,7 +404,7 @@ export function JudgeScoring({
     <Page event={event} nav="judge">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+          <p className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
             Judge
           </p>
           <h1
@@ -432,7 +432,7 @@ export function JudgeScoring({
       <Say ok={notice} />
       {heat && cur ? (
         <>
-          <p data-testid="judge-panel" className="text-xs text-[#14202e]/60">
+          <p data-testid="judge-panel" className="text-xs text-[#14202e]/80">
             Panel progress for this run: {panelDone} of {heat.judgeIds.length}{" "}
             judges
             {pick
@@ -457,7 +457,7 @@ export function JudgeScoring({
           />
           {pick ? (
             <button
-              className="text-sm font-bold underline"
+              className="inline-flex min-h-11 items-center text-sm font-bold underline"
               onClick={() => setPick(null)}
             >
               Back to the rider on the feature
@@ -480,7 +480,7 @@ export function JudgeScoring({
         aside={<Chip>{mine.length}</Chip>}
       >
         {mine.length === 0 ? (
-          <p className="text-sm text-[#14202e]/70">
+          <p className="text-sm text-[#14202e]/80">
             Nothing scored on this phone yet.
           </p>
         ) : (
@@ -499,7 +499,7 @@ export function JudgeScoring({
                     <p className="truncate font-bold">
                       #{r?.bib} {r?.name} · run {s.run}
                     </p>
-                    <p className="text-xs text-[#14202e]/60">
+                    <p className="text-xs text-[#14202e]/80">
                       {h?.name} ·{" "}
                       {pending.has(s.opId) ? "waiting to send" : "sent"}
                       {n > 1 ? ` · corrected ${n - 1}×` : ""}
@@ -530,7 +530,10 @@ export function JudgeScoring({
         )}
       </Card>
       <p className="text-center text-sm">
-        <Link href={`${rjBase}/${event.id}/judge`} className="underline">
+        <Link
+          href={`${rjBase}/${event.id}/judge`}
+          className="inline-flex min-h-11 items-center underline"
+        >
           All judges
         </Link>
       </p>

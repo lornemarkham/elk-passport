@@ -197,7 +197,7 @@ export function Landing({ eventId }: { eventId: string }) {
               className="rounded-xl border border-[#d5dde8] bg-white p-3"
             >
               <p className="font-extrabold">{d.label}</p>
-              <p className="text-xs text-[#14202e]/65">
+              <p className="text-xs text-[#14202e]/80">
                 {ageBandWords(d)}
                 {d.skill ? ` · ${d.skill}` : ""} · ski or snowboard
               </p>
@@ -266,7 +266,7 @@ export function Landing({ eventId }: { eventId: string }) {
               I&apos;m coming to watch
             </Btn>
           </div>
-          <p className="mt-2 text-xs text-[#14202e]/60">
+          <p className="mt-2 text-xs text-[#14202e]/80">
             We keep a first name and a headcount, nothing else. Spectators watch
             free; the live page is on your phone.
           </p>
@@ -319,7 +319,7 @@ export function Landing({ eventId }: { eventId: string }) {
               <li key={s.id}>
                 <strong>{s.name}</strong>{" "}
                 {!s.confirmed ? <Chip tone="warn">placeholder</Chip> : null}
-                <span className="text-[#14202e]/65"> · {s.line}</span>
+                <span className="text-[#14202e]/80"> · {s.line}</span>
               </li>
             ))}
           </ul>

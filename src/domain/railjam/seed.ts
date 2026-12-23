@@ -14,6 +14,7 @@ import {
   addVolunteer,
   approveWaiver,
   manage,
+  mgmtOf,
   markReminderSent,
   recordPayment,
   register,
@@ -50,6 +51,8 @@ import {
 export const DEMO_ID = "silverstar-demo";
 export const DEMO_PREVIOUS_ID = "silverstar-demo-1";
 export const DEMO_SERIES = "silverstar-rail-series-2026-27";
+/** M2283: the sample event names itself a demo in its title, not only in the banner. */
+export const DEMO_TITLE = "SilverStar Rail Jam — demo";
 
 const ROSTER: {
   n: string;
@@ -430,7 +433,7 @@ function registered(
   title: string,
   riders: typeof ROSTER,
   salt: string,
-  status: "registration",
+  status: "registration" | "setup",
   stage: DemoStage | "previous" = "finished",
 ): RailEvent {
   let e = must(
@@ -562,6 +565,10 @@ function registered(
       delivered: false,
     })),
   };
+  // registration opens before anyone signs up (M2283: the sample event in
+  // setup turns riders away, like a real one)
+  if (status === "registration")
+    e = must(setStatus(e, "registration", iso(-501)));
   const reg = (
     n: string,
     s: Sport,
@@ -685,7 +692,7 @@ export function seedPrevious(at?: number): Built {
   const roster = ROSTER.filter((_, i) => i % 2 === 0 || i > 16);
   let e = registered(
     DEMO_PREVIOUS_ID,
-    "SilverStar Rail Jam #1: Demonstration",
+    "SilverStar Rail Jam #1 — demo",
     roster,
     "p",
     "registration",
@@ -750,10 +757,14 @@ function afterEvent(e: RailEvent): RailEvent {
 /** The main demonstration, at one of three moments. */
 export function seedDemo(stage: DemoStage, at?: number): Built {
   base = at ?? DEFAULT_BASE;
+  if (stage === "start") {
+    const e = registered(DEMO_ID, DEMO_TITLE, [], "m", "setup", "start");
+    return { event: e, log: [] };
+  }
   if (stage === "before") {
     const e = registered(
       DEMO_ID,
-      "SilverStar Rail Jam: Demonstration",
+      DEMO_TITLE,
       ROSTER,
       "m",
       "registration",
@@ -763,14 +774,7 @@ export function seedDemo(stage: DemoStage, at?: number): Built {
   }
   let b: Built = {
     event: liveEvent(
-      registered(
-        DEMO_ID,
-        "SilverStar Rail Jam: Demonstration",
-        ROSTER,
-        "m",
-        "registration",
-        stage,
-      ),
+      registered(DEMO_ID, DEMO_TITLE, ROSTER, "m", "registration", stage),
       stage === "live" ? 2 : 0,
     ),
     log: [],
@@ -802,4 +806,127 @@ export function seedDemo(stage: DemoStage, at?: number): Built {
       ),
     ),
   };
+}
+
+// ------------------------------------------------ walk-through helpers (M2283)
+
+/**
+ * Eight fictional Open-division riders for the coordinator walk-through, all
+ * adults with the waiver signed and the fee recorded, so registering,
+ * checking in and building heats each take one tap. Registered through the
+ * real `register` operation, so registration has to be open first.
+ */
+const SAMPLE_RIDERS: { n: string; s: Sport; town: string }[] = [
+  { n: "Aspen Lowry", s: "snowboard", town: "Vernon" },
+  { n: "Remy Castellane", s: "ski", town: "Armstrong" },
+  { n: "Kit Okafor", s: "snowboard", town: "Lumby" },
+  { n: "Noor Halvorsen", s: "ski", town: "Coldstream" },
+  { n: "Ezra Tamblyn", s: "snowboard", town: "Enderby" },
+  { n: "Wynn Delacroix", s: "ski", town: "Vernon" },
+  { n: "Sol Brightwater", s: "snowboard", town: "Salmon Arm" },
+  { n: "Ira Quennell", s: "ski", town: "Kelowna" },
+];
+
+export function addSampleRiders(e: RailEvent, nowMs: number): Out {
+  if (!e.demo)
+    return { ok: false, error: "Sample riders are for the demo event only." };
+  if (e.status === "setup")
+    return { ok: false, error: "Open registration first (step 2)." };
+  const division = e.divisions.find((d) => d.id === "open") ?? e.divisions[0];
+  if (!division) return { ok: false, error: "Add a division first." };
+  const fresh = SAMPLE_RIDERS.filter(
+    (x) => !e.riders.some((r) => r.name === x.n),
+  );
+  if (fresh.length === 0)
+    return { ok: false, error: "The sample riders are already registered." };
+  let x = e;
+  const at = (i: number) => new Date(nowMs + i * 1000).toISOString();
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  for (const [i, r] of fresh.entries()) {
+    const id = `sample-${first(r.n)}`;
+    const out = register(
+      x,
+      {
+        name: r.n,
+        sport: r.s,
+        divisionId: division.id,
+        birthDate: birthFor(21 + ((i * 3) % 12)),
+        hometown: r.town,
+        bio: "Fictional. A sample rider for the walk-through.",
+        contact: `${first(r.n)}@demo.invalid`,
+        signedName: r.n,
+        demo: true,
+      },
+      id,
+      at(i),
+      { today, desk: true },
+    );
+    if (!out.ok) return out;
+    x = out.event;
+    if (x.riders.find((y) => y.id === id)?.status === "waitlisted") continue;
+    if (mgmtFee(x) > 0) {
+      const paid = recordPayment(x, id, { note: "E-transfer (demo)" }, at(i));
+      if (paid.ok) x = paid.event;
+    }
+  }
+  return { ok: true, event: x };
+}
+
+const mgmtFee = (e: RailEvent) => mgmtOf(e).fee.cents;
+
+/**
+ * The sample judges finish the running heat: every judge who hasn't scored
+ * the rider on the feature does, then the heat steps on, until it is done.
+ * Stands in for four phones at the bottom of the rail; labelled as such.
+ */
+export function finishHeatWithSamples(
+  b: Built,
+  nowMs: number,
+  salt: string,
+): { ok: true; built: Built } | { ok: false; error: string } {
+  let cur = b;
+  const h0 = cur.event.heats.find((h) => h.status === "running");
+  if (!h0) return { ok: false, error: "No heat is running. Start one first." };
+  let i = 0;
+  for (let guard = 0; guard < 200; guard++) {
+    const h = cur.event.heats.find((x) => x.id === h0.id)!;
+    if (h.status !== "running") break;
+    const riderId = h.riderIds[h.pos]!;
+    const rider = cur.event.riders.find((r) => r.id === riderId)!;
+    const log = [...cur.log];
+    for (const jid of h.judgeIds) {
+      if (
+        log.some(
+          (s) =>
+            s.heatId === h.id &&
+            s.riderId === riderId &&
+            s.run === h.run &&
+            s.judgeId === jid,
+        )
+      )
+        continue;
+      const judge = cur.event.judges.find((j) => j.id === jid);
+      if (!judge) continue;
+      const m = makeEntry(cur.event, {
+        opId: `sample-${salt}-${h.id}-${riderId}-${h.run}-${jid}`,
+        heatId: h.id,
+        riderId,
+        run: h.run,
+        judgeId: jid,
+        marks: marksFor(cur.event, rider.name, h.run, judge.name, salt),
+        at: new Date(nowMs + i++ * 100).toISOString(),
+        deviceId: "sample-judges",
+      });
+      if (!m.ok) return { ok: false, error: m.error };
+      log.push(m.entry);
+    }
+    const adv = advance(
+      cur.event,
+      h.id,
+      new Date(nowMs + i * 100).toISOString(),
+    );
+    if (!adv.ok) return { ok: false, error: adv.error };
+    cur = { event: adv.event, log };
+  }
+  return { ok: true, built: cur };
 }

@@ -394,7 +394,7 @@ function DivisionsCard({ event, run }: P) {
                 ))}
               </select>
             </Field>
-            <p className="self-end pb-3 text-xs text-[#14202e]/60">
+            <p className="self-end pb-3 text-xs text-[#14202e]/80">
               {ageBandWords({
                 id: d.id,
                 label: d.label,
@@ -607,7 +607,7 @@ function WaiverCard({ event, run }: P) {
         )
       }
     >
-      <p className="mb-2 text-xs text-[#14202e]/70">
+      <p className="mb-2 text-xs text-[#14202e]/80">
         Version {w.version}. Riders sign the version that is approved. Changing
         the text clears the approval.
       </p>
@@ -651,7 +651,7 @@ function WaiverCard({ event, run }: P) {
           Approve this waiver
         </Btn>
       </div>
-      <p className="mt-2 text-xs text-[#14202e]/60">
+      <p className="mt-2 text-xs text-[#14202e]/80">
         Save the text first if you edited it, then approve.
       </p>
     </Card>

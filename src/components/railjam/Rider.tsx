@@ -409,7 +409,7 @@ function ManagedRegister({
                 <legend className="px-1 text-sm font-black">
                   Parent or guardian (riders under {m.minorAge})
                 </legend>
-                <p className="text-xs text-[#14202e]/70">
+                <p className="text-xs text-[#14202e]/80">
                   The guardian&apos;s contact is where reminders go.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -595,7 +595,7 @@ function Clips({ event, riderId }: { event: RailEvent; riderId: string }) {
   return (
     <Card title="Video highlights" testId="rj-rider-highlights">
       {mine.length + local.length === 0 ? (
-        <p className="text-sm text-[#14202e]/70">
+        <p className="text-sm text-[#14202e]/80">
           No highlights yet. The organizer adds clips here as they come in, or
           you can play one from your phone below.
         </p>
@@ -632,7 +632,7 @@ function Clips({ event, riderId }: { event: RailEvent; riderId: string }) {
               className="w-full rounded-xl bg-black"
             />
             <p className="mt-1 text-sm font-bold">{c.name}</p>
-            <p className="text-xs text-[#14202e]/60">
+            <p className="text-xs text-[#14202e]/80">
               Plays from your phone only. The organizer links it publicly.
             </p>
           </li>
@@ -730,7 +730,7 @@ export function RiderProfile({
           >
             {rider.name}
           </h1>
-          <p className="text-sm text-[#14202e]/70">
+          <p className="text-sm text-[#14202e]/80">
             {sportWord(rider.sport)} · {divLabel}
             {rider.hometown ? ` · ${rider.hometown}` : ""}
           </p>
@@ -762,7 +762,7 @@ export function RiderProfile({
               </p>
               <Link
                 href={`${rjBase}/${event.id}/checkin`}
-                className="mt-2 inline-block text-sm font-bold underline"
+                className="mt-2 inline-flex min-h-11 items-center text-sm font-bold underline"
               >
                 Check in on your phone
               </Link>
@@ -819,7 +819,7 @@ export function RiderProfile({
               <p className="text-sm font-black" style={{ color: TONE[a.tone] }}>
                 {a.title}
               </p>
-              <p className="text-xs text-[#14202e]/70">{a.detail}</p>
+              <p className="text-xs text-[#14202e]/80">{a.detail}</p>
             </li>
           ))}
         </ul>
@@ -840,7 +840,7 @@ export function RiderProfile({
               </p>
             ))
           ) : (
-            <p className="text-sm text-[#14202e]/70">
+            <p className="text-sm text-[#14202e]/80">
               Heats are posted after check-in. First ride is at{" "}
               {event.startTime}. Check in at the desk and your heat appears
               here.
@@ -860,7 +860,7 @@ export function RiderProfile({
               in {divLabel} · score <strong>{fmt(row.score)}</strong>
             </p>
           ) : (
-            <p className="text-sm text-[#14202e]/70">No scored runs yet.</p>
+            <p className="text-sm text-[#14202e]/80">No scored runs yet.</p>
           )}
           <ul className="mt-2 text-sm">
             {rs.map((r) => (

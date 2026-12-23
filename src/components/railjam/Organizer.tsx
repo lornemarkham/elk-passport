@@ -29,6 +29,7 @@ import {
 } from "@/domain/railjam/operations";
 import {
   boards,
+  tieBreakWords,
   corrections,
   currentScores,
   runScores,
@@ -55,6 +56,7 @@ import {
 } from "./kit";
 import { History } from "./Judge";
 import { newId, useRailJam } from "./store";
+import { Walkthrough } from "./Walkthrough";
 import { DashboardTab } from "./manage/Dashboard";
 import { SetupTab } from "./manage/Setup";
 import { PeopleTab } from "./manage/People";
@@ -84,10 +86,42 @@ function download(name: string, text: string) {
 }
 const csvCell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 
-export function Organizer({ eventId }: { eventId: string }) {
+const TAB_IDS: readonly Tab[] = [
+  "dashboard",
+  "setup",
+  "overview",
+  "riders",
+  "judges",
+  "messages",
+  "heats",
+  "results",
+  "extras",
+  "report",
+];
+
+export function Organizer({
+  eventId,
+  initialTab,
+}: {
+  eventId: string;
+  /** `?tab=` so a walk-through step or a printed sheet can link straight in. */
+  initialTab?: string;
+}) {
   const rj = useRailJam();
   const { ready, eventById, logOf, update } = rj;
-  const [tab, setTab] = useState<Tab>("dashboard");
+  const [tab, setTab] = useState<Tab>(
+    TAB_IDS.includes(initialTab as Tab) ? (initialTab as Tab) : "dashboard",
+  );
+  const goTab = (t: Tab) => {
+    setTab(t);
+    setMsg({});
+    if (typeof document !== "undefined")
+      requestAnimationFrame(() =>
+        document
+          .getElementById("rj-org-tabs")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+  };
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>({});
   if (!ready)
     return (
@@ -114,7 +148,7 @@ export function Organizer({ eventId }: { eventId: string }) {
     <Page event={event} nav="organizer" wide>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+          <p className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
             Organizer · {dateWords(event.date)}
             {event.demo ? " (demonstration date)" : ""}
           </p>
@@ -143,7 +177,11 @@ export function Organizer({ eventId }: { eventId: string }) {
           Open the public page
         </Btn>
       </div>
+      {event.demo ? (
+        <Walkthrough event={event} log={log} run={run} go={goTab} />
+      ) : null}
       {event.demo ? <DemoBar eventId={eventId} /> : null}
+      <div id="rj-org-tabs" className="scroll-mt-16" />
       <Tabs
         label="Organizer sections"
         value={tab}
@@ -166,7 +204,7 @@ export function Organizer({ eventId }: { eventId: string }) {
       />
       <Say error={msg.error} ok={msg.ok} />
       {tab === "dashboard" ? (
-        <DashboardTab event={event} run={run} log={log} go={(t) => setTab(t)} />
+        <DashboardTab event={event} run={run} log={log} go={(t) => goTab(t)} />
       ) : null}
       {tab === "setup" ? <SetupTab event={event} run={run} log={log} /> : null}
       {tab === "messages" ? (
@@ -207,8 +245,8 @@ function DemoBar({ eventId }: { eventId: string }) {
       className="space-y-2 rounded-2xl border border-dashed border-[#b9c4d3] bg-white p-3 text-sm"
     >
       <p className="font-extrabold">
-        Demo controls{" "}
-        <span className="font-normal text-[#14202e]/60">
+        Sample event controls{" "}
+        <span className="font-normal text-[#14202e]/80">
           (not part of a real event)
         </span>
       </p>
@@ -227,6 +265,18 @@ function DemoBar({ eventId }: { eventId: string }) {
           }}
         >
           Other judges score the current rider
+        </Btn>
+        <Btn
+          small
+          kind="ghost"
+          testId="demo-reset-start"
+          onClick={() => {
+            setOffline(false);
+            resetDemo("start");
+            setSay("Reset: set up, registration closed, nobody registered.");
+          }}
+        >
+          Reset: start from scratch
         </Btn>
         <Btn
           small
@@ -270,7 +320,7 @@ function DemoBar({ eventId }: { eventId: string }) {
           {say}
         </p>
       ) : (
-        <p className="text-xs text-[#14202e]/60">
+        <p className="text-xs text-[#14202e]/80">
           The demo keeps everything on this device. Judge phones on other
           devices would need the shared event server (see limitations).
         </p>
@@ -318,7 +368,7 @@ function Overview({ event, run }: { event: RailEvent; run: Run }) {
                 >
                   {done ? "✓" : ""}
                 </span>
-                <span className={done ? "" : "text-[#14202e]/70"}>{l}</span>
+                <span className={done ? "" : "text-[#14202e]/80"}>{l}</span>
               </li>
             ))}
           </ol>
@@ -470,7 +520,7 @@ function Overview({ event, run }: { event: RailEvent; run: Run }) {
               Save as my template
             </Btn>
           </div>
-          <p className="mt-2 text-xs text-[#14202e]/60">
+          <p className="mt-2 text-xs text-[#14202e]/80">
             Format: {event.divisions.map((x) => x.label).join(" · ")} ·{" "}
             {event.runs} runs,{" "}
             {event.scoring === "best-run"
@@ -494,7 +544,7 @@ function Overview({ event, run }: { event: RailEvent; run: Run }) {
               label="Register"
             />
           </div>
-          <p className="mt-3 text-xs text-[#14202e]/65">
+          <p className="mt-3 text-xs text-[#14202e]/80">
             Print these for the base area. Both open in any phone browser:
             nothing to install.
           </p>
@@ -515,7 +565,7 @@ function CriteriaEditor({ event, run }: { event: RailEvent; run: Run }) {
     setCs(cs.map((c, j) => (j === i ? { ...c, ...p } : c)));
   return (
     <Card title="Judging criteria" testId="org-criteria">
-      <p className="mb-3 text-sm text-[#14202e]/70">
+      <p className="mb-3 text-sm text-[#14202e]/80">
         Each judge marks every criterion from 0 to 10. A run&apos;s total is the
         weighted average, so a higher weight counts for more.{" "}
         {locked ? "Locked: scoring has started." : ""}
@@ -622,7 +672,7 @@ function JudgesTab({ event, run }: { event: RailEvent; run: Run }) {
             </li>
           ))}
           {event.judges.length === 0 ? (
-            <li className="py-2 text-sm text-[#14202e]/70">No judges yet.</li>
+            <li className="py-2 text-sm text-[#14202e]/80">No judges yet.</li>
           ) : null}
         </ul>
         <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -652,7 +702,7 @@ function JudgesTab({ event, run }: { event: RailEvent; run: Run }) {
             Add judge
           </Btn>
         </div>
-        <p className="mt-2 text-xs text-[#14202e]/60">
+        <p className="mt-2 text-xs text-[#14202e]/80">
           With five or more judges the highest and lowest marks on a run are
           dropped. Assign judges to individual heats under Heats & order.
         </p>
@@ -676,7 +726,7 @@ function HeatsTab({
   run: Run;
   heatNow: boolean;
 }) {
-  const { otherJudgesScore, logOf } = useRailJam();
+  const { otherJudgesScore, finishHeat, logOf } = useRailJam();
   const log = logOf(event.id);
   const sched = schedule(event);
   const rs = runScores(event, log);
@@ -701,6 +751,7 @@ function HeatsTab({
             );
           })()}
           onOther={() => otherJudgesScore(event.id)}
+          onFinish={() => finishHeat(event.id)}
         />
       ) : null}
       <Card title="Build the heats" testId="org-build">
@@ -818,10 +869,10 @@ function HeatsTab({
                       key={rid}
                       className={`flex flex-wrap items-center gap-2 rounded-lg px-2 py-1 text-sm ${ridingNow ? "bg-[#fff5f4] font-bold" : ""}`}
                     >
-                      <span className="w-6 text-[#14202e]/50">{k + 1}</span>
+                      <span className="w-6 text-[#14202e]/80">{k + 1}</span>
                       <span className="min-w-0 flex-1 truncate">
                         #{r.bib} {r.name}{" "}
-                        <span className="text-xs text-[#14202e]/60">
+                        <span className="text-xs text-[#14202e]/80">
                           {sportWord(r.sport)}
                         </span>
                       </span>
@@ -848,7 +899,7 @@ function HeatsTab({
                           {others.length ? (
                             <select
                               aria-label={`Move ${r.name} to another heat`}
-                              className="min-h-9 rounded-lg border border-[#b9c4d3] px-2 text-xs"
+                              className="min-h-11 rounded-lg border border-[#b9c4d3] px-2 text-xs"
                               value=""
                               onChange={(e) =>
                                 e.target.value &&
@@ -875,14 +926,14 @@ function HeatsTab({
               </ol>
               {heat.status === "scheduled" && event.judges.length > 1 ? (
                 <fieldset className="mt-3 border-t border-[#e7ecf3] pt-2">
-                  <legend className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+                  <legend className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
                     Panel
                   </legend>
                   <div className="flex flex-wrap gap-3 text-sm">
                     {event.judges.map((j) => (
                       <label
                         key={j.id}
-                        className="flex min-h-9 items-center gap-1.5"
+                        className="flex min-h-11 items-center gap-1.5"
                       >
                         <input
                           type="checkbox"
@@ -925,12 +976,14 @@ function RunControl({
   run,
   scored,
   onOther,
+  onFinish,
 }: {
   event: RailEvent;
   heatId: string;
   run: Run;
   scored: number;
   onOther: () => void;
+  onFinish?: () => void;
 }) {
   const heat = event.heats.find((h) => h.id === heatId)!;
   const rider = event.riders.find((r) => r.id === heat.riderIds[heat.pos])!;
@@ -949,7 +1002,7 @@ function RunControl({
       >
         #{rider.bib} {rider.name}
       </p>
-      <p className="text-sm text-[#14202e]/70">
+      <p className="text-sm text-[#14202e]/80">
         Judges scored: <strong data-testid="org-judged">{scored}</strong> of{" "}
         {heat.judgeIds.length}
         {scored < heat.judgeIds.length ? " · waiting" : " · all in"}
@@ -969,9 +1022,14 @@ function RunControl({
             Demo: other judges score
           </Btn>
         ) : null}
+        {event.demo && onFinish ? (
+          <Btn kind="ghost" testId="org-finish-heat" onClick={onFinish}>
+            Demo: sample judges finish this heat
+          </Btn>
+        ) : null}
       </div>
       {scored < heat.judgeIds.length ? (
-        <p className="mt-2 text-xs text-[#14202e]/60">
+        <p className="mt-2 text-xs text-[#14202e]/80">
           You can move on before every judge is in: a score sent late (for
           example from a phone that was offline) still lands on the right run.
         </p>
@@ -1086,7 +1144,7 @@ function ResultsTab({
                   </li>
                 ))
               ) : (
-                <li className="text-[#14202e]/60">No scores yet.</li>
+                <li className="text-[#14202e]/80">No scores yet.</li>
               )}
             </ol>
           </div>
@@ -1121,6 +1179,20 @@ function ResultsTab({
         >
           Download results (CSV)
         </Btn>
+        <Btn
+          small
+          kind="ghost"
+          testId="org-results-sheet"
+          href={`${rjBase}/${event.id}/results`}
+        >
+          Print view
+        </Btn>
+        <p
+          data-testid="org-tiebreak"
+          className="mt-3 text-xs text-[#14202e]/80"
+        >
+          <strong>Tie-break:</strong> {tieBreakWords(event)}
+        </p>
       </Card>
       <Card
         title="Score corrections and audit"
@@ -1131,7 +1203,7 @@ function ResultsTab({
           </Chip>
         }
       >
-        <p className="mb-2 text-sm text-[#14202e]/70">
+        <p className="mb-2 text-sm text-[#14202e]/80">
           Nothing a judge enters is overwritten. A correction is a new entry
           that names the one it replaces and why, so the whole history stays.
         </p>
@@ -1159,7 +1231,7 @@ function ResultsTab({
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-[#14202e]/60">
+        <p className="mt-3 text-xs text-[#14202e]/80">
           {currentScores(log).length} current judge marks on record,{" "}
           {log.length} entries including replaced ones. A judge makes a
           correction from their own sheet.
@@ -1260,7 +1332,7 @@ function ExtrasTab({ event, run }: { event: RailEvent; run: Run }) {
               Add
             </Btn>
           </div>
-          <p className="mt-2 text-xs text-[#14202e]/60">
+          <p className="mt-2 text-xs text-[#14202e]/80">
             A sponsor shows as a placeholder until they have agreed to be named.
             Nobody is credited without it.
           </p>
@@ -1308,7 +1380,7 @@ function ExtrasTab({ event, run }: { event: RailEvent; run: Run }) {
               Add
             </Btn>
           </div>
-          <p className="mt-2 text-xs text-[#14202e]/60">
+          <p className="mt-2 text-xs text-[#14202e]/80">
             Clips are linked, not hosted: the pilot stores a link to wherever
             the video already lives. {event.highlights.length} highlight
             {event.highlights.length === 1 ? "" : "s"} so far.
@@ -1326,7 +1398,7 @@ function ExtrasTab({ event, run }: { event: RailEvent; run: Run }) {
             .slice(0, 60)
             .map((a, i) => (
               <li key={i} className="flex gap-2">
-                <span className="shrink-0 text-xs text-[#14202e]/50 tabular-nums">
+                <span className="shrink-0 text-xs text-[#14202e]/80 tabular-nums">
                   {new Date(a.at).toLocaleTimeString("en-CA", {
                     hour: "2-digit",
                     minute: "2-digit",

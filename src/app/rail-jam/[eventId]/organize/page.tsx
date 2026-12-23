@@ -8,9 +8,17 @@ export const metadata: Metadata = {
 
 export default async function Org({
   params,
+  searchParams,
 }: {
   params: Promise<{ eventId: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { eventId } = await params;
-  return <Organizer eventId={eventId} />;
+  const { tab } = await searchParams;
+  return (
+    <Organizer
+      eventId={eventId}
+      initialTab={typeof tab === "string" ? tab : undefined}
+    />
+  );
 }

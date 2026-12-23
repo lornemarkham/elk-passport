@@ -46,7 +46,7 @@ export function MessagesTab({ event, run }: TabProps) {
             {r.sent ? "sent" : r.due ? "due now" : `from ${r.when}`}
           </Chip>
         </div>
-        <p className="text-xs text-[#14202e]/70">
+        <p className="text-xs text-[#14202e]/80">
           {r.audience} · {r.recipients.length} with a contact
           {r.recipients.length === 0
             ? ". Nobody to send to right now (no contact on file, or nobody in this group)."

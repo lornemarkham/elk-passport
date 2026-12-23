@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { schedule } from "@/domain/railjam/operations";
 import { publicEvent } from "@/domain/railjam/manage";
-import { boards, runScores, runningHeat } from "@/domain/railjam/scoring";
+import {
+  tieBreakWords,
+  boards,
+  runScores,
+  runningHeat,
+} from "@/domain/railjam/scoring";
 import {
   brandOf,
   type RailEvent,
@@ -41,7 +46,7 @@ export function SponsorStrip({ event }: { event: RailEvent }) {
               {s.confirmed ? s.tier : `${s.tier} · placeholder`}
             </Chip>
             <p className="mt-1 font-bold">{s.name}</p>
-            <p className="text-xs text-[#14202e]/70">{s.line}</p>
+            <p className="text-xs text-[#14202e]/80">{s.line}</p>
           </li>
         ))}
       </ul>
@@ -56,7 +61,7 @@ function NowRiding({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
     const next = sched.find((s) => s.heat.status === "scheduled");
     return (
       <Card testId="rj-now">
-        <p className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+        <p className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
           {event.resultsPublished ? "Event finished" : "Between heats"}
         </p>
         <p className="text-xl font-extrabold">
@@ -98,7 +103,7 @@ function NowRiding({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
       </div>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+          <p className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
             On the rail
           </p>
           <Link
@@ -108,14 +113,14 @@ function NowRiding({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
           >
             #{rider.bib} {rider.name}
           </Link>
-          <p className="text-sm text-[#14202e]/70">
+          <p className="text-sm text-[#14202e]/80">
             {sportWord(rider.sport)} ·{" "}
             {event.divisions.find((d) => d.id === rider.divisionId)?.label}
             {rider.hometown ? ` · ${rider.hometown}` : ""}
           </p>
         </div>
         <div className="text-right" data-testid="rj-now-score">
-          <p className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+          <p className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
             Judges {mine?.judged ?? 0}/{heat.judgeIds.length}
           </p>
           <p
@@ -124,7 +129,7 @@ function NowRiding({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
           >
             {mine ? fmt(mine.score) : "—"}
           </p>
-          <p className="text-xs text-[#14202e]/60">
+          <p className="text-xs text-[#14202e]/80">
             {mine && !mine.complete
               ? "scores coming in"
               : mine
@@ -156,7 +161,10 @@ function NowRiding({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
 
 function Standings({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
   const bs = boards(event, log);
-  const [div, setDiv] = useState(bs[0]?.divisionId ?? "");
+  // open on a division with scores, so a walk-through in one division shows it
+  const [div, setDiv] = useState(
+    (bs.find((x) => x.rows.length > 0) ?? bs[0])?.divisionId ?? "",
+  );
   const b = bs.find((x) => x.divisionId === div) ?? bs[0];
   if (!b) return null;
   const shown = event.runs;
@@ -166,7 +174,7 @@ function Standings({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
         <Chip tone={event.resultsPublished ? "ok" : "warn"}>
           {event.resultsPublished ? "Official results" : "Live · provisional"}
         </Chip>
-        <span className="text-xs text-[#14202e]/60">
+        <span className="text-xs text-[#14202e]/80">
           {event.scoring === "best-run"
             ? "Best run counts"
             : "Best two runs added"}{" "}
@@ -185,7 +193,7 @@ function Standings({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
             aria-selected={x.divisionId === b.divisionId}
             data-testid={`div-${x.divisionId}`}
             onClick={() => setDiv(x.divisionId)}
-            className={`min-h-10 rounded-full border px-4 text-sm font-bold ${x.divisionId === b.divisionId ? "border-transparent text-white" : "border-[#b9c4d3] bg-white"}`}
+            className={`min-h-11 rounded-full border px-4 text-sm font-bold ${x.divisionId === b.divisionId ? "border-transparent text-white" : "border-[#b9c4d3] bg-white"}`}
             style={
               x.divisionId === b.divisionId
                 ? { background: "var(--rj-accent)" }
@@ -216,7 +224,7 @@ function Standings({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
               className="flex items-center gap-3 bg-white px-3 py-2.5"
             >
               <span
-                className={`w-9 text-center text-lg font-black tabular-nums ${r.rank <= 3 ? "" : "text-[#14202e]/50"}`}
+                className={`w-9 text-center text-lg font-black tabular-nums ${r.rank <= 3 ? "" : "text-[#14202e]/80"}`}
                 style={r.rank === 1 ? { color: "var(--rj-accent)" } : undefined}
               >
                 {r.tied ? "T" : ""}
@@ -225,11 +233,11 @@ function Standings({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
               <div className="min-w-0 flex-1">
                 <Link
                   href={`${rjBase}/${event.id}/rider/${r.rider.id}`}
-                  className="block truncate font-bold underline-offset-2 hover:underline"
+                  className="flex min-h-11 items-center truncate font-bold underline-offset-2 hover:underline"
                 >
                   #{r.rider.bib} {r.rider.name}
                 </Link>
-                <p className="text-xs text-[#14202e]/60">
+                <p className="text-xs text-[#14202e]/80">
                   {sportWord(r.rider.sport)} ·{" "}
                   {r.round === "final" ? "Final" : "Qualifying"} · runs{" "}
                   {Array.from({ length: shown }, (_, i) =>
@@ -245,10 +253,16 @@ function Standings({ event, log }: { event: RailEvent; log: ScoreEntry[] }) {
         </ol>
       )}
       {b.waiting.length ? (
-        <p className="text-xs text-[#14202e]/60">
+        <p className="text-xs text-[#14202e]/80">
           Still to ride: {b.waiting.map((r) => r.name).join(", ")}
         </p>
       ) : null}
+      <details className="text-xs text-[#14202e]/80">
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold">
+          How ties are broken
+        </summary>
+        <p data-testid="rj-tiebreak">{tieBreakWords(event)}</p>
+      </details>
     </div>
   );
 }
@@ -281,7 +295,7 @@ function Schedule({ event }: { event: RailEvent }) {
             )}
             {heat.round === "final" ? <Chip tone="accent">Final</Chip> : null}
           </div>
-          <p className="mt-1 text-sm text-[#14202e]/70">
+          <p className="mt-1 text-sm text-[#14202e]/80">
             {heat.riderIds.map((id, i) => {
               const r = event.riders.find((x) => x.id === id);
               return r ? (
@@ -334,7 +348,7 @@ function Riders({ event }: { event: RailEvent }) {
               </span>
               <span className="min-w-0">
                 <span className="block truncate font-bold">{r.name}</span>
-                <span className="block text-xs text-[#14202e]/60">
+                <span className="block text-xs text-[#14202e]/80">
                   {sportWord(r.sport)} ·{" "}
                   {event.divisions.find((d) => d.id === r.divisionId)?.label}
                   {r.status === "checked-in" ? " · here" : ""}
@@ -367,7 +381,7 @@ function Highlights({ event }: { event: RailEvent }) {
             <Poster hue={h.hue} title={h.title} className="rounded-none" />
             <div className="p-3">
               <p className="font-bold">{h.title}</p>
-              <p className="text-sm text-[#14202e]/70">
+              <p className="text-sm text-[#14202e]/80">
                 {r ? (
                   <Link
                     href={`${rjBase}/${event.id}/rider/${r.id}`}
@@ -426,14 +440,14 @@ export function Spectator({ eventId }: { eventId: string }) {
   return (
     <Page event={event} nav="spectator">
       <div>
-        <p className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+        <p className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
           {brand.mountain} · {dateWords(event.date)}
           {event.demo ? " (demonstration date)" : ""} · from {event.startTime}
         </p>
         <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
           {event.title}
         </h1>
-        <p className="mt-1 text-sm text-[#14202e]/70">{event.venue}</p>
+        <p className="mt-1 text-sm text-[#14202e]/80">{event.venue}</p>
       </div>
       <NowRiding event={event} log={log} />
       <Card>

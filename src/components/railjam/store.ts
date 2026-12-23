@@ -6,6 +6,7 @@ import {
   seedPrevious,
   DEMO_ID,
   marksFor,
+  finishHeatWithSamples,
 } from "@/domain/railjam/seed";
 import type { Out } from "@/domain/railjam/operations";
 import {
@@ -381,6 +382,30 @@ export function useRailJam() {
     [],
   );
 
+  /** Demo helper (M2283): the sample judges score the rest of the running heat. */
+  const finishHeat = useCallback((eventId: string): Result => {
+    const s = latest();
+    const ev = s.events.find((x) => x.id === eventId);
+    if (!ev) return { ok: false, error: "No such event." };
+    if (!ev.demo)
+      return { ok: false, error: "Sample judges are for the demo event only." };
+    const r = finishHeatWithSamples(
+      { event: ev, log: s.logs[eventId] ?? [] },
+      Date.now(),
+      `walk-${s.deviceId.slice(0, 4)}-${Date.now().toString(36)}`,
+    );
+    if (!r.ok) return r;
+    const err = save({
+      ...s,
+      events: s.events.map((x) => (x.id === eventId ? r.built.event : x)),
+      logs: {
+        ...s.logs,
+        [eventId]: mergeLog(s.logs[eventId] ?? [], r.built.log),
+      },
+    });
+    return err ? { ok: false, error: err } : { ok: true };
+  }, []);
+
   const saveTemplate = useCallback((t: Template) => {
     const s = latest();
     save({ ...s, templates: [...s.templates.filter((x) => x.id !== t.id), t] });
@@ -412,6 +437,7 @@ export function useRailJam() {
     setOffline,
     resetDemo,
     otherJudgesScore,
+    finishHeat,
     saveTemplate,
     syncNow: () => syncNow(),
     demoId: DEMO_ID,

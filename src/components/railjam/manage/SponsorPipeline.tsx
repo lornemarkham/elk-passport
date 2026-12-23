@@ -26,7 +26,7 @@ export function SponsorPipeline({ event, run }: TabProps) {
           <Chip tone="warn">{p.undelivered.length} owed deliverables</Chip>
         ) : null}
       </div>
-      <p className="mb-3 text-xs text-[#14202e]/70">
+      <p className="mb-3 text-xs text-[#14202e]/80">
         Confirmed means the sponsor agreed to be named. Placeholder sponsors in
         the demonstration are never confirmed.
       </p>

@@ -85,7 +85,10 @@ export function Hub() {
           these events are already run.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Btn href={`${rjBase}/${demoId}`} testId="hub-live">
+          <Btn href={`${rjBase}/${demoId}/organize`} testId="hub-walkthrough">
+            Walk through it as a coordinator · 10 min
+          </Btn>
+          <Btn href={`${rjBase}/${demoId}`} kind="ghost" testId="hub-live">
             See the live event
           </Btn>
           <Btn
@@ -112,6 +115,15 @@ export function Hub() {
           are styling only, with no resort logo. It exists so an organizer can
           see and touch the software before deciding anything.
         </p>
+        <p className="mt-2 text-sm">
+          <Link
+            href={`${rjBase}/about`}
+            data-testid="hub-about"
+            className="inline-flex min-h-11 items-center font-extrabold underline"
+          >
+            What this is, and what it isn&apos;t yet →
+          </Link>
+        </p>
       </Card>
       <div className="grid gap-5 md:grid-cols-2">
         <Card title="Try it as…" testId="hub-roles">
@@ -119,7 +131,7 @@ export function Hub() {
             <li>
               <Link
                 href={`${rjBase}/${demoId}/organize`}
-                className="font-extrabold underline"
+                className="inline-flex min-h-11 items-center font-extrabold underline"
               >
                 Organizer
               </Link>
@@ -129,7 +141,7 @@ export function Hub() {
             <li>
               <Link
                 href={`${rjBase}/${demoId}/judge`}
-                className="font-extrabold underline"
+                className="inline-flex min-h-11 items-center font-extrabold underline"
               >
                 Judge
               </Link>
@@ -139,7 +151,7 @@ export function Hub() {
             <li>
               <Link
                 href={`${rjBase}/${demoId}/register`}
-                className="font-extrabold underline"
+                className="inline-flex min-h-11 items-center font-extrabold underline"
               >
                 Rider
               </Link>
@@ -149,7 +161,7 @@ export function Hub() {
             <li>
               <Link
                 href={`${rjBase}/${demoId}`}
-                className="font-extrabold underline"
+                className="inline-flex min-h-11 items-center font-extrabold underline"
               >
                 Spectator
               </Link>
@@ -184,36 +196,38 @@ export function Hub() {
               />
               <div className="min-w-0 flex-1">
                 <p className="font-extrabold">{e.title}</p>
-                <p className="text-xs text-[#14202e]/60">
+                <p className="text-xs text-[#14202e]/80">
                   {brandOf(e.resortId).mountain} · {dateWords(e.date)}{" "}
                   {e.demo ? "(demonstration)" : ""}
                 </p>
               </div>
-              <Chip
-                tone={
-                  e.status === "live"
-                    ? "live"
+              <div className="flex w-full flex-wrap items-center gap-2 pl-5 sm:w-auto sm:pl-0">
+                <Chip
+                  tone={
+                    e.status === "live"
+                      ? "live"
+                      : e.resultsPublished
+                        ? "ok"
+                        : "plain"
+                  }
+                >
+                  {e.status === "live"
+                    ? "Live"
                     : e.resultsPublished
-                      ? "ok"
-                      : "plain"
-                }
-              >
-                {e.status === "live"
-                  ? "Live"
-                  : e.resultsPublished
-                    ? "Official results"
-                    : e.status === "setup"
-                      ? "Setting up"
-                      : e.status === "registration"
-                        ? "Registering"
-                        : "Finished"}
-              </Chip>
-              <Btn small kind="ghost" href={`${rjBase}/${e.id}`}>
-                Open
-              </Btn>
-              <Btn small kind="ghost" href={`${rjBase}/${e.id}/organize`}>
-                Organize
-              </Btn>
+                      ? "Official results"
+                      : e.status === "setup"
+                        ? "Setting up"
+                        : e.status === "registration"
+                          ? "Registering"
+                          : "Finished"}
+                </Chip>
+                <Btn small kind="ghost" href={`${rjBase}/${e.id}`}>
+                  Open
+                </Btn>
+                <Btn small kind="ghost" href={`${rjBase}/${e.id}/organize`}>
+                  Organize
+                </Btn>
+              </div>
             </li>
           ))}
         </ul>
@@ -228,7 +242,7 @@ export function Hub() {
             >
               <div className="min-w-0 flex-1">
                 <p className="font-extrabold">{e.title}</p>
-                <p className="text-xs text-[#14202e]/60">
+                <p className="text-xs text-[#14202e]/80">
                   {brandOf(e.resortId).mountain} · {dateWords(e.date)} ·{" "}
                   {feeWords(e)} · {spotsWords(e, e.divisions[0]!.id)}
                   {e.demo ? " · demonstration" : ""}
@@ -240,7 +254,7 @@ export function Hub() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-[#14202e]/60">
+        <p className="mt-2 text-xs text-[#14202e]/80">
           Your events (organize them in the list above). An event shows here
           only after its organizer approves it.
         </p>
@@ -309,7 +323,7 @@ export function Hub() {
             />
           </Field>
         </div>
-        <p className="mt-2 text-sm text-[#14202e]/70">
+        <p className="mt-2 text-sm text-[#14202e]/80">
           {templateById(f.template, templates)?.blurb}
         </p>
         <div className="mt-3">
@@ -320,12 +334,12 @@ export function Hub() {
             Create the event
           </Btn>
         </div>
-        <p className="mt-2 text-xs text-[#14202e]/60">
+        <p className="mt-2 text-xs text-[#14202e]/80">
           Creating an event here keeps it on this device. It is not announced
           anywhere.
         </p>
       </Card>
-      <p className="text-center text-xs text-[#14202e]/60">
+      <p className="text-center text-xs text-[#14202e]/80">
         <Link href="/snow/sesh-wars/competitions" className="underline">
           Sesh Wars local competitions
         </Link>{" "}
@@ -378,7 +392,7 @@ export function Season({ series }: { series: string }) {
                   >
                     <span className="w-6 font-black tabular-nums">{i + 1}</span>
                     <span className="flex-1 font-bold">{r.name}</span>
-                    <span className="text-xs text-[#14202e]/60">
+                    <span className="text-xs text-[#14202e]/80">
                       {r.events} event{r.events === 1 ? "" : "s"}
                     </span>
                     <span className="font-black tabular-nums">{r.points}</span>

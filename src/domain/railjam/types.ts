@@ -369,7 +369,12 @@ export const templateById = (
   custom: readonly Template[] = [],
 ): Template | undefined => [...TEMPLATES, ...custom].find((t) => t.id === id);
 
-export const DEMO_STAGES = ["before", "live", "finished"] as const;
+/**
+ * `start` (M2283) is the coordinator walk-through's first step: the sample
+ * event set up (judges, waiver, fee, safety) but not yet open, nobody
+ * registered, so every step of the day is the coordinator's own tap.
+ */
+export const DEMO_STAGES = ["start", "before", "live", "finished"] as const;
 export type DemoStage = (typeof DEMO_STAGES)[number];
 
 // ------------------------------------------------------- management

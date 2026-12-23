@@ -507,6 +507,6 @@ describe("the demonstration", () => {
     expect(event.riders.every((r) => r.bio?.startsWith("Fictional"))).toBe(
       true,
     );
-    expect(event.title).toMatch(/Demonstration/);
+    expect(event.title).toMatch(/— demo$/);
   });
 });

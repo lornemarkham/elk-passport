@@ -1256,6 +1256,15 @@ device; accounts, payments, processors and minors' data retention are the
 owner's and PROTECTED. Names no open question in §15 as resolved; §14 "elaborate
 social games" versus an organizer tool stays open.
 
+_The Rail Jam pilot became demo-ready 2026-12-23_ (mission 2283;
+`docs/product/snow/RAIL-JAM-PILOT.md` "Coordinator walk-through"): one guided
+path on a phone through the labelled sample event "SilverStar Rail Jam — demo",
+reset in one tap, from opening registration to published, printed and exported
+results, with `/rail-jam/about` saying plainly what one device can and can't
+do. `/rail-jam` is the coordinator's entry point and the competitions platform
+links to it — a reversible HYPOTHESIS; the two event models are not merged.
+Nothing in §14 or §15 is resolved by it.
+
 _SilverStar is Snow's flagship mountain 2026-11-28_ (owner brief "SESH WARS — SILVERSTAR SHOWCASE", mission 1188;
 `docs/product/snow/SILVERSTAR.md`): `/snow/silverstar` is the front door for the
 mountain a crew most likely skis. It starts a snow day there, quotes the

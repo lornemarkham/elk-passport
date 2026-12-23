@@ -332,6 +332,74 @@ export function withdraw(e: RailEvent, riderId: string, now: string): Out {
   );
 }
 
+/**
+ * The organizer corrects a rider's details (M2283): name, sport, hometown,
+ * division. The bib stays. A division change is refused once they have
+ * started riding, and takes them out of any heat not yet started (the
+ * organizer rebuilds or moves them). Written to the audit.
+ */
+export function editRider(
+  e: RailEvent,
+  riderId: string,
+  p: {
+    name?: string;
+    sport?: Rider["sport"];
+    hometown?: string;
+    divisionId?: string;
+  },
+  now: string,
+): Out {
+  const r = e.riders.find((x) => x.id === riderId);
+  if (!r) return no("No such rider.");
+  const name = p.name === undefined ? r.name : p.name.trim();
+  if (!name) return no("A rider needs a name.");
+  const divisionId = p.divisionId ?? r.divisionId;
+  if (!e.divisions.some((d) => d.id === divisionId))
+    return no("Pick a division.");
+  const moved = divisionId !== r.divisionId;
+  if (
+    moved &&
+    e.heats.some(
+      (h) => h.riderIds.includes(riderId) && h.status !== "scheduled",
+    )
+  )
+    return no("They've started riding in their division; it can't change now.");
+  const changes: string[] = [];
+  if (name !== r.name) changes.push(`name ${r.name} → ${name}`);
+  if (p.sport && p.sport !== r.sport) changes.push(`sport → ${p.sport}`);
+  if (p.hometown !== undefined && p.hometown.trim() !== (r.hometown ?? ""))
+    changes.push(`hometown → ${p.hometown.trim() || "none"}`);
+  if (moved)
+    changes.push(
+      `division → ${e.divisions.find((d) => d.id === divisionId)!.label}`,
+    );
+  if (changes.length === 0) return ok(e);
+  const next = setRider(e, riderId, (x) => ({
+    ...x,
+    name,
+    sport: p.sport ?? x.sport,
+    hometown:
+      p.hometown === undefined ? x.hometown : p.hometown.trim() || undefined,
+    divisionId,
+  }));
+  return ok(
+    audit(
+      moved
+        ? {
+            ...next,
+            heats: next.heats.map((h) => ({
+              ...h,
+              riderIds: h.riderIds.filter((x) => x !== riderId),
+            })),
+          }
+        : next,
+      "Organizer",
+      `Edited #${r.bib}: ${changes.join(", ")}`,
+      now,
+    ),
+  );
+}
+
 // ------------------------------------------------------------- heats
 
 /** A small deterministic shuffle so a "draw" is repeatable and explainable. */

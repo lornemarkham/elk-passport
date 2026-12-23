@@ -532,7 +532,10 @@ export function registrationWindow(e: RailEvent, today: string): RegWindow {
   if (e.status === "complete") return "closed";
   if (m.regOpens && today < m.regOpens) return "not-yet";
   if (m.regCloses && today > m.regCloses) return "closed";
-  if (isManaged(e) && !m.listing && !e.demo && e.status === "setup")
+  // M2283: the sample event in setup is not open either, so the walk-through's
+  // "Open registration" step means something; a real event in setup opens once
+  // it is listed (the announcement gate) or the organizer opens it.
+  if (isManaged(e) && e.status === "setup" && (e.demo || !m.listing))
     return "not-yet";
   return "open";
 }

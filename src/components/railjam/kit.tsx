@@ -34,6 +34,21 @@ export function themeStyle(resortId: string): CSSProperties {
   } as CSSProperties;
 }
 
+/**
+ * Pages opened once keep working with no signal (M2283): `rail-jam-sw.js`,
+ * scoped to /rail-jam. Production builds only, so a dev server's unhashed
+ * chunks are never cached.
+ */
+function useOfflineShell() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") return;
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker
+      .register("/rail-jam-sw.js", { scope: rjBase })
+      .catch(() => {});
+  }, []);
+}
+
 export function Page({
   resortId = "silverstar",
   event,
@@ -59,6 +74,7 @@ export function Page({
     | "feedback";
   wide?: boolean;
 }) {
+  useOfflineShell();
   const brand = brandOf(event?.resortId ?? resortId);
   const id = event?.id;
   const links = id
@@ -82,7 +98,7 @@ export function Page({
         >
           <Link
             href={rjBase}
-            className="flex items-center gap-2 font-extrabold tracking-tight"
+            className="flex min-h-11 items-center gap-2 font-extrabold tracking-tight"
           >
             <span
               aria-hidden
@@ -126,7 +142,7 @@ export function Page({
       >
         {children}
       </main>
-      <footer className="mx-auto max-w-4xl px-4 pb-10 text-xs text-[#14202e]/70">
+      <footer className="mx-auto max-w-4xl px-4 pb-10 text-xs text-[#14202e]/80">
         Event software by Go Have a Day · Sesh Wars. Resort colours are
         demonstration styling only: no resort logo is used, and nothing here
         states or implies that {brand.mountain} has agreed to host, sponsor or
@@ -200,7 +216,7 @@ export function Btn({
         : kind === "danger"
           ? "bg-[#b3261e] text-white border-transparent"
           : "bg-white text-[#14202e] border-[#b9c4d3]";
-  const cls = `inline-flex ${small ? "min-h-9 px-3 text-xs" : "min-h-11 px-5 text-sm"} items-center justify-center rounded-full border font-bold disabled:opacity-40 ${tone}`;
+  const cls = `inline-flex ${small ? "min-h-11 px-4 text-sm" : "min-h-11 px-5 text-sm"} items-center justify-center rounded-full border font-bold disabled:opacity-40 ${tone}`;
   const style =
     kind === "primary" ? { background: "var(--rj-accent)" } : undefined;
   if (href)
@@ -237,12 +253,12 @@ export function Field({
 }) {
   return (
     <label className="block space-y-1">
-      <span className="block text-xs font-bold tracking-wider text-[#14202e]/70 uppercase">
+      <span className="block text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
         {label}
       </span>
       {children}
       {hint ? (
-        <span className="block text-xs text-[#14202e]/60">{hint}</span>
+        <span className="block text-xs text-[#14202e]/80">{hint}</span>
       ) : null}
     </label>
   );
@@ -327,7 +343,7 @@ export function Tabs<T extends string>({
           aria-selected={value === k}
           data-testid={`tab-${k}`}
           onClick={() => onChange(k)}
-          className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold ${value === k ? "bg-white shadow" : "text-[#14202e]/70"}`}
+          className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-bold ${value === k ? "bg-white shadow" : "text-[#14202e]/90"}`}
         >
           {l}
         </button>
@@ -375,7 +391,7 @@ export function Qr({
           <div className="h-full w-full rounded-lg bg-[#e7ecf3]" />
         )}
       </div>
-      <figcaption className="max-w-[220px] text-xs break-all text-[#14202e]/70">
+      <figcaption className="max-w-[220px] text-xs break-all text-[#14202e]/80">
         <strong className="block text-[#14202e]">{label}</strong>
         {url.replace(/^https?:\/\//, "")}
       </figcaption>
@@ -444,7 +460,7 @@ export function SyncChip() {
       data-pending={n}
       data-offline={off ? "1" : "0"}
       onClick={() => void syncNow()}
-      className={`inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-xs font-extrabold ${off ? "bg-[#fff1c7] text-[#6b4b00]" : n ? "bg-[#dbe9ff] text-[#0b3a7a]" : "bg-[#d8f1e0] text-[#17532e]"}`}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-extrabold ${off ? "bg-[#fff1c7] text-[#6b4b00]" : n ? "bg-[#dbe9ff] text-[#0b3a7a]" : "bg-[#d8f1e0] text-[#17532e]"}`}
     >
       <span
         aria-hidden
@@ -480,7 +496,7 @@ export function Loading({ what = "event" }: { what?: string }) {
   return (
     <p
       role="status"
-      className="rounded-xl bg-white p-6 text-center text-sm text-[#14202e]/70"
+      className="rounded-xl bg-white p-6 text-center text-sm text-[#14202e]/80"
     >
       Loading the {what}…
     </p>

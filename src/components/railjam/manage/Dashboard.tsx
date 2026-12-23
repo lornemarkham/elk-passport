@@ -21,11 +21,11 @@ function Stat({
       data-testid={testId}
       className="rounded-2xl border border-[#d5dde8] bg-white p-4"
     >
-      <p className="text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+      <p className="text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
         {label}
       </p>
       <p className="text-3xl font-black tracking-tight">{value}</p>
-      {sub ? <p className="text-xs text-[#14202e]/70">{sub}</p> : null}
+      {sub ? <p className="text-xs text-[#14202e]/80">{sub}</p> : null}
     </div>
   );
 }
@@ -155,7 +155,7 @@ export function DashboardTab({ event, go }: DashboardProps) {
             if (!items.length) return null;
             return (
               <div key={sev} className="mb-3">
-                <p className="mb-1 text-xs font-bold tracking-wider text-[#14202e]/60 uppercase">
+                <p className="mb-1 text-xs font-bold tracking-wider text-[#14202e]/80 uppercase">
                   {SEV[sev]}
                 </p>
                 <ul className="space-y-2">

@@ -26,6 +26,7 @@ import {
 import type { RailEvent, Rider } from "@/domain/railjam/types";
 import { Btn, Card, Chip, Field, inputCls, Say, sportWord } from "../kit";
 import { newId } from "../store";
+import { EditRider } from "./EditRider";
 import { todayISO, type TabProps } from "./common";
 
 function download(name: string, text: string) {
@@ -49,6 +50,7 @@ export function PeopleTab({ event, run }: TabProps) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [held, setHeld] = useState<Record<string, string[]>>({});
   const [note, setNote] = useState<string | null>(null);
   const [amt, setAmt] = useState("");
@@ -110,15 +112,19 @@ export function PeopleTab({ event, run }: TabProps) {
   const checkInAll = () => {
     const regd = event.riders.filter((r) => r.status === "registered");
     const blocked: string[] = [];
+    // M2283: anyone held back gets their own "Let through anyway" on their row
+    const hold: Record<string, string[]> = { ...held };
     let n = 0;
     for (const r of regd) {
       const open = readiness(event, r);
       if (open.length) {
         blocked.push(`${r.name} (${open.join(", ").toLowerCase()})`);
+        hold[r.id] = open;
         continue;
       }
       if (run((e, now) => checkInGated(e, r.id, now))) n++;
     }
+    setHeld(hold);
     setNote(
       `${n} checked in.${blocked.length ? ` ${blocked.length} held back: ${blocked.join("; ")}.` : ""}`,
     );
@@ -301,7 +307,7 @@ export function PeopleTab({ event, run }: TabProps) {
                         <Chip tone="warn">withdrawn</Chip>
                       ) : null}
                     </p>
-                    <p className="text-xs text-[#14202e]/60">
+                    <p className="text-xs text-[#14202e]/80">
                       {sportWord(r.sport)} · {div?.label}
                       {r.age !== undefined ? ` · age ${r.age}` : ""}
                       {div &&
@@ -397,30 +403,48 @@ export function PeopleTab({ event, run }: TabProps) {
                         Waiver signed at desk
                       </Btn>
                     ) : null}
-                    {r.status !== "checked-in" ? (
-                      <Btn
-                        small
-                        kind="ghost"
-                        onClick={() => {
-                          if (paidNet > 0)
-                            setNote(
-                              `${r.name} paid ${money(paidNet, cur)}. The policy suggests refunding ${money(refundSuggestion(event, r, today), cur)}: use Refund when you've decided.`,
-                            );
-                          run(
-                            (e, n) => withdrawRider(e, r.id, n),
-                            `${r.name} withdrawn.`,
-                          );
-                        }}
-                      >
-                        Withdraw
-                      </Btn>
-                    ) : null}
-                  </div>
-                ) : r.status === "registered" ? (
-                  <div className="mt-2">
                     <Btn
                       small
                       kind="ghost"
+                      testId={`edit-${r.id}`}
+                      onClick={() => setEditing(editing === r.id ? null : r.id)}
+                    >
+                      Edit
+                    </Btn>
+                    {/* M2283: a checked-in rider can still pull out before
+                        their heat starts; the operation refuses after. */}
+                    <Btn
+                      small
+                      kind="ghost"
+                      testId={`withdraw-${r.id}`}
+                      onClick={() => {
+                        if (paidNet > 0)
+                          setNote(
+                            `${r.name} paid ${money(paidNet, cur)}. The policy suggests refunding ${money(refundSuggestion(event, r, today), cur)}: use Refund when you've decided.`,
+                          );
+                        run(
+                          (e, n) => withdrawRider(e, r.id, n),
+                          `${r.name} withdrawn.`,
+                        );
+                      }}
+                    >
+                      Withdraw
+                    </Btn>
+                  </div>
+                ) : r.status === "registered" || r.status === "checked-in" ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Btn
+                      small
+                      kind="ghost"
+                      testId={`edit-${r.id}`}
+                      onClick={() => setEditing(editing === r.id ? null : r.id)}
+                    >
+                      Edit
+                    </Btn>
+                    <Btn
+                      small
+                      kind="ghost"
+                      testId={`withdraw-${r.id}`}
                       onClick={() =>
                         run(
                           (e, n) => withdrawRider(e, r.id, n),
@@ -431,6 +455,14 @@ export function PeopleTab({ event, run }: TabProps) {
                       Withdraw
                     </Btn>
                   </div>
+                ) : null}
+                {editing === r.id ? (
+                  <EditRider
+                    event={event}
+                    rider={r}
+                    run={run}
+                    done={() => setEditing(null)}
+                  />
                 ) : null}
                 {panel?.id === r.id ? (
                   <div className="mt-2 grid gap-2 rounded-lg bg-[#f4f7fb] p-3 sm:grid-cols-3">
@@ -640,7 +672,7 @@ export function PeopleTab({ event, run }: TabProps) {
             Download roster (CSV, includes contacts)
           </Btn>
         </div>
-        <p className="mt-2 text-xs text-[#14202e]/60">
+        <p className="mt-2 text-xs text-[#14202e]/80">
           The roster holds contacts and guardian details: keep it to organizers
           only.
         </p>
@@ -745,7 +777,7 @@ export function PeopleTab({ event, run }: TabProps) {
             </Btn>
           </div>
         </div>
-        <p className="mt-2 text-xs text-[#14202e]/60">
+        <p className="mt-2 text-xs text-[#14202e]/80">
           The desk can set the registration window and age band aside. Without a
           waiver signature the rider shows as needing attention and can&apos;t
           check in until it&apos;s done. A full division puts them on the

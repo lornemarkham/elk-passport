@@ -167,6 +167,27 @@ export interface Board {
   readonly waiting: readonly Rider[];
 }
 
+/**
+ * The tie-break, in words, so the rule a coordinator reads is the rule
+ * `boards` applies (M2283). Keep the two in step.
+ */
+export function tieBreakWords(event: RailEvent): string {
+  const score =
+    event.scoring === "best-two"
+      ? "the sum of their two best runs"
+      : "their best run";
+  return [
+    event.finalCut > 0
+      ? "Finalists rank above everyone who didn't ride the final, on their final runs."
+      : null,
+    `Riders rank on ${score} (each run is the judges' average; with five or more judges the highest and lowest are dropped).`,
+    "A tie goes to the better second run.",
+    "Still level, they share the place (shown as T), listed by bib.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function boards(event: RailEvent, log: readonly ScoreEntry[]): Board[] {
   const rs = runScores(event, log);
   return event.divisions.map((d) => {
