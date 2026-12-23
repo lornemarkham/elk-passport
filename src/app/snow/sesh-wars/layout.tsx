@@ -29,7 +29,12 @@ export default function SeshWarsLayout({ children }: { children: ReactNode }) {
         <span>
           <strong className="text-[#f3c969]">Not a park rider?</strong> Sesh
           Wars is for the whole mountain: photos, trivia, bingo, outfits, après
-          and more, with your crew. No racing.
+          and more, with your crew. No public racing. Timed races happen only at
+          organized, resort-run{" "}
+          <Link href="/snow/sesh-wars/competitions" className="underline">
+            local competitions
+          </Link>
+          .
         </span>
         <Link
           href="/snow/new?sesh=1"

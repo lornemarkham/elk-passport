@@ -1219,6 +1219,30 @@ by the product: Race Wars takes only the official time from a resort-run
 course, ranked within a skill division. Public cross-crew leaderboards are not
 built and wait for the owner (`SESH-WARS-WHOLE-MOUNTAIN.md` addendum).
 
+_Sesh Wars grew local competitions 2026-12-23_ (owner brief "SESH WARS: LOCAL
+COMPETITION PLATFORM", mission 2268; `docs/product/snow/COMPETITIONS.md`,
+[ADR 031](architecture/decisions/031-local-competitions-one-reducer-two-tiers.md)
+proposed): `/snow/sesh-wars/competitions` is where resorts, ski shops, clubs
+and independent organizers run real events — registration, beginner /
+intermediate / expert divisions, ski and snowboard, individual and team,
+judging and a crowd vote, official timing, photos and clips, live
+leaderboards, sponsors and prizes, season standings, a calendar and awards.
+Private crew challenges and Park Wars are untouched. Two lines are code, not
+copy: **nothing real is announced until its organizer approves it** (and the
+resort's permission, safety and a waiver are on record), and **Passport takes
+no payment** (a paid event says how to pay the organizer, who records it).
+SilverStar's rail jam and club slalom are _proposals_, labelled, with
+fictional riders in a device-only sandbox. **This reconciles, and does not
+overturn,** M2266's "speed is never timed": a timed event needs a named
+timekeeper on a designated, resort-run course, and only the timekeeper's
+official numbers are imported; there is still no clock in Passport. Under-13s
+never show pictures; under-18s show a first name only. **Named, not resolved:**
+§14 "elaborate social games" (is an organizer-run event platform §6 or §14?);
+cross-crew public leaderboards (an event's board is public once announced; an
+always-on mountain-wide board is still not built); payments and organizer
+accounts, which are the owner's. Events live on the organizer's device until
+a shared tier is approved. It answers no question in §15.
+
 _SilverStar is Snow's flagship mountain 2026-11-28_ (owner brief "SESH WARS — SILVERSTAR SHOWCASE", mission 1188;
 `docs/product/snow/SILVERSTAR.md`): `/snow/silverstar` is the front door for the
 mountain a crew most likely skis. It starts a snow day there, quotes the

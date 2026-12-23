@@ -1,3 +1,5 @@
+import { DEMO_COMPETITIONS } from "@/domain/competitions/demo";
+import { calendar } from "@/domain/competitions/season";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
@@ -794,6 +796,7 @@ async function VillageSections({
   const daily = challengeOfDay(today);
   const weekly = challengeOfWeek(today);
   const door = seshDoor(sesh, dest.id, dest.name);
+  const proposals = calendar(DEMO_COMPETITIONS, { mountainId: dest.id });
   const bar = pubs(stops);
   const questions = mountainQuestions(dest.name);
   const ideas = dayIdeas(stops, dest, today, eat);
@@ -1240,6 +1243,16 @@ async function VillageSections({
                 trivia, bingo, outfits and après for the whole family, skiing or
                 not.
               </p>
+              {proposals.length > 0 && (
+                <p
+                  className="text-xs text-[#f3c969]"
+                  data-testid="competition-proposals"
+                >
+                  Proposed, not announced:{" "}
+                  {proposals.map((c) => c.title).join("; ")}. See what an
+                  organizer-run event looks like, with fictional riders.
+                </p>
+              )}
             </div>
             <div className="flex flex-col items-start gap-2">
               <Link
@@ -1254,6 +1267,13 @@ async function VillageSections({
                 data-testid="door-sesh-crew"
               >
                 Whole mountain: start a crew sesh
+              </Link>
+              <Link
+                href={`/snow/sesh-wars/competitions?mountain=${dest.id}`}
+                className="inline-flex min-h-11 items-center rounded-full border-2 border-[#f3c969] px-5 text-sm font-extrabold text-[#f3c969] uppercase"
+                data-testid="door-competitions"
+              >
+                Local competitions at {dest.name}
               </Link>
               <Link
                 href={door.other.href}

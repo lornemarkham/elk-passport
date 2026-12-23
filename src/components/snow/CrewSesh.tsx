@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   BINGO_SIZE,
@@ -127,6 +128,23 @@ export function CrewSesh({ day, me, act, today, shared }: TabProps) {
             phone and will reach the crew by themselves.
           </p>
         )}
+      </Card>
+
+      <Card className="space-y-1" data-testid="local-competitions-door">
+        <p className="text-xs font-bold tracking-widest uppercase">
+          Local competitions
+        </p>
+        <p className="text-sm">
+          Rail jams, club slaloms and photo contests run by resorts, shops and
+          clubs: register, ride in your division and watch the live board.{" "}
+          <Link
+            className="font-bold underline"
+            href="/snow/sesh-wars/competitions"
+          >
+            See what&apos;s on
+          </Link>
+          .
+        </p>
       </Card>
 
       {events.map((ev) => (
