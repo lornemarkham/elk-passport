@@ -93,8 +93,8 @@ const photo = (
 });
 
 describe("what the sesh will not reward", () => {
-  it("has ten ways to play, each with a safety line", () => {
-    expect(SESH_MODES).toHaveLength(10);
+  it("has thirteen ways to play, each with a safety line", () => {
+    expect(SESH_MODES).toHaveLength(13);
     for (const m of SESH_MODES)
       expect(MODES[m].safety.length).toBeGreaterThan(10);
   });

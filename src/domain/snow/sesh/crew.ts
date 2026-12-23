@@ -1,6 +1,7 @@
 import { checkCaption, type Check } from "./safety";
 import { checkChallengeText, challengeById } from "../challenges";
 import type { Person, SnowDay } from "../day";
+import type { Ability } from "../ability";
 
 /**
  * **Sesh Wars: the whole mountain.**
@@ -34,6 +35,9 @@ export const SESH_MODES = [
   "landmark",
   "apres",
   "custom",
+  "style",
+  "rookie",
+  "race",
 ] as const;
 export type SeshMode = (typeof SESH_MODES)[number];
 
@@ -160,6 +164,42 @@ export const MODES: Readonly<Record<SeshMode, ModeInfo>> = {
     nonSkier: true,
     safety: "Same rules as every challenge: your level, the hill's rules.",
   },
+  style: {
+    id: "style",
+    emoji: "😎",
+    title: "Style & swag",
+    blurb:
+      "Stance, swag, the best trick you can do standing still. The crew picks the winner on style, never on risk.",
+    kinds: ["photo", "video"],
+    voted: true,
+    nonSkier: true,
+    safety:
+      "Shoot from a stop, clear of traffic. Park tricks only in the park, on features at your level, with a helmet and the park's rules.",
+  },
+  rookie: {
+    id: "rookie",
+    emoji: "🌱",
+    title: "Rookie progression",
+    blurb:
+      "First times and next steps. Everyone ticks their own list, and a first is worth the same to a beginner as a hero.",
+    kinds: ["tick"],
+    voted: false,
+    nonSkier: false,
+    safety:
+      "Only at your own level, with a lesson if you want one. Nobody is ever hurried onto a harder run.",
+  },
+  race: {
+    id: "race",
+    emoji: "🏁",
+    title: "Sanctioned race",
+    blurb:
+      "For a resort-run, timed race course only. Enter the official time from the timing slip; the crew table ranks it by division.",
+    kinds: ["count"],
+    voted: false,
+    nonSkier: false,
+    safety:
+      "Race only on a designated, resort-run course with its own timing and rules. This app never times you, and a time from a public run is never accepted.",
+  },
 };
 
 export const SPEED_RULE =
@@ -230,6 +270,32 @@ export const PROMPTS: readonly Prompt[] = [
       "Post a tight shot of something on the mountain. The crew guesses where it is; answer with a photo from the spot.",
   },
   {
+    id: "style:swag",
+    mode: "style",
+    title: "Best swag",
+    detail: "The look: colour, layers, accessories. Photo from a stop.",
+  },
+  {
+    id: "style:stance",
+    mode: "style",
+    title: "Best stance",
+    detail: "Your best posed pose at the top of a run, or in the lift line.",
+  },
+  {
+    id: "style:flatground",
+    mode: "style",
+    title: "Trick on flat ground",
+    detail:
+      "A spin on the spot, a lift-line dance, a board flip. Feet on the snow.",
+  },
+  {
+    id: "style:park",
+    mode: "style",
+    title: "Park line, at your level",
+    detail:
+      "Only if you ride the park: a feature that matches your level, filmed from a stop by a friend. Style counts, not size.",
+  },
+  {
     id: "apres:drink",
     mode: "apres",
     title: "Best hot drink",
@@ -270,6 +336,21 @@ export const EXPLORE: readonly Tick[] = [
     label: "Say hello to someone from somewhere else",
   },
   { id: "explore:sunset", label: "Be outside for the last light" },
+];
+
+/**
+ * Rookie progression: firsts and next steps. Nothing here is harder than the
+ * resort's own beginner terrain; "next step" always means your own next step.
+ */
+export const ROOKIE: readonly Tick[] = [
+  { id: "rookie:lift", label: "Ride a chairlift or carpet all the way up" },
+  { id: "rookie:turns", label: "Link a few turns on a gentle run" },
+  { id: "rookie:stop", label: "Stop where you meant to, three times in a row" },
+  { id: "rookie:green", label: "Ride a green run top to bottom" },
+  { id: "rookie:lesson", label: "Take a lesson, or ask a pro one question" },
+  { id: "rookie:fall", label: "Fall, laugh, get up. Tell the crew" },
+  { id: "rookie:blue", label: "Ride a blue run, if the instructor says so" },
+  { id: "rookie:teach", label: "Show a friend one thing you've learned" },
 ];
 
 /** 24 squares; a card is 5×5 with a free centre. Same card for the whole crew. */
@@ -517,7 +598,25 @@ export const SESH_POINTS = {
   vertical: 5,
   verticalPer300: 1,
   verticalMax: 10,
+  rookieStep: 4,
+  rookieCap: 16,
+  /** Race placing inside a division on a course, day, and only with 2+ racers. */
+  racePodium: [15, 10, 7],
 } as const;
+
+/** Official time bounds, in hundredths of a second: 5 s to 30 min. */
+export const RACE_MIN_CS = 500;
+export const RACE_MAX_CS = 180_000;
+export const RACE_COURSE_MAX = 60;
+
+/** A race's `challengeId`: the course name, lower-cased into a slug. */
+export const raceCourseId = (name: string): string =>
+  `race:${name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50)}`;
 
 export const SESH_LIMITS = {
   entries: 400,
@@ -602,9 +701,39 @@ export function checkEntry(day: SnowDay, e: Omit<SeshEntry, "at">): Check {
   if (!mode.kinds.includes(e.kind))
     return { ok: false, reason: `${mode.title} doesn't take that.` };
   if (!isDate(e.d)) return { ok: false, reason: "That day isn't a date." };
-  const said = checkSeshText(e.text ?? "");
+  // A course name may say "race": that is what it is. The shared line (no
+  // contact details, no risk talk) still applies.
+  const said =
+    e.mode === "race"
+      ? checkCaption(e.text ?? "")
+      : checkSeshText(e.text ?? "");
   if (!said.ok) return said;
   switch (e.mode) {
+    case "race": {
+      const name = (e.text ?? "").trim();
+      if (name.length < 3 || name.length > RACE_COURSE_MAX)
+        return {
+          ok: false,
+          reason: `Name the resort's race course (3 to ${RACE_COURSE_MAX} characters).`,
+        };
+      if (e.challengeId !== raceCourseId(name) || e.challengeId === "race:")
+        return { ok: false, reason: "That course name doesn't match." };
+      if (
+        !Number.isInteger(e.n) ||
+        (e.n as number) < RACE_MIN_CS ||
+        (e.n as number) > RACE_MAX_CS
+      )
+        return {
+          ok: false,
+          reason:
+            "Enter the official time from the course's timing slip, from 5 seconds to 30 minutes.",
+        };
+      return { ok: true };
+    }
+    case "rookie":
+      return ROOKIE.some((t) => t.id === e.challengeId)
+        ? { ok: true }
+        : { ok: false, reason: "That isn't on the progression list." };
     case "vertical":
       if (!Number.isInteger(e.n) || (e.n as number) < 0)
         return { ok: false, reason: "Enter your vertical in whole metres." };
@@ -668,12 +797,114 @@ export interface GroupResult {
   readonly winners: readonly SeshEntry[];
 }
 
+// ------------------------------------------------------------- divisions
+
+/** Skill divisions: first-timers and beginners race and compete as Rookies. */
+export const TIERS = ["rookie", "intermediate", "advanced"] as const;
+export type Tier = (typeof TIERS)[number];
+export const TIER_LABEL: Record<Tier, string> = {
+  rookie: "Rookie",
+  intermediate: "Intermediate",
+  advanced: "Advanced",
+};
+export const tierOf = (a: Ability): Tier =>
+  a === "first-timer" || a === "beginner"
+    ? "rookie"
+    : a === "intermediate"
+      ? "intermediate"
+      : "advanced";
+
+/** A leaderboard slice. Absent fields mean everyone. */
+export interface Division {
+  readonly tier?: Tier;
+  readonly discipline?: "ski" | "snowboard";
+  /** Only these modes count (a war's own table). */
+  readonly modes?: readonly SeshMode[];
+}
+
+const inDivision = (p: Person, d: Division): boolean =>
+  (!d.tier || tierOf(p.ability) === d.tier) &&
+  (!d.discipline || p.discipline === d.discipline);
+
+// -------------------------------------------------------------- the races
+
+export interface RaceRow {
+  readonly entry: SeshEntry;
+  readonly person: Person;
+  /** Hundredths of a second, as printed on the course's timing slip. */
+  readonly cs: number;
+  /** Shared on a tie. */
+  readonly rank: number;
+}
+export interface RaceBoard {
+  readonly d: string;
+  readonly course: string;
+  readonly tier: Tier;
+  readonly rows: readonly RaceRow[];
+}
+
+/** One board per day, course and skill division, fastest official time first. */
+export function raceBoards(day: SnowDay, d?: string): RaceBoard[] {
+  const boards = new Map<string, RaceRow[]>();
+  for (const entry of entriesOf(day)) {
+    if (entry.mode !== "race" || (d && entry.d !== d)) continue;
+    const person = day.people.find((p) => p.id === entry.personId);
+    if (!person || entry.n === undefined) continue;
+    const key = `${entry.d}|${entry.challengeId}|${tierOf(person.ability)}`;
+    boards.set(key, [
+      ...(boards.get(key) ?? []),
+      { entry, person, cs: entry.n, rank: 0 },
+    ]);
+  }
+  return [...boards.entries()]
+    .map(([key, list]) => {
+      const sorted = [...list].sort((a, b) => a.cs - b.cs);
+      const rows = sorted.map((r) => ({
+        ...r,
+        rank: sorted.findIndex((x) => x.cs === r.cs) + 1,
+      }));
+      const [bd, , tier] = key.split("|");
+      return {
+        d: bd!,
+        course: list[0]!.entry.text ?? "Course",
+        tier: tier as Tier,
+        rows,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.d.localeCompare(b.d) ||
+        a.course.localeCompare(b.course) ||
+        TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier),
+    );
+}
+
+/** `m:ss.cc` or `s.cc`, from hundredths. */
+export function formatRaceTime(cs: number): string {
+  const m = Math.floor(cs / 6000);
+  const rest = cs - m * 6000;
+  const s = Math.floor(rest / 100);
+  const c = String(rest % 100).padStart(2, "0");
+  return m > 0 ? `${m}:${String(s).padStart(2, "0")}.${c}` : `${s}.${c}`;
+}
+
+/** Parse what a person types from the slip (`34.56`, `1:02.40`) to hundredths. */
+export function parseRaceTime(text: string): number | null {
+  const m = /^\s*(?:(\d{1,2}):)?(\d{1,2})(?:[.,](\d{1,2}))?\s*$/.exec(text);
+  if (!m) return null;
+  const mins = m[1] ? Number(m[1]) : 0;
+  const secs = Number(m[2]);
+  if (m[1] && secs > 59) return null;
+  const frac = m[3] ? Number(m[3].padEnd(2, "0")) : 0;
+  return mins * 6000 + secs * 100 + frac;
+}
+
 /** The days on which anything happened, newest last. */
 export function seshDays(day: SnowDay): string[] {
   return [...new Set(entriesOf(day).map((e) => e.d))].sort();
 }
 
-function correct(e: SeshEntry): boolean {
+export function correct(e: SeshEntry): boolean {
   const q = TRIVIA.find((t) => t.id === e.challengeId);
   return !!q && e.pick === q.answer;
 }
@@ -721,68 +952,98 @@ export function groupResults(day: SnowDay, d?: string): GroupResult[] {
  * the winner's bonus is modest, trivia pays for trying, and the only number
  * a person reports (vertical) is capped and pays a small amount.
  */
-export function seshStandings(day: SnowDay, d?: string): SeshStanding[] {
-  const entries = entriesOf(day).filter((e) => !d || e.d === d);
-  const results = groupResults(day, d);
+export function seshStandings(
+  day: SnowDay,
+  d?: string,
+  division: Division = {},
+): SeshStanding[] {
+  const modes = division.modes ? new Set<SeshMode>(division.modes) : null;
+  const entries = entriesOf(day).filter(
+    (e) => (!d || e.d === d) && (!modes || modes.has(e.mode)),
+  );
+  const results = groupResults(day, d).filter(
+    (r) => !modes || modes.has(r.mode),
+  );
+  const races = modes && !modes.has("race") ? [] : raceBoards(day, d);
   const card = bingoCard(day.id);
-  const rows = day.people.map((person) => {
-    const mine = entries.filter((e) => e.personId === person.id);
-    let points = 0;
-    let wins = 0;
-    // One bingo card per person per day.
-    const days = [...new Set(mine.map((e) => e.d))];
-    for (const m of mine) {
-      switch (m.mode) {
-        case "trivia":
-          points += correct(m)
-            ? SESH_POINTS.triviaRight
-            : SESH_POINTS.triviaTry;
-          break;
-        case "explore":
-          break;
-        case "bingo":
-          break;
-        case "vertical":
-          points +=
-            SESH_POINTS.vertical +
-            Math.min(
-              SESH_POINTS.verticalMax,
-              Math.floor(((m.n ?? 0) / 300) * SESH_POINTS.verticalPer300),
-            );
-          break;
-        default:
-          points += SESH_POINTS.entry;
+  const rows = day.people
+    .filter((p) => inDivision(p, division))
+    .map((person) => {
+      const mine = entries.filter((e) => e.personId === person.id);
+      let points = 0;
+      let wins = 0;
+      // One bingo card per person per day.
+      const days = [...new Set(mine.map((e) => e.d))];
+      for (const m of mine) {
+        switch (m.mode) {
+          case "trivia":
+            points += correct(m)
+              ? SESH_POINTS.triviaRight
+              : SESH_POINTS.triviaTry;
+            break;
+          case "explore":
+          case "rookie":
+            break;
+          case "bingo":
+            break;
+          case "vertical":
+            points +=
+              SESH_POINTS.vertical +
+              Math.min(
+                SESH_POINTS.verticalMax,
+                Math.floor(((m.n ?? 0) / 300) * SESH_POINTS.verticalPer300),
+              );
+            break;
+          default:
+            points += SESH_POINTS.entry;
+        }
       }
-    }
-    for (const dd of days) {
-      const ticks = mine.filter((e) => e.d === dd && e.mode === "explore");
-      points += Math.min(ticks.length * SESH_POINTS.tick, SESH_POINTS.tickCap);
-      const ticked = new Set(
-        mine
-          .filter((e) => e.d === dd && e.mode === "bingo")
-          .map((e) => e.challengeId),
-      );
-      const b = bingoScore(card, ticked);
-      points +=
-        b.squares * SESH_POINTS.bingoSquare +
-        b.lines * SESH_POINTS.bingoLine +
-        (b.full ? SESH_POINTS.bingoFull : 0);
-    }
-    // Votes received, capped per group so a pile-on doesn't run away.
-    for (const r of results) {
-      for (const row of r.entries) {
-        if (row.entry.personId !== person.id) continue;
+      for (const dd of days) {
+        const ticks = mine.filter((e) => e.d === dd && e.mode === "explore");
+        points += Math.min(
+          ticks.length * SESH_POINTS.tick,
+          SESH_POINTS.tickCap,
+        );
+        const steps = mine.filter((e) => e.d === dd && e.mode === "rookie");
+        points += Math.min(
+          steps.length * SESH_POINTS.rookieStep,
+          SESH_POINTS.rookieCap,
+        );
+        const ticked = new Set(
+          mine
+            .filter((e) => e.d === dd && e.mode === "bingo")
+            .map((e) => e.challengeId),
+        );
+        const b = bingoScore(card, ticked);
         points +=
-          Math.min(row.votes, SESH_POINTS.voteReceivedCap) *
-          SESH_POINTS.voteReceived;
+          b.squares * SESH_POINTS.bingoSquare +
+          b.lines * SESH_POINTS.bingoLine +
+          (b.full ? SESH_POINTS.bingoFull : 0);
       }
-      if (r.winners.some((w) => w.personId === person.id)) {
-        points += SESH_POINTS.dayWin;
-        wins += 1;
+      // A podium place in your skill division, with at least one other racer.
+      for (const b of races) {
+        if (b.rows.length < 2) continue;
+        const row = b.rows.find((r) => r.person.id === person.id);
+        if (row && row.rank <= SESH_POINTS.racePodium.length) {
+          points += SESH_POINTS.racePodium[row.rank - 1]!;
+          if (row.rank === 1) wins += 1;
+        }
       }
-    }
-    return { person, points, entries: mine.length, wins };
-  });
+      // Votes received, capped per group so a pile-on doesn't run away.
+      for (const r of results) {
+        for (const row of r.entries) {
+          if (row.entry.personId !== person.id) continue;
+          points +=
+            Math.min(row.votes, SESH_POINTS.voteReceivedCap) *
+            SESH_POINTS.voteReceived;
+        }
+        if (r.winners.some((w) => w.personId === person.id)) {
+          points += SESH_POINTS.dayWin;
+          wins += 1;
+        }
+      }
+      return { person, points, entries: mine.length, wins };
+    });
   const sorted = [...rows].sort(
     (a, b) => b.points - a.points || a.person.name.localeCompare(b.person.name),
   );

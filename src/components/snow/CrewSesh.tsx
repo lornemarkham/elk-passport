@@ -5,6 +5,16 @@ import {
   BINGO_SIZE,
   EXPLORE,
   MODES,
+  ROOKIE,
+  TIERS,
+  TIER_LABEL,
+  RACE_MAX_CS,
+  RACE_MIN_CS,
+  formatRaceTime,
+  parseRaceTime,
+  raceBoards,
+  raceCourseId,
+  type Tier,
   PROMPTS,
   SESH_MODES,
   SESH_POINTS,
@@ -27,6 +37,14 @@ import {
 } from "@/domain/snow/sesh/crew";
 import { challengeById } from "@/domain/snow/challenges";
 import { CUSTOM_PREFIX } from "@/domain/snow/challenges";
+import {
+  WARS,
+  activeEvents,
+  recordsOf,
+  trophiesOf,
+  warStandings,
+  type WarId,
+} from "@/domain/snow/sesh/wars";
 import type { TabProps } from "./tabs";
 import { frameOf, shrink, uuid } from "./media";
 import { Card, btn, btnOn, field } from "./kit";
@@ -46,8 +64,26 @@ import { SeshRecapCard } from "./SeshRecapCard";
 export function CrewSesh({ day, me, act, today, shared }: TabProps) {
   const [mode, setMode] = useState<SeshMode | null>(null);
   const [view, setView] = useState<string>(today);
+  const [war, setWar] = useState<WarId | "all">("all");
+  const [tier, setTier] = useState<Tier | "all">("all");
+  const [disc, setDisc] = useState<"ski" | "snowboard" | "all">("all");
+  const warInfo = WARS.find((w) => w.id === war);
   const days = useMemo(() => seshDays(day), [day]);
-  const table = seshStandings(day, view === "all" ? undefined : view);
+  const when = view === "all" ? undefined : view;
+  const division = {
+    ...(tier !== "all" ? { tier } : {}),
+    ...(disc !== "all" ? { discipline: disc } : {}),
+  };
+  const table =
+    warInfo && warInfo.modes.length
+      ? warStandings(day, warInfo, when, division)
+      : seshStandings(day, when, division);
+  const trophies = trophiesOf(day);
+  const records = recordsOf(day, me.id);
+  const events = activeEvents(today);
+  const shownModes = SESH_MODES.filter(
+    (m) => !warInfo || warInfo.modes.includes(m),
+  );
   const before = !!day.date && today < day.date;
   const waiting = shared && !shared.seshReady && shared.seshReady !== undefined;
 
@@ -57,10 +93,11 @@ export function CrewSesh({ day, me, act, today, shared }: TabProps) {
         <p className="text-xs font-bold tracking-widest text-[var(--sn-aurora)] uppercase">
           Sesh Wars · the whole mountain
         </p>
-        <h2 className="text-2xl font-black">Friendly war, no racing</h2>
+        <h2 className="text-2xl font-black">Seven wars, one crew</h2>
         <p className="text-sm text-[var(--sn-frost)]">
-          Ten ways to play with your crew, at any level, skiing or not. Points
-          for taking part, votes from the crew and a daily table.{" "}
+          Thirteen ways to play with your crew, at any level, skiing or not.
+          Points for taking part, votes from the crew and a daily table in your
+          own skill division. Racing happens only on a resort-run course.{" "}
           <span data-testid="speed-rule">{SPEED_RULE}</span>
         </p>
         {before && (
@@ -92,6 +129,61 @@ export function CrewSesh({ day, me, act, today, shared }: TabProps) {
         )}
       </Card>
 
+      {events.map((ev) => (
+        <Card key={ev.id} className="space-y-1" data-testid="resort-event">
+          <p className="text-xs font-bold tracking-widest uppercase">
+            Resort event · {ev.title}
+          </p>
+          <p className="text-sm">{ev.blurb}</p>
+        </Card>
+      ))}
+
+      <div
+        className="flex flex-wrap gap-2"
+        role="group"
+        aria-label="Wars"
+        data-testid="wars"
+      >
+        <button
+          className={`${btn} ${war === "all" ? btnOn : ""}`}
+          aria-pressed={war === "all"}
+          data-testid="war-all"
+          onClick={() => setWar("all")}
+        >
+          All wars
+        </button>
+        {WARS.map((w) =>
+          w.door ? (
+            <a
+              key={w.id}
+              className={btn}
+              href={w.door}
+              data-testid={`war-${w.id}`}
+            >
+              {w.emoji} {w.title} →
+            </a>
+          ) : (
+            <button
+              key={w.id}
+              className={`${btn} ${war === w.id ? btnOn : ""}`}
+              aria-pressed={war === w.id}
+              data-testid={`war-${w.id}`}
+              onClick={() => {
+                setWar(w.id);
+                setMode(null);
+              }}
+            >
+              {w.emoji} {w.title}
+            </button>
+          ),
+        )}
+      </div>
+      {warInfo && (
+        <p className="text-sm text-[var(--sn-frost)]" data-testid="war-line">
+          {warInfo.tagline}
+        </p>
+      )}
+
       <Card className="space-y-2" data-testid="sesh-table">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-extrabold">
@@ -114,6 +206,33 @@ export function CrewSesh({ day, me, act, today, shared }: TabProps) {
             <option value="all">All days</option>
           </select>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <select
+            className={`${field} !w-auto`}
+            aria-label="Skill division"
+            value={tier}
+            onChange={(e) => setTier(e.target.value as Tier | "all")}
+          >
+            <option value="all">All levels</option>
+            {TIERS.map((t) => (
+              <option key={t} value={t}>
+                {TIER_LABEL[t]} division
+              </option>
+            ))}
+          </select>
+          <select
+            className={`${field} !w-auto`}
+            aria-label="Skis or snowboard"
+            value={disc}
+            onChange={(e) =>
+              setDisc(e.target.value as "ski" | "snowboard" | "all")
+            }
+          >
+            <option value="all">Skiers and riders</option>
+            <option value="ski">Skiers</option>
+            <option value="snowboard">Snowboarders</option>
+          </select>
+        </div>
         <ol className="space-y-1">
           {table.map((s) => (
             <li
@@ -132,15 +251,54 @@ export function CrewSesh({ day, me, act, today, shared }: TabProps) {
               <span className="font-bold tabular-nums">{s.points} pts</span>
             </li>
           ))}
+          {table.length === 0 && (
+            <li className="text-sm text-[var(--sn-frost)]">
+              Nobody in this division yet.
+            </li>
+          )}
         </ol>
       </Card>
+
+      {(trophies.length > 0 || records.entries > 0) && (
+        <Card className="space-y-2" data-testid="sesh-bragging">
+          <h2 className="text-xl font-extrabold">Bragging rights</h2>
+          {trophies.length > 0 && (
+            <ul className="space-y-1" data-testid="sesh-trophies">
+              {trophies.map((t) => (
+                <li key={`${t.id}-${t.personId}`} className="text-sm">
+                  {t.emoji}{" "}
+                  <strong>
+                    {day.people.find((p) => p.id === t.personId)?.name}
+                  </strong>{" "}
+                  · {t.title}{" "}
+                  <span className="text-[var(--sn-frost)]">({t.why})</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {records.entries > 0 && (
+            <p className="text-sm" data-testid="sesh-records">
+              <strong>Your bests:</strong> {records.entries} entries over{" "}
+              {records.daysPlayed} {records.daysPlayed === 1 ? "day" : "days"}
+              {records.bestDayPoints > 0 &&
+                ` · best day ${records.bestDayPoints} pts`}
+              {records.bestVerticalM !== null &&
+                ` · vertical ${records.bestVerticalM} m`}
+              {records.firsts > 0 && ` · ${records.firsts} firsts`}
+              {records.raceBests.map(
+                (r) => ` · ${r.course} ${formatRaceTime(r.cs)}`,
+              )}
+            </p>
+          )}
+        </Card>
+      )}
 
       <div
         className="grid grid-cols-2 gap-2 sm:grid-cols-3"
         role="group"
         aria-label="Ways to play"
       >
-        {SESH_MODES.map((m) => {
+        {shownModes.map((m) => {
           const info = MODES[m];
           return (
             <button
@@ -196,9 +354,15 @@ function ModePanel(p: PanelProps) {
   const info = MODES[p.mode];
   const closed =
     p.before &&
-    !["outfit", "custom", "apres", "video", "photo", "landmark"].includes(
-      p.mode,
-    );
+    ![
+      "outfit",
+      "custom",
+      "apres",
+      "video",
+      "photo",
+      "landmark",
+      "style",
+    ].includes(p.mode);
   return (
     <Card className="space-y-3" data-testid={`panel-${p.mode}`}>
       <h2 className="text-xl font-extrabold">
@@ -215,6 +379,10 @@ function ModePanel(p: PanelProps) {
         <Vertical {...p} />
       ) : p.mode === "explore" ? (
         <Ticks {...p} list={EXPLORE} />
+      ) : p.mode === "rookie" ? (
+        <Ticks {...p} list={ROOKIE} />
+      ) : p.mode === "race" ? (
+        <Race {...p} />
       ) : p.mode === "bingo" ? (
         <Bingo {...p} />
       ) : p.mode === "trivia" ? (
@@ -647,11 +815,141 @@ function Ticks({
         );
       })}
       <li className="text-xs text-[var(--sn-frost)]">
-        +{SESH_POINTS.tick} each, up to {SESH_POINTS.tickCap} a day.
+        {mode === "rookie"
+          ? `+${SESH_POINTS.rookieStep} each, up to ${SESH_POINTS.rookieCap} a day. Your own pace: nobody is ranked on speed.`
+          : `+${SESH_POINTS.tick} each, up to ${SESH_POINTS.tickCap} a day.`}
       </li>
     </ul>
   );
 }
+
+// -------------------------------------------------------------------- race
+
+function Race({ day, me, act, today }: PanelProps) {
+  const [course, setCourse] = useState("");
+  const [time, setTime] = useState("");
+  const [official, setOfficial] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const boards = raceBoards(day, today);
+  return (
+    <div className="space-y-3" data-testid="race-panel">
+      <p className="text-sm font-semibold">
+        Only the official time from a resort-run, timed race course. This app
+        never times you, and a time from a public run is never accepted.
+      </p>
+      <form
+        className="space-y-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const cs = parseRaceTime(time);
+          if (!official)
+            return setNote(
+              "Tick the box: this must be the official time from the resort's course.",
+            );
+          if (cs === null || cs < RACE_MIN_CS || cs > RACE_MAX_CS)
+            return setNote("Enter the slip's time, like 34.56 or 1:02.40.");
+          const name = course.trim();
+          if (
+            act({
+              type: "seshEntry",
+              entry: {
+                id: uuid(),
+                mode: "race",
+                challengeId: raceCourseId(name),
+                personId: me.id,
+                d: today,
+                kind: "count",
+                n: cs,
+                text: name,
+              },
+            })
+          ) {
+            setNote(null);
+            setTime("");
+          } else setNote("That course name or time wasn't accepted.");
+        }}
+      >
+        <input
+          className={field}
+          value={course}
+          onChange={(e) => setCourse(e.target.value)}
+          placeholder="The resort's course, as posted"
+          aria-label="Race course name"
+          maxLength={60}
+        />
+        <input
+          className={field}
+          value={time}
+          onChange={(e) => setTime(e.target.value)}
+          placeholder="Official time from the slip, e.g. 34.56"
+          aria-label="Official time"
+          inputMode="decimal"
+        />
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={official}
+            onChange={(e) => setOfficial(e.target.checked)}
+            data-testid="race-official"
+          />
+          This is the official time from a designated, resort-run, timed course.
+        </label>
+        <button className={btn} type="submit">
+          Enter my time
+        </button>
+      </form>
+      {note && (
+        <p
+          role="alert"
+          className="text-sm font-semibold"
+          data-testid="sesh-note"
+        >
+          {note}
+        </p>
+      )}
+      {boards.length === 0 && (
+        <p className="text-sm text-[var(--sn-frost)]">
+          No official times in yet today.
+        </p>
+      )}
+      {boards.map((b) => (
+        <section
+          key={`${b.course}-${b.tier}`}
+          className="space-y-1"
+          data-testid="race-board"
+        >
+          <h3 className="text-sm font-bold tracking-wider uppercase">
+            {b.course} · {TIER_LABEL[b.tier]} division
+          </h3>
+          <ol className="space-y-1">
+            {b.rows.map((r) => (
+              <li
+                key={r.entry.id}
+                className="flex justify-between rounded-lg bg-[var(--sn-ice)]/5 px-3 py-2 text-sm"
+              >
+                <span>
+                  {r.rank}. {r.person.name}
+                </span>
+                <span className="font-bold tabular-nums">
+                  {formatRaceTime(r.cs)}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {podiumNote(b.rows.length)}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+const podiumNote = (n: number) => (
+  <p className="text-xs text-[var(--sn-frost)]">
+    {n < 2
+      ? "Podium points need a second racer in the division."
+      : `Podium: ${SESH_POINTS.racePodium.join(" / ")} points. Everyone who enters gets ${SESH_POINTS.entry}.`}
+  </p>
+);
 
 // ------------------------------------------------------------------- bingo
 

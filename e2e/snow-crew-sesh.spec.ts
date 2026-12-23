@@ -142,3 +142,68 @@ test("the Sesh Wars landing points the whole mountain to a crew sesh", async ({
   await page.getByRole("link", { name: "Start a crew sesh" }).click();
   await expect(page).toHaveURL(/\/snow\/new\?sesh=1/, { timeout: 30_000 });
 });
+
+test("the seven wars: rookie firsts, a sanctioned race and divisions, on a phone", async ({
+  page,
+}) => {
+  await page.goto("/snow/new?mountain=bigwhite&sesh=1");
+  await page.getByLabel("Name the day").fill("War Day");
+  await page.getByLabel("Your name").fill("Ana");
+  await page.getByRole("button", { name: "Create the day" }).click();
+  await expect(page.getByTestId("crew-sesh")).toBeVisible({ timeout: 30_000 });
+
+  // All seven wars are on the page; Park Wars is the original page.
+  for (const w of [
+    "park",
+    "race",
+    "style",
+    "crew",
+    "mountain",
+    "rookie",
+    "apres",
+  ])
+    await expect(page.getByTestId(`war-${w}`)).toBeVisible();
+  await expect(page.getByTestId("war-park")).toHaveAttribute(
+    "href",
+    "/snow/sesh-wars",
+  );
+
+  // Rookie Wars shows only its own mode.
+  await page.getByTestId("war-rookie").click();
+  await expect(page.getByTestId("mode-rookie")).toBeVisible();
+  await expect(page.getByTestId("mode-photo")).toHaveCount(0);
+  await page.getByTestId("mode-rookie").click();
+  for (const id of ["lift", "turns", "stop"])
+    await page.getByTestId(`tick-rookie:${id}`).click();
+  await expect(page.getByTestId("sesh-trophies")).toContainText(
+    "Rising rookie",
+  );
+  await expect(page.getByTestId("sesh-table")).toContainText("12 pts");
+
+  // Race Wars: refuses without the official-course box, then ranks.
+  await page.getByTestId("war-race").click();
+  await page.getByTestId("mode-race").click();
+  await expect(page.getByTestId("race-panel")).toContainText("never times you");
+  await page.getByLabel("Race course name").fill("Resort GS Course");
+  await page.getByLabel("Official time", { exact: true }).fill("34.56");
+  await page.getByRole("button", { name: "Enter my time" }).click();
+  await expect(page.getByTestId("sesh-note")).toContainText("official time");
+  await page.getByTestId("race-official").check();
+  await page.getByRole("button", { name: "Enter my time" }).click();
+  await expect(page.getByTestId("race-board")).toContainText("34.56");
+  await expect(page.getByTestId("sesh-records")).toContainText(
+    "Resort GS Course 34.56",
+  );
+
+  // A time that couldn't come from a slip is turned away.
+  await page.getByLabel("Official time", { exact: true }).fill("1.20");
+  await page.getByTestId("race-official").check();
+  await page.getByRole("button", { name: "Enter my time" }).click();
+  await expect(page.getByTestId("sesh-note")).toContainText("slip");
+
+  // Division filter.
+  await page.getByLabel("Skill division").selectOption("advanced");
+  await expect(page.getByTestId("sesh-table")).toContainText(
+    "Nobody in this division yet.",
+  );
+});

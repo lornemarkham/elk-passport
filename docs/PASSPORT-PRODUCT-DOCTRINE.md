@@ -1212,6 +1212,13 @@ timed run belongs to a sanctioned, resort-run course and is not built. Whether
 this is an "elaborate social game" (§14) is still the owner's open call
 (`SESH-WARS.md` §9.1); this records what was built, it does not answer it.
 
+_Sesh Wars became seven Wars 2026-12-23_ (mission 2267): Park, Race, Style,
+Crew, Mountain, Rookie and Après Wars over the same crew tab, with skill
+divisions, derived trophies and personal records. Speed is still never timed
+by the product: Race Wars takes only the official time from a resort-run
+course, ranked within a skill division. Public cross-crew leaderboards are not
+built and wait for the owner (`SESH-WARS-WHOLE-MOUNTAIN.md` addendum).
+
 _SilverStar is Snow's flagship mountain 2026-11-28_ (owner brief "SESH WARS — SILVERSTAR SHOWCASE", mission 1188;
 `docs/product/snow/SILVERSTAR.md`): `/snow/silverstar` is the front door for the
 mountain a crew most likely skis. It starts a snow day there, quotes the

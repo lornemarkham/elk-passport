@@ -121,3 +121,59 @@ A shared day keeps working in a dead zone:
 4. Age model for younger riders is Snow Day's (a crew is invitation-only);
    the park competition's 13–17 protections are unchanged and separate.
 5. No push notifications; the tab polls every 5 s while visible.
+
+---
+
+# Addendum (M2267): everyone has a game, the seven Wars
+
+Sesh Wars is now seven Wars over the same crew tab (`src/domain/snow/sesh/wars.ts`).
+A War is a lens: it groups modes, names them and gives them a table. Nothing
+new is stored except three entry modes.
+
+| War           | Modes                                                | Notes                                             |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------- |
+| Park Wars     | (the original park competition)                      | `/snow/sesh-wars`, untouched, linked from the tab |
+| Race Wars     | `race`                                               | sanctioned, resort-run course only                |
+| Style Wars    | `style` (new), `outfit`                              | swag, stance, flat-ground tricks, park line       |
+| Crew Wars     | `video`, `bingo`, `custom`                           | funny videos, crew-written challenges             |
+| Mountain Wars | `photo`, `explore`, `landmark`, `vertical`, `trivia` |                                                   |
+| Rookie Wars   | `rookie` (new)                                       | eight firsts/next steps, +4 each, cap 16 a day    |
+| Après Wars    | `apres`                                              |                                                   |
+
+**Divisions.** Rookie (first-timer + beginner), Intermediate, Advanced, and a
+skier / snowboarder filter on every table. Race placings are ranked inside a
+skill division only, so a beginner is never racing an expert.
+
+**Race Wars and the speed rule.** Speed is still never measured or ranked on a
+public run: there is no timer in the app. Race Wars accepts only the official
+time (5 s to 30 min, hundredths) from a designated, resort-run, timed course,
+with the course named and a box ticked saying so. Podium points (15/10/7) need
+a second racer in the division; everyone who enters gets 5. The crew's word is
+the check: this app cannot verify a slip. No resort's race course list was read
+in this mission (a search found no course page for SilverStar, Big White or
+Winter Park), so no course is pre-filled and none is claimed.
+
+**Trophies and records** are derived, never stored (`trophiesOf`, `recordsOf`):
+style champion, comedian, eagle eye, après champion, crew pick, division race
+winner, explorer, chairlift brain, rising rookie, rookie graduate, crowd
+favourite. A person's own bests (vertical, best day, firsts, best time per
+course) sit under "Your bests".
+
+**Resort-sponsored events** have a typed seam (`RESORT_EVENTS`, `activeEvents`):
+a card shows only inside its dates and only with a published source. The list
+ships **empty**: no sponsor or event was invented.
+
+**Persistence.** `supabase/migrations/20261225000000_passport_snow_sesh_wars.sql`
+(widening only; owner pastes after 20261224; rollback
+`sesh-wars-categories-rollback.sql`). Without it, a shared day refuses the
+three new modes with a sentence; one-phone days work fully.
+
+**Not built (named, not resolved):**
+
+1. A **mountain-wide public leaderboard** across crews (and "open to the whole
+   mountain" competitions): it publishes people's results across accounts, a
+   privacy decision for the owner. Today "mountain-wide" is the crew's own day
+   (up to 24 people) plus the park competition's public page.
+2. Doctrine §14 "elaborate social games" is still the owner's call.
+3. Resort-sponsored events need a resort-provided source; none exists yet.
+4. Funny-video clips are still not stored (ADR 019); a still frame is shared.

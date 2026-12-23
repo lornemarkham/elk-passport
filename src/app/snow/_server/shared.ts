@@ -641,6 +641,13 @@ async function write(
         if (mine.data) return;
         throw new Declined("That entry couldn't be saved. Try again.");
       }
+      if (
+        inserted.error?.code === "23514" &&
+        (e.mode === "style" || e.mode === "rookie" || e.mode === "race")
+      )
+        throw new Declined(
+          "Style, Rookie and Race entries are warming up on this day. The rest of the sesh works.",
+        );
       return seshCheck(inserted.error);
     }
     case "seshRemove":
