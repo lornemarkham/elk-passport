@@ -55,7 +55,7 @@
 CREATE TABLE IF NOT EXISTS public.passport_sesh_riders (
   user_id uuid PRIMARY KEY REFERENCES auth.users (id) ON DELETE CASCADE,
   name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 2 AND 24),
-  home_mountain text NOT NULL CHECK (home_mountain IN ('silverstar', 'big-white', 'whistler-blackcomb')),
+  home_mountain text NOT NULL CHECK (home_mountain IN ('silverstar', 'big-white', 'whistler-blackcomb', 'winter-park')),
   sport text NOT NULL CHECK (sport IN ('ski', 'snowboard')),
   division text CHECK (division IN ('beginner', 'intermediate', 'advanced')),
   age_group text NOT NULL CHECK (age_group IN ('youth', 'adult')),
@@ -66,7 +66,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS passport_sesh_riders_name
 
 CREATE TABLE IF NOT EXISTS public.passport_sesh_features (
   id text PRIMARY KEY CHECK (id ~ '^[a-z0-9-]{3,60}$'),
-  mountain_id text NOT NULL CHECK (mountain_id IN ('silverstar', 'big-white', 'whistler-blackcomb')),
+  mountain_id text NOT NULL CHECK (mountain_id IN ('silverstar', 'big-white', 'whistler-blackcomb', 'winter-park')),
   name text NOT NULL CHECK (char_length(name) BETWEEN 2 AND 80),
   kind text NOT NULL CHECK (kind IN ('park-lane', 'jump', 'rail', 'box', 'roller', 'halfpipe', 'side-hit', 'jib')),
   sizes text[] NOT NULL DEFAULT '{}',
@@ -569,7 +569,31 @@ VALUES
   ('wb-highest-level', 'whistler-blackcomb', 'Highest Level Terrain Park', 'park-lane', '{xl}', 'Whistler Blackcomb',
    'Jumps, spines, rails and jibs designed with the expert rider in mind.',
    'approved', NULL, 'https://www.whistlerblackcomb.com/the-mountain/about-the-mountain/terrain-parks.aspx', 'Massive jumps, spines, rails and jibs designed with the expert rider in mind', '2026-11-10',
-   'Helmets are mandatory in this zone (Whistler Blackcomb).')
+   'Helmets are mandatory in this zone (Whistler Blackcomb).'),
+  ('wp-bouncer', 'winter-park', 'Bouncer', 'park-lane', '{small}', 'Base of the resort, Winter Park',
+   'A small park at the base of the resort, at the bottom of Larry Sales.',
+   'approved', NULL, 'https://www.winterparkresort.com/the-mountain/terrain-parks', 'Bouncer is a small terrain park located at the base of the resort at the bottom of Larry Sales.', '2026-12-22', NULL),
+  ('wp-starter', 'winter-park', 'Starter Park', 'park-lane', '{small}', 'Below Snoasis, Winter Park',
+   'A small park to start your journey into the terrain park world, in the resort''s own words.',
+   'approved', NULL, 'https://www.winterparkresort.com/the-mountain/terrain-parks', 'Starter Park is exactly that, a small park to start your journey into the terrain park world.', '2026-12-22', NULL),
+  ('wp-ash-cat', 'winter-park', 'Ash Cat', 'park-lane', '{small,medium}', 'Jack Kendrick trail, Winter Park',
+   'Small and medium features on Jack Kendrick, reached from the Prospector lift.',
+   'approved', NULL, 'https://www.winterparkresort.com/the-mountain/terrain-parks', 'Ash Cat, located on Jack Kendrick trail, is a small and medium feature park.', '2026-12-22', NULL),
+  ('wp-gangway', 'winter-park', 'Gangway', 'park-lane', '{medium}', 'Under the Prospector lift, Winter Park',
+   'Intermediate rails, boxes and jibs under the Prospector lift.',
+   'approved', NULL, 'https://www.winterparkresort.com/the-mountain/terrain-parks', 'Gangway, located under the Prospector lift, is a medium park with intermediate rails, boxes, and jibs.', '2026-12-22', NULL),
+  ('wp-re-railer', 'winter-park', 'Re-Railer', 'park-lane', '{medium}', 'Winter Park',
+   'The resort''s medium park for intermediate progression.',
+   'approved', NULL, 'https://www.winterparkresort.com/the-mountain/terrain-parks', 'Re-railer is a medium park that is the epicenter of progression and learning for intermediate riders.', '2026-12-22', NULL),
+  ('wp-rail-yard', 'winter-park', 'Rail Yard', 'park-lane', '{large}', 'Winter Park',
+   'A large park of creative, unique and challenging jibs and rails.',
+   'approved', NULL, 'https://www.winterparkresort.com/the-mountain/terrain-parks', 'Rail Yard is a large park featuring the most creative, unique and challenging jibs and rails.', '2026-12-22', NULL),
+  ('wp-lower-rail-yard', 'winter-park', 'Lower Rail Yard', 'park-lane', '{xl}', 'Winter Park, down to Snoasis',
+   'The largest and most technical park elements at Winter Park.',
+   'approved', NULL, 'https://www.winterparkresort.com/the-mountain/terrain-parks', 'Lower Rail Yard features the largest and most technical park elements at Winter Park Resort.', '2026-12-22', NULL),
+  ('wp-pipe', 'winter-park', 'Upper Rail Yard 18-foot pipe', 'halfpipe', '{}', 'Upper Rail Yard, Winter Park',
+   'The 18-foot pipe for transition riders, in Upper Rail Yard.',
+   'approved', NULL, 'https://www.winterparkresort.com/the-mountain/terrain-parks', 'Upper Rail Yard also is the home of the 18 foot pipe for the transition riders in the park.', '2026-12-22', NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- ── Storage: the clips bucket (only where Supabase Storage exists) ─────────
@@ -605,3 +629,11 @@ end
 $storage$;
 
 NOTIFY pgrst, 'reload schema';
+
+-- ── Winter Park (M2259) on a database that already ran the file above ──────
+-- A fresh run needs nothing here (the CHECKs above already list winter-park
+-- and the seed carries its rows). For an existing database, widen the CHECKs;
+-- run the Winter Park INSERT rows above again (ON CONFLICT DO NOTHING).
+--   ALTER TABLE public.passport_sesh_riders DROP CONSTRAINT <home_mountain check>;
+--   ALTER TABLE public.passport_sesh_features DROP CONSTRAINT <mountain_id check>;
+--   then re-add each with ('silverstar','big-white','whistler-blackcomb','winter-park').

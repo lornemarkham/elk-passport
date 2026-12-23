@@ -284,6 +284,7 @@ export const SESH_MOUNTAINS = [
   "silverstar",
   "big-white",
   "whistler-blackcomb",
+  "winter-park",
 ] as const;
 export type SeshMountain = (typeof SESH_MOUNTAINS)[number];
 export const isSeshMountain = (v: unknown): v is SeshMountain =>

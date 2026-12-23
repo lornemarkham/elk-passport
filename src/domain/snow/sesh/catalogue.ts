@@ -21,6 +21,7 @@ const BW_PARK = "https://www.bigwhite.com/events-activities/telus-park";
 const BW_COND = "https://www.bigwhite.com/mountain-conditions/park-conditions";
 const WB =
   "https://www.whistlerblackcomb.com/the-mountain/about-the-mountain/terrain-parks.aspx";
+const WP = "https://www.winterparkresort.com/the-mountain/terrain-parks";
 const CHECKED = "2026-11-10";
 
 const src = (url: string, quote: string): FeatureSource => ({
@@ -124,6 +125,139 @@ export const REAL_FEATURES: readonly Feature[] = [
       "Massive jumps, spines, rails and jibs designed with the expert rider in mind",
     ),
     note: "Helmets are mandatory in this zone (Whistler Blackcomb).",
+  },
+  {
+    id: "wp-bouncer",
+    mountainId: "winter-park",
+    name: "Bouncer",
+    kind: "park-lane",
+    sizes: ["small"],
+    where: "Base of the resort, Winter Park",
+    description:
+      "A small park at the base of the resort, at the bottom of Larry Sales.",
+    status: "approved",
+    source: {
+      url: WP,
+      quote:
+        "Bouncer is a small terrain park located at the base of the resort at the bottom of Larry Sales.",
+      checked: "2026-12-22",
+    },
+  },
+  {
+    id: "wp-starter",
+    mountainId: "winter-park",
+    name: "Starter Park",
+    kind: "park-lane",
+    sizes: ["small"],
+    where: "Below Snoasis, Winter Park",
+    description:
+      "A small park to start your journey into the terrain park world, in the resort's own words.",
+    status: "approved",
+    source: {
+      url: WP,
+      quote:
+        "Starter Park is exactly that, a small park to start your journey into the terrain park world.",
+      checked: "2026-12-22",
+    },
+  },
+  {
+    id: "wp-ash-cat",
+    mountainId: "winter-park",
+    name: "Ash Cat",
+    kind: "park-lane",
+    sizes: ["small", "medium"],
+    where: "Jack Kendrick trail, Winter Park",
+    description:
+      "Small and medium features on Jack Kendrick, reached from the Prospector lift.",
+    status: "approved",
+    source: {
+      url: WP,
+      quote:
+        "Ash Cat, located on Jack Kendrick trail, is a small and medium feature park.",
+      checked: "2026-12-22",
+    },
+  },
+  {
+    id: "wp-gangway",
+    mountainId: "winter-park",
+    name: "Gangway",
+    kind: "park-lane",
+    sizes: ["medium"],
+    where: "Under the Prospector lift, Winter Park",
+    description:
+      "Intermediate rails, boxes and jibs under the Prospector lift.",
+    status: "approved",
+    source: {
+      url: WP,
+      quote:
+        "Gangway, located under the Prospector lift, is a medium park with intermediate rails, boxes, and jibs.",
+      checked: "2026-12-22",
+    },
+  },
+  {
+    id: "wp-re-railer",
+    mountainId: "winter-park",
+    name: "Re-Railer",
+    kind: "park-lane",
+    sizes: ["medium"],
+    where: "Winter Park",
+    description: "The resort's medium park for intermediate progression.",
+    status: "approved",
+    source: {
+      url: WP,
+      quote:
+        "Re-railer is a medium park that is the epicenter of progression and learning for intermediate riders.",
+      checked: "2026-12-22",
+    },
+  },
+  {
+    id: "wp-rail-yard",
+    mountainId: "winter-park",
+    name: "Rail Yard",
+    kind: "park-lane",
+    sizes: ["large"],
+    where: "Winter Park",
+    description:
+      "A large park of creative, unique and challenging jibs and rails.",
+    status: "approved",
+    source: {
+      url: WP,
+      quote:
+        "Rail Yard is a large park featuring the most creative, unique and challenging jibs and rails.",
+      checked: "2026-12-22",
+    },
+  },
+  {
+    id: "wp-lower-rail-yard",
+    mountainId: "winter-park",
+    name: "Lower Rail Yard",
+    kind: "park-lane",
+    sizes: ["xl"],
+    where: "Winter Park, down to Snoasis",
+    description: "The largest and most technical park elements at Winter Park.",
+    status: "approved",
+    source: {
+      url: WP,
+      quote:
+        "Lower Rail Yard features the largest and most technical park elements at Winter Park Resort.",
+      checked: "2026-12-22",
+    },
+  },
+  {
+    id: "wp-pipe",
+    mountainId: "winter-park",
+    name: "Upper Rail Yard 18-foot pipe",
+    kind: "halfpipe",
+    sizes: [],
+    where: "Upper Rail Yard, Winter Park",
+    description: "The 18-foot pipe for transition riders, in Upper Rail Yard.",
+    status: "approved",
+    source: {
+      url: WP,
+      quote:
+        "Upper Rail Yard also is the home of the 18 foot pipe for the transition riders in the park.",
+      checked: "2026-12-22",
+    },
   },
 ];
 

@@ -87,6 +87,7 @@ export const MOUNTAIN_NAME: Record<string, string> = {
   silverstar: "SilverStar",
   "big-white": "Big White",
   "whistler-blackcomb": "Whistler Blackcomb",
+  "winter-park": "Winter Park",
 };
 export const mountainName = (id: string) =>
   MOUNTAIN_NAME[id] ?? mountainById(id)?.name ?? id;

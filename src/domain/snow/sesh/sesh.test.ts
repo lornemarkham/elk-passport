@@ -306,7 +306,7 @@ describe("the real catalogue", () => {
     for (const f of REAL_FEATURES) {
       expect(f.demo).toBeFalsy();
       expect(f.source?.url).toMatch(
-        /^https:\/\/www\.(bigwhite|whistlerblackcomb)\.com\//,
+        /^https:\/\/www\.(bigwhite|whistlerblackcomb|winterparkresort)\.com\//,
       );
       expect(f.source?.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
@@ -419,7 +419,7 @@ describe("the catalogue and the migration agree", () => {
     );
     for (const f of REAL_FEATURES) {
       const row = seed.slice(seed.indexOf(`('${f.id}'`));
-      const line = row.slice(0, row.indexOf("'2026-11-10'") + 12);
+      const line = row.slice(0, row.indexOf(`'${f.source!.checked}'`) + 12);
       expect(line, f.id).toContain(`'${f.mountainId}'`);
       expect(line, f.id).toContain(`'${f.source!.url}'`);
       expect(line, f.id).toContain(f.opens ? `'${f.opens}'` : "NULL");
