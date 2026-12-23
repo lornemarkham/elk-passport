@@ -54,3 +54,18 @@ funded sourcing pass from official pages. See Atlas asks in [README.md](README.m
 `landing` events carry `src`/`via` (`growth-engine.md`). Compare `src=guide-share`
 (shares that brought a visit), `denver-launch`, `utah-launch`, per host slug.
 Page-level views are in Vercel Web Analytics. Nothing is joined to a person.
+
+## M2256 (2026-12-22): business, after work, ski, Park Meadows
+
+- 34 more sourced stops (`stops.denver-south.json`, `stops.utah-wasatch.json`):
+  Lone Tree, Highlands Ranch, Centennial, Greenwood Village, DTC, Boulder,
+  I-70 ski areas, Sandy, Draper, Lehi, Provo, Wasatch resorts, national parks.
+  Method as above: Wikipedia REST summary, quote is a verbatim run of the page.
+- 15 new guides/itineraries, new theme "Business & after work".
+- `/markets/denver/near/park-meadows`: stops sorted by straight-line distance
+  from 10350 Park Meadows Drive (public business address), guides that touch the
+  area. No drive times (not backed by data).
+- Not done: tennis venues (none sourced), restaurants (Atlas has none), Utah
+  origin page, Atlas verified geography (Atlas ask unchanged: places for both markets).
+- Verified on a production build (port 3125, Supabase placeholders), Pixel 7
+  emulation: near page, guide tap-through, sources, no overflow, 44px targets.

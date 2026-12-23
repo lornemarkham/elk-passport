@@ -2,6 +2,8 @@ import denverCity from "./content/stops.denver-city.json";
 import denverTrips from "./content/stops.denver-trips.json";
 import utahSlc from "./content/stops.utah-slc.json";
 import utahTrips from "./content/stops.utah-trips.json";
+import denverSouth from "./content/stops.denver-south.json";
+import utahWasatch from "./content/stops.utah-wasatch.json";
 import { GUIDES } from "./guides.data";
 
 /**
@@ -55,7 +57,8 @@ export type Theme =
   | "winter"
   | "rainy-day"
   | "first-timer"
-  | "culture";
+  | "culture"
+  | "business";
 
 export type Part =
   "Morning" | "Midday" | "Afternoon" | "Evening" | "Day 1" | "Day 2" | "Day 3";
@@ -86,6 +89,8 @@ const ALL_STOPS = [
   ...denverTrips,
   ...utahSlc,
   ...utahTrips,
+  ...denverSouth,
+  ...utahWasatch,
 ] as unknown as readonly Stop[];
 
 export const STOPS: readonly Stop[] = ALL_STOPS;
@@ -106,6 +111,7 @@ export const THEME_LABEL: Readonly<Record<Theme, string>> = {
   "rainy-day": "Rainy day",
   "first-timer": "First time here",
   culture: "Culture",
+  business: "Business & after work",
 };
 
 export const guidesFor = (market: string): readonly Guide[] =>

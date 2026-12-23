@@ -6,6 +6,7 @@ import { MUNICIPALITIES } from "@/domain/discovery/towns";
 import { composeTownPage, townForPage } from "@/domain/towns/townPage";
 import { townPool } from "@/lib/towns/pool";
 import { MARKETS, composeMarket } from "@/domain/markets/markets";
+import { ORIGINS } from "@/domain/markets/near";
 import {
   ALL_GUIDES,
   guideIsIndexable,
@@ -119,7 +120,12 @@ function guidePages(): MetadataRoute.Sitemap {
     changeFrequency: "monthly" as const,
     priority: 0.6,
   }));
-  return [...hubs, ...pages];
+  const near = ORIGINS.map((o) => ({
+    url: siteUrl(`/markets/${o.market}/near/${o.slug}`),
+    changeFrequency: "monthly" as const,
+    priority: 0.6,
+  }));
+  return [...hubs, ...pages, ...near];
 }
 
 async function placePages(): Promise<MetadataRoute.Sitemap> {

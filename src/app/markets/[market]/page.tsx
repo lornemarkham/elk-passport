@@ -114,6 +114,14 @@ export default async function MarketPageRoute({ params }: Props) {
             {guidesFor(page.market.id).length} guides and day itineraries for{" "}
             {page.market.name}
           </Link>
+          {page.market.id === "denver" && (
+            <Link
+              href="/markets/denver/near/park-meadows"
+              className="ml-2 inline-flex min-h-11 items-center rounded-full border border-black px-5 text-sm font-bold"
+            >
+              Near Park Meadows
+            </Link>
+          )}
         </p>
       )}
 
