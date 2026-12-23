@@ -135,7 +135,7 @@ describe("stays", () => {
 describe("stayOrDrive", () => {
   it("states only published facts and names the road", () => {
     const t = stayOrDrive(daySheet(stops, facts, "2026-12-19")).join(" ");
-    expect(t).toMatch(/Silver Star road/);
+    expect(t).toMatch(/mountain road/);
     expect(t).toMatch(/check it/);
   });
 });

@@ -28,6 +28,7 @@ import { MountainMap } from "@/components/mountain/MountainMap";
 import { MountainPlanner } from "@/components/mountain/MountainPlanner";
 import { Panel } from "@/components/mountain/Panel";
 import { PlanPanel } from "@/components/mountain/PlanPanel";
+import { TerrainFinder } from "@/components/mountain/TerrainFinder";
 import { StayDecision } from "@/components/mountain/StayDecision";
 import mountainStyles from "@/components/mountain/mountain.module.css";
 import {
@@ -35,6 +36,7 @@ import {
   GetReady,
   LiftsAndRuns,
   StaySection,
+  Transit,
   TreeOuting,
 } from "@/components/mountain/Practical";
 import {
@@ -70,6 +72,7 @@ import {
   type Moment,
 } from "@/domain/silverstar/front";
 import type { MountainDestination } from "@/domain/mountain/destinations";
+import { depth } from "@/domain/mountain/units";
 import { dayLabel } from "@/domain/silverstar/series";
 import {
   christmasOn,
@@ -110,7 +113,10 @@ const NONE: VillageData = {
  * resort's calendar and clock for the e2e specs, as ADVENT_TODAY does. They
  * pin every mountain page (one template, one clock).
  */
-function resortClock(): { today: string; minutes: number } {
+function resortClock(zone: string = ZONE): {
+  today: string;
+  minutes: number;
+} {
   const now = new Date();
   const pinnedDay = process.env.SILVERSTAR_TODAY;
   const pinnedNow = /^(\d{2}):(\d{2})$/.exec(process.env.SILVERSTAR_NOW ?? "");
@@ -118,10 +124,10 @@ function resortClock(): { today: string; minutes: number } {
     today:
       pinnedDay && /^\d{4}-\d{2}-\d{2}$/.test(pinnedDay)
         ? pinnedDay
-        : localDay(now),
+        : localDay(now, zone),
     minutes: pinnedNow
       ? Number(pinnedNow[1]) * 60 + Number(pinnedNow[2])
-      : wallMinutes(now, ZONE),
+      : wallMinutes(now, zone),
   };
 }
 
@@ -149,7 +155,7 @@ export async function MountainHome({
 }) {
   const mountain = mountainById(dest.id);
   const facts = resortFacts(dest.id);
-  const { today, minutes } = resortClock();
+  const { today, minutes } = resortClock(dest.timeZone);
   const moment = momentAt(minutes);
   const chosen = resolveDate(date, today);
   const initial: ViewId = resolveView(view);
@@ -159,6 +165,7 @@ export async function MountainHome({
     villageData(null, undefined, {
       origin: dest.centre,
       withinKm: dest.withinKm,
+      zone: dest.timeZone,
     }).catch(() => NONE),
     VILLAGE_DEADLINE_MS,
     () => NONE,
@@ -197,7 +204,7 @@ export async function MountainHome({
             k: "Snow",
             v:
               live.report?.baseCm !== undefined
-                ? `${live.report.baseCm} cm base`
+                ? `${depth(live.report.baseCm, dest.units)} base`
                 : live.lifts
                   ? `${live.lifts.open}/${live.lifts.of} lifts`
                   : "reported",
@@ -434,6 +441,8 @@ export async function MountainHome({
                 <MountainTodaySection
                   today={mt.today}
                   resortConditionsUrl={facts?.links.conditions}
+                  zone={dest.timeZone}
+                  units={dest.units}
                 />
               ) : (
                 <>
@@ -461,6 +470,22 @@ export async function MountainHome({
               />
             </div>
           </Panel>
+
+          {dest.highlights && (
+            <Panel
+              view="lifts"
+              id="terrain"
+              kicker="Find your terrain"
+              title={`What kind of day at ${dest.name}?`}
+              line="Pick a mood. These are the mountain's own named places, in the resort's words. Open today, and how the snow is, are above."
+              testId="terrain-panel"
+            >
+              <TerrainFinder
+                mountain={dest.name}
+                highlights={dest.highlights}
+              />
+            </Panel>
+          )}
 
           <LiftsAndRuns
             dest={dest}
@@ -524,15 +549,15 @@ function MountainNow({
           sky && { k: "Weather", v: sky.highLow, s: sky.sky },
           r?.last24hCm !== undefined && {
             k: "New snow",
-            v: `${r.last24hCm} cm`,
+            v: depth(r.last24hCm, dest.units),
             s: "last 24 h",
           },
           r?.baseCm !== undefined && {
             k: "Base",
-            v: `${r.baseCm} cm`,
+            v: depth(r.baseCm, dest.units),
             s:
               r.seasonTotalCm !== undefined
-                ? `${r.seasonTotalCm} cm this season`
+                ? `${depth(r.seasonTotalCm, dest.units)} this season`
                 : undefined,
           },
           live.lifts && {
@@ -982,6 +1007,7 @@ async function VillageSections({
       >
         <StayDecision dest={dest} stops={stops} date={date} />
         <StaySection dest={dest} list={stays(stops, dest)} />
+        <Transit dest={dest} />
         <GetReady dest={dest} />
       </Panel>
 

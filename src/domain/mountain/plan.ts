@@ -215,7 +215,7 @@ export function stayOrDrive(sheet: DaySheet): string[] {
   if (sheet.season.state === "before")
     out.push("The resort's published season starts after this date.");
   out.push(
-    "Staying in the village puts first chair a walk away; driving up means the Silver Star road on the morning, so check it before you leave.",
+    "Staying in the village puts first chair a walk away; driving up means the mountain road on the morning, so check it before you leave.",
   );
   return out;
 }

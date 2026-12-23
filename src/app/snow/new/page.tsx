@@ -32,6 +32,7 @@ async function seedsFor(
     villageData(null, undefined, {
       origin: dest.centre,
       withinKm: dest.withinKm,
+      zone: dest.timeZone,
     })
       .then((v) => crewSeeds(v.stops, ids))
       .catch(() => []),

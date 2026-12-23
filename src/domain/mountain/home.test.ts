@@ -42,7 +42,11 @@ const mk = (p: Partial<Stop> & Pick<Stop, "id" | "title">): Stop => ({
 
 describe("one template, every mountain", () => {
   it("configures SilverStar and Big White, each with its own photo, colour and circle", () => {
-    expect(DESTINATIONS.map((d) => d.id)).toEqual(["silverstar", "big-white"]);
+    expect(DESTINATIONS.map((d) => d.id)).toEqual([
+      "silverstar",
+      "big-white",
+      "winter-park",
+    ]);
     expect(silverstar.hero).not.toBe(bigWhite.hero);
     expect(silverstar.accent).not.toBe(bigWhite.accent);
     expect(bigWhite.centre.latitude).toBeLessThan(silverstar.centre.latitude);

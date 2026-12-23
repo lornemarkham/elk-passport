@@ -5,6 +5,9 @@ import mainStreet from "./main-street.jpg";
 import chalet from "./chalet.jpg";
 import bigWhiteGhosts from "./big-white-ghosts.jpg";
 import bigWhiteGemLake from "./big-white-gem-lake.jpg";
+import winterParkVillage from "./winter-park-village.jpg";
+import winterParkBase from "./winter-park-base.jpg";
+import winterParkExpress from "./winter-park-express.jpg";
 
 /**
  * **Photographs of each mountain itself** (SilverStar M1891; Big White M1965), the same rule as Christmas's
@@ -89,6 +92,36 @@ export const PHOTOS = {
     author: "Hamedog",
     taken: "January 2006",
     ...BY_SA_3,
+  },
+  winterParkVillage: {
+    image: winterParkVillage,
+    alt: "Winter Park's village under a deep blue Colorado sky: the Village Cabriolet station, painted lodges and a snowy forested ridge behind",
+    focus: "50% 55%",
+    page: "https://commons.wikimedia.org/wiki/File:Winter_Park_Ski_Resort_-_Colorado_(13843211033).jpg",
+    author: "Murray Foubister",
+    taken: "March 2014",
+    license: "CC BY-SA 2.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/2.0",
+  },
+  winterParkBase: {
+    image: winterParkBase,
+    alt: "Snow-dusted spruce in Winter Park's village square, lodges behind and a ski run climbing the hill beyond",
+    focus: "55% 55%",
+    page: "https://commons.wikimedia.org/wiki/File:Winter_Park_Ski_Resort,_Colorado_-_panoramio.jpg",
+    author: "Robert Meszaros",
+    taken: "April 2010",
+    license: "CC BY 3.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/3.0",
+  },
+  winterParkExpress: {
+    image: winterParkExpress,
+    alt: "An Amtrak locomotive leading the ski train down a snowy line past Front Range rock faces",
+    focus: "60% 55%",
+    page: "https://commons.wikimedia.org/wiki/File:Winter_Park_Express_at_Plainview.jpg",
+    author: "Rocketdawg25",
+    taken: "March 2022",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
   },
 } as const satisfies Record<string, MountainPhoto>;
 

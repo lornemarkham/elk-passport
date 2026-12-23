@@ -1,4 +1,5 @@
 import { Card, Source } from "./kit";
+import { depth, type Units } from "@/domain/mountain/units";
 import {
   openText,
   readingLine,
@@ -19,7 +20,8 @@ const ChipLink = ({ href, children }: { href: string; children: string }) => (
   </a>
 );
 
-const cm = (n: number | undefined) => (n === undefined ? "—" : `${n} cm`);
+const depthOr = (n: number | undefined, units?: Units) =>
+  n === undefined ? "—" : depth(n, units);
 /** "2026-12-04" → "Fri, Dec 4"; anything that isn't a date stays as Atlas wrote it. */
 const ymdWords = (v: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(v)
@@ -39,11 +41,16 @@ const ymdWords = (v: string) =>
 export function MountainTodaySection({
   today,
   resortConditionsUrl,
+  zone,
+  units,
 }: {
   today: Today;
   resortConditionsUrl?: string;
+  /** The resort's time zone, for the time a reading was taken. */
+  zone?: string;
+  units?: Units;
 }) {
-  const line = readingLine(today.live);
+  const line = readingLine(today.live, new Date(), zone);
   const r = today.live.report;
   const t = today.terrain;
   return (
@@ -67,19 +74,27 @@ export function MountainTodaySection({
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
               <dt className="text-xs font-bold uppercase opacity-70">Base</dt>
-              <dd className="text-2xl font-black">{cm(r?.baseCm)}</dd>
+              <dd className="text-2xl font-black">
+                {depthOr(r?.baseCm, units)}
+              </dd>
             </div>
             <div>
               <dt className="text-xs font-bold uppercase opacity-70">24 h</dt>
-              <dd className="text-2xl font-black">{cm(r?.last24hCm)}</dd>
+              <dd className="text-2xl font-black">
+                {depthOr(r?.last24hCm, units)}
+              </dd>
             </div>
             <div>
               <dt className="text-xs font-bold uppercase opacity-70">7 days</dt>
-              <dd className="text-2xl font-black">{cm(r?.last7dCm)}</dd>
+              <dd className="text-2xl font-black">
+                {depthOr(r?.last7dCm, units)}
+              </dd>
             </div>
             <div>
               <dt className="text-xs font-bold uppercase opacity-70">Season</dt>
-              <dd className="text-2xl font-black">{cm(r?.seasonTotalCm)}</dd>
+              <dd className="text-2xl font-black">
+                {depthOr(r?.seasonTotalCm, units)}
+              </dd>
             </div>
           </dl>
           <p className="font-semibold">
@@ -130,7 +145,9 @@ export function MountainTodaySection({
                   <p>{d.sky}</p>
                   <p className="opacity-80">{d.highLow}</p>
                   <p className="opacity-80">
-                    {d.snowCm > 0 ? `${d.snowCm} cm snow` : "No snow"}
+                    {d.snowCm > 0
+                      ? `${depth(d.snowCm, units)} snow`
+                      : "No snow"}
                   </p>
                 </Card>
               </li>

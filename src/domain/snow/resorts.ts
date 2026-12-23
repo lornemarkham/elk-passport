@@ -49,7 +49,15 @@ export interface ResortFacts {
     readonly caveat: string;
   };
   /** Lift hours for the opening part of the season, when published. */
-  readonly liftHours?: Published<{ from: string; to: string; until?: string }>;
+  readonly liftHours?: Published<{
+    from: string;
+    to: string;
+    until?: string;
+    /** The first day these hours apply (the resort changed them on a date). */
+    since?: string;
+    /** Saturday and Sunday open earlier than weekdays (`from` is weekdays). */
+    weekendFrom?: string;
+  }>;
   /** What the resort's own status said on `checked` — not live. */
   readonly statusWhenChecked?: Published<string>;
   /**
@@ -69,6 +77,7 @@ export interface ResortFacts {
 }
 
 const SS = "https://www.skisilverstar.com";
+const WP = "https://www.winterparkresort.com";
 
 export const RESORTS: readonly ResortFacts[] = [
   {
@@ -202,6 +211,65 @@ export const RESORTS: readonly ResortFacts[] = [
         checked: "2026-11-08",
       },
       caveat: "Big White says “Opening is snow permitting”.",
+    },
+    onMountainKm: 4,
+  },
+  {
+    mountainId: "winter-park",
+    official: WP,
+    links: {
+      hours: `${WP}/the-mountain/hours-of-operation`,
+      conditions: `${WP}/the-mountain/mountain-report`,
+      lifts: `${WP}/the-mountain/mountain-report`,
+      webcams: [
+        { label: "Mountain cams", url: `${WP}/the-mountain/mountain-cams` },
+      ],
+      tickets: `${WP}/plan-your-trip/lift-tickets-ski-pass`,
+      events: `${WP}/things-to-do/events`,
+      dining: `${WP}/things-to-do/dining`,
+      activities: `${WP}/things-to-do`,
+    },
+    season: {
+      label: "Winter 2026/27",
+      opens: {
+        value: "2026-11-13",
+        quote: "First day of skiing & riding - Winter Park: November 13, 2026",
+        source: `${WP}/the-mountain/hours-of-operation`,
+        checked: "2026-12-22",
+      },
+      closes: {
+        value: "2027-04-18",
+        quote: "Last day of skiing & riding - Winter Park: April 18, 2027*",
+        source: `${WP}/the-mountain/hours-of-operation`,
+        checked: "2026-12-22",
+      },
+      also: [
+        {
+          label: "Mary Jane opening day",
+          date: {
+            value: "2026-12-19",
+            quote:
+              "First day of skiing & riding - Mary Jane: December 19, 2026",
+            source: `${WP}/the-mountain/hours-of-operation`,
+            checked: "2026-12-22",
+          },
+        },
+      ],
+      caveat:
+        "Winter Park marks its dates “Subject to weather and conditions”.",
+    },
+    liftHours: {
+      value: {
+        from: "09:00",
+        to: "16:00",
+        weekendFrom: "08:00",
+        since: "2026-12-05",
+        until: "2027-04-04",
+      },
+      quote:
+        "Lift Hours December 5, 2026 - April 4, 2027. Monday - Friday: 9am - 4pm. Saturday & Sunday: 8am - 4pm",
+      source: `${WP}/the-mountain/hours-of-operation`,
+      checked: "2026-12-22",
     },
     onMountainKm: 4,
   },
@@ -354,6 +422,11 @@ export function liftHoursOn(facts: ResortFacts | undefined, date?: string) {
   // "Opening Day to January 31": nothing before opening day.
   if (date && facts?.season && date < facts.season.opens.value)
     return undefined;
+  if (date && h.value.since && date < h.value.since) return undefined;
   if (date && h.value.until && date > h.value.until) return undefined;
+  // Saturday and Sunday open earlier where the resort says so.
+  const dow = date ? weekday(date) : 1;
+  if (h.value.weekendFrom && (dow === 0 || dow === 6))
+    return { ...h, value: { ...h.value, from: h.value.weekendFrom } };
   return h;
 }

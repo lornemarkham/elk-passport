@@ -32,6 +32,14 @@ export interface Mountain {
 
 export const MOUNTAINS: readonly Mountain[] = [
   {
+    id: "winter-park",
+    name: "Winter Park",
+    region: "Fraser Valley, Colorado",
+    latitude: 39.8869,
+    longitude: -105.7625,
+    site: "https://www.winterparkresort.com",
+  },
+  {
     id: "whistler-blackcomb",
     name: "Whistler Blackcomb",
     region: "Sea to Sky, BC",

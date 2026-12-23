@@ -59,9 +59,10 @@ export type TimePrecision = "day" | "minute";
  * for a date-only Event — see `statedDay`, which is what every caller reading
  * an Event's own timestamp should use.
  */
-export function localDay(at: Date | string): string {
+export function localDay(at: Date | string, zone: string = ZONE): string {
   const d = at instanceof Date ? at : new Date(at);
-  return Number.isNaN(d.getTime()) ? "" : ymd.format(d);
+  if (Number.isNaN(d.getTime())) return "";
+  return zone === ZONE ? ymd.format(d) : legalFormat(ymdUtc, d, zone);
 }
 
 /**
@@ -101,11 +102,12 @@ export function localDay(at: Date | string): string {
 export function statedDay(
   at: Date | string | undefined,
   precision?: TimePrecision,
+  zone: string = ZONE,
 ): string {
   if (at === undefined) return "";
   const d = at instanceof Date ? at : new Date(at);
   if (Number.isNaN(d.getTime())) return "";
-  return precision === "day" ? d.toISOString().slice(0, 10) : localDay(d);
+  return precision === "day" ? d.toISOString().slice(0, 10) : localDay(d, zone);
 }
 
 /**

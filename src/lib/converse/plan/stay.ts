@@ -83,7 +83,7 @@ export function compareStay(input: {
   const beds: StayLodging[] = [];
   const seen = new Set<string>();
   for (const e of pool) {
-    const s = stopFrom(e, scope.origin);
+    const s = stopFrom(e, scope.origin, scope.zone);
     if (!s || s.km > scope.withinKm) continue;
     if (!isLodging(s.title, s.subtype)) continue;
     if (venue && !namesPlace(s.title, venue)) continue;
