@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SafeImg } from "@/components/media/SafeImg";
 import { ArrowRight } from "lucide-react";
 import {
   mediaUrl,
@@ -74,11 +75,11 @@ export function OffBeatenCard({
         className={`relative aspect-[16/10] w-full overflow-hidden bg-[#0b1d33] ${wide ? "md:aspect-auto md:min-h-[22rem] md:w-[55%] md:shrink-0" : ""}`}
       >
         {photo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <SafeImg
             src={mediaUrl(f, photo.large ?? photo.file)}
             alt={photo.alt}
             loading="lazy"
+            fallback={<RidgeArt className="absolute inset-0 h-full w-full" />}
             className="absolute inset-0 h-full w-full object-cover object-[55%_30%] transition duration-500 group-hover:scale-[1.03]"
           />
         ) : (

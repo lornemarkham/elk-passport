@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { SafeImg } from "@/components/media/SafeImg";
 import { destinationFor } from "@/domain/experience/destination";
 import { formatEventWhen, ZONE } from "@/domain/experience/eventTime";
 import type { Experience } from "@/domain/experience/types";
@@ -136,8 +137,7 @@ export function LeadCard({
       </Link>
       {image ? (
         <div className="relative aspect-[16/10] overflow-hidden sm:aspect-auto sm:h-full sm:min-h-64">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <SafeImg
             src={image}
             alt={head.heroMedia?.alt ?? ""}
             className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
@@ -198,8 +198,7 @@ export function DiscoverCard({
       </Link>
       {image ? (
         <div className="aspect-[16/9] overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <SafeImg
             src={image}
             alt={head.heroMedia?.alt ?? ""}
             loading="lazy"
@@ -397,8 +396,7 @@ export function ShelfCard({ experience }: { readonly experience: Experience }) {
       className="group block w-56 shrink-0 sm:w-60"
     >
       <div className="aspect-[4/3] overflow-hidden rounded-xl border border-[#e9e6da]/10 bg-[#e9e6da]/[0.04]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <SafeImg
           src={image}
           alt={experience.heroMedia?.alt ?? ""}
           loading="lazy"
@@ -458,8 +456,7 @@ export function FeatureCard({
       </Link>
       {image && (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <SafeImg
             src={image}
             alt={head.heroMedia?.alt ?? ""}
             className="absolute inset-0 -z-10 h-full w-full object-cover opacity-70 transition-transform duration-[1200ms] group-hover:scale-[1.03]"
