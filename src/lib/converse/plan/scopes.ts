@@ -48,6 +48,7 @@ export function scopeFor(
       origin: mountain.centre,
       withinKm: mountain.withinKm,
       travel: "walk",
+      ...(mountain.timeZone ? { zone: mountain.timeZone } : {}),
       leaning,
     };
   const town = DISCOVERY_TOWNS.find((t) => t.id === at);

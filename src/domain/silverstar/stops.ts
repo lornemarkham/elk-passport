@@ -147,10 +147,13 @@ export interface Stop {
 }
 
 /** Minutes since local midnight (the resort's legal time) for a stated clock time. */
-function clockMinutes(iso: string | undefined): number | undefined {
+function clockMinutes(
+  iso: string | undefined,
+  zone: string,
+): number | undefined {
   if (!iso) return undefined;
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? undefined : wallMinutes(d, ZONE);
+  return Number.isNaN(d.getTime()) ? undefined : wallMinutes(d, zone);
 }
 
 const MUSIC = /\b(live music|concert|dj|karaoke|open mic|choir|live band)\b/i;
@@ -247,15 +250,15 @@ const WEEKDAY_NUM: Record<string, number> = {
   sunday: 7,
 };
 
-function whenOf(e: Experience): StopWhen {
+function whenOf(e: Experience, zone: string): StopWhen {
   const out: { -readonly [K in keyof StopWhen]: StopWhen[K] } = {};
   if (e.startTime) {
-    const day = statedDay(e.startTime, e.timePrecision);
+    const day = statedDay(e.startTime, e.timePrecision, zone);
     if (/^\d{4}-\d{2}-\d{2}$/.test(day)) out.day = day;
     // A publisher who printed only a date has no clock time to quote.
     if (e.timePrecision === "minute") {
-      out.startMin = clockMinutes(e.startTime);
-      out.endMin = clockMinutes(e.endTime);
+      out.startMin = clockMinutes(e.startTime, zone);
+      out.endMin = clockMinutes(e.endTime, zone);
     }
   }
   const a = e.availability;
@@ -299,6 +302,7 @@ const FAMILY_WORDS = /\b(santa|gingerbread|kids?|family|children)\b/i;
 export function stopFrom(
   e: Experience,
   origin: Origin = VILLAGE,
+  zone: string = ZONE,
 ): Stop | undefined {
   const g = e.geography?.coordinates;
   const lat = e.location?.latitude ?? g?.[1];
@@ -308,7 +312,7 @@ export function stopFrom(
   const km = distanceKm(origin, { latitude: lat, longitude: lng });
   const type = typeOf(e);
   const { cost, price } = costOf(e);
-  const when = whenOf(e);
+  const when = whenOf(e, zone);
   const setting = settingOf(e);
   const kids = kidsOf(e);
   const unknown: string[] = [];
@@ -357,13 +361,13 @@ export function stopFrom(
  */
 export function villageStops(
   pool: readonly Experience[],
-  opts: { withinKm?: number; origin?: Origin } = {},
+  opts: { withinKm?: number; origin?: Origin; zone?: string } = {},
 ): Stop[] {
   const within = opts.withinKm ?? VILLAGE_KM;
   const seen = new Set<string>();
   const out: Stop[] = [];
   for (const e of pool) {
-    const s = stopFrom(e, opts.origin);
+    const s = stopFrom(e, opts.origin, opts.zone);
     if (!s || s.km > within || s.type === "other") continue;
     const key = `${s.title.toLowerCase()}|${s.when.day ?? ""}|${s.km.toFixed(1)}`;
     if (seen.has(key)) continue;
@@ -380,12 +384,12 @@ export function villageStops(
  */
 export function otherStops(
   pool: readonly Experience[],
-  opts: { withinKm?: number; origin?: Origin } = {},
+  opts: { withinKm?: number; origin?: Origin; zone?: string } = {},
 ): Stop[] {
   const within = opts.withinKm ?? VILLAGE_KM;
   const seen = new Set<string>();
   return pool
-    .flatMap((e) => stopFrom(e, opts.origin) ?? [])
+    .flatMap((e) => stopFrom(e, opts.origin, opts.zone) ?? [])
     .filter((s) => s.type === "other" && s.km <= within)
     .filter((s) => !seen.has(s.id) && seen.add(s.id))
     .sort((a, b) => a.km - b.km || a.title.localeCompare(b.title));

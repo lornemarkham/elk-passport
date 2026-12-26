@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent worktrees and scratch copies under .claude/ are git-ignored
+    // copies of the tree; linting them double-counts warnings (M2271).
+    ".claude/**",
   ]),
 ]);
 

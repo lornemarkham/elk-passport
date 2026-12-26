@@ -1,3 +1,5 @@
+import { DEMO_COMPETITIONS } from "@/domain/competitions/demo";
+import { calendar } from "@/domain/competitions/season";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
@@ -28,6 +30,7 @@ import { MountainMap } from "@/components/mountain/MountainMap";
 import { MountainPlanner } from "@/components/mountain/MountainPlanner";
 import { Panel } from "@/components/mountain/Panel";
 import { PlanPanel } from "@/components/mountain/PlanPanel";
+import { TerrainFinder } from "@/components/mountain/TerrainFinder";
 import { StayDecision } from "@/components/mountain/StayDecision";
 import mountainStyles from "@/components/mountain/mountain.module.css";
 import {
@@ -35,6 +38,7 @@ import {
   GetReady,
   LiftsAndRuns,
   StaySection,
+  Transit,
   TreeOuting,
 } from "@/components/mountain/Practical";
 import {
@@ -70,6 +74,7 @@ import {
   type Moment,
 } from "@/domain/silverstar/front";
 import type { MountainDestination } from "@/domain/mountain/destinations";
+import { depth } from "@/domain/mountain/units";
 import { dayLabel } from "@/domain/silverstar/series";
 import {
   christmasOn,
@@ -88,6 +93,7 @@ import {
 } from "../_server/mountain";
 import { villageData, type VillageData } from "../_server/village";
 import { seshLive } from "../_server/seshLive";
+import { EventsBand } from "@/components/railjam/EventsBand";
 
 /** The village read can take longer than the live conditions on a cold start. */
 const VILLAGE_DEADLINE_MS = 9_000;
@@ -110,7 +116,10 @@ const NONE: VillageData = {
  * resort's calendar and clock for the e2e specs, as ADVENT_TODAY does. They
  * pin every mountain page (one template, one clock).
  */
-function resortClock(): { today: string; minutes: number } {
+function resortClock(zone: string = ZONE): {
+  today: string;
+  minutes: number;
+} {
   const now = new Date();
   const pinnedDay = process.env.SILVERSTAR_TODAY;
   const pinnedNow = /^(\d{2}):(\d{2})$/.exec(process.env.SILVERSTAR_NOW ?? "");
@@ -118,10 +127,10 @@ function resortClock(): { today: string; minutes: number } {
     today:
       pinnedDay && /^\d{4}-\d{2}-\d{2}$/.test(pinnedDay)
         ? pinnedDay
-        : localDay(now),
+        : localDay(now, zone),
     minutes: pinnedNow
       ? Number(pinnedNow[1]) * 60 + Number(pinnedNow[2])
-      : wallMinutes(now, ZONE),
+      : wallMinutes(now, zone),
   };
 }
 
@@ -149,7 +158,7 @@ export async function MountainHome({
 }) {
   const mountain = mountainById(dest.id);
   const facts = resortFacts(dest.id);
-  const { today, minutes } = resortClock();
+  const { today, minutes } = resortClock(dest.timeZone);
   const moment = momentAt(minutes);
   const chosen = resolveDate(date, today);
   const initial: ViewId = resolveView(view);
@@ -159,6 +168,7 @@ export async function MountainHome({
     villageData(null, undefined, {
       origin: dest.centre,
       withinKm: dest.withinKm,
+      zone: dest.timeZone,
     }).catch(() => NONE),
     VILLAGE_DEADLINE_MS,
     () => NONE,
@@ -197,7 +207,7 @@ export async function MountainHome({
             k: "Snow",
             v:
               live.report?.baseCm !== undefined
-                ? `${live.report.baseCm} cm base`
+                ? `${depth(live.report.baseCm, dest.units)} base`
                 : live.lifts
                   ? `${live.lifts.open}/${live.lifts.of} lifts`
                   : "reported",
@@ -434,6 +444,8 @@ export async function MountainHome({
                 <MountainTodaySection
                   today={mt.today}
                   resortConditionsUrl={facts?.links.conditions}
+                  zone={dest.timeZone}
+                  units={dest.units}
                 />
               ) : (
                 <>
@@ -461,6 +473,22 @@ export async function MountainHome({
               />
             </div>
           </Panel>
+
+          {dest.highlights && (
+            <Panel
+              view="lifts"
+              id="terrain"
+              kicker="Find your terrain"
+              title={`What kind of day at ${dest.name}?`}
+              line="Pick a mood. These are the mountain's own named places, in the resort's words. Open today, and how the snow is, are above."
+              testId="terrain-panel"
+            >
+              <TerrainFinder
+                mountain={dest.name}
+                highlights={dest.highlights}
+              />
+            </Panel>
+          )}
 
           <LiftsAndRuns
             dest={dest}
@@ -524,15 +552,15 @@ function MountainNow({
           sky && { k: "Weather", v: sky.highLow, s: sky.sky },
           r?.last24hCm !== undefined && {
             k: "New snow",
-            v: `${r.last24hCm} cm`,
+            v: depth(r.last24hCm, dest.units),
             s: "last 24 h",
           },
           r?.baseCm !== undefined && {
             k: "Base",
-            v: `${r.baseCm} cm`,
+            v: depth(r.baseCm, dest.units),
             s:
               r.seasonTotalCm !== undefined
-                ? `${r.seasonTotalCm} cm this season`
+                ? `${depth(r.seasonTotalCm, dest.units)} this season`
                 : undefined,
           },
           live.lifts && {
@@ -769,6 +797,7 @@ async function VillageSections({
   const daily = challengeOfDay(today);
   const weekly = challengeOfWeek(today);
   const door = seshDoor(sesh, dest.id, dest.name);
+  const proposals = calendar(DEMO_COMPETITIONS, { mountainId: dest.id });
   const bar = pubs(stops);
   const questions = mountainQuestions(dest.name);
   const ideas = dayIdeas(stops, dest, today, eat);
@@ -982,6 +1011,7 @@ async function VillageSections({
       >
         <StayDecision dest={dest} stops={stops} date={date} />
         <StaySection dest={dest} list={stays(stops, dest)} />
+        <Transit dest={dest} />
         <GetReady dest={dest} />
       </Panel>
 
@@ -1210,8 +1240,20 @@ async function VillageSections({
               <p className="text-xs opacity-70">
                 One competition, every mountain: riders answer each other across
                 parks, and each mountain&apos;s features have their own
-                champions.
+                champions. Not a park rider? Start a crew sesh instead: photos,
+                trivia, bingo, outfits and après for the whole family, skiing or
+                not.
               </p>
+              {proposals.length > 0 && (
+                <p
+                  className="text-xs text-[#f3c969]"
+                  data-testid="competition-proposals"
+                >
+                  Proposed, not announced:{" "}
+                  {proposals.map((c) => c.title).join("; ")}. See what an
+                  organizer-run event looks like, with fictional riders.
+                </p>
+              )}
             </div>
             <div className="flex flex-col items-start gap-2">
               <Link
@@ -1219,6 +1261,20 @@ async function VillageSections({
                 className="inline-flex min-h-12 items-center rounded-full border-2 border-[#2b2a27] bg-[#c8641e] px-6 text-sm font-extrabold text-white uppercase"
               >
                 {door.cta} →
+              </Link>
+              <Link
+                href={`/snow/new?mountain=${dest.id}&sesh=1`}
+                className="inline-flex min-h-11 items-center rounded-full border-2 border-[#efe6cf] px-5 text-sm font-extrabold uppercase"
+                data-testid="door-sesh-crew"
+              >
+                Whole mountain: start a crew sesh
+              </Link>
+              <Link
+                href={`/snow/sesh-wars/competitions?mountain=${dest.id}`}
+                className="inline-flex min-h-11 items-center rounded-full border-2 border-[#f3c969] px-5 text-sm font-extrabold text-[#f3c969] uppercase"
+                data-testid="door-competitions"
+              >
+                Local competitions at {dest.name}
               </Link>
               <Link
                 href={door.other.href}
@@ -1230,6 +1286,8 @@ async function VillageSections({
             </div>
           </div>
         </div>
+
+        <EventsBand resortId={dest.id} />
 
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white p-5 ring-1 ring-black/[0.07]">
           <p className="max-w-xl text-[#1b1712]/80">

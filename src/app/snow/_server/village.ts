@@ -55,6 +55,8 @@ const norm = (n: string): string =>
 export interface VillageArea {
   readonly origin: { readonly latitude: number; readonly longitude: number };
   readonly withinKm: number;
+  /** The resort's time zone; absent is the Okanagan's. */
+  readonly zone?: string;
 }
 
 export async function villageData(
@@ -66,7 +68,9 @@ export async function villageData(
   const experiences = read.outage
     ? []
     : read.candidates.map(candidateToExperience);
-  const opts = area ? { origin: area.origin, withinKm: area.withinKm } : {};
+  const opts = area
+    ? { origin: area.origin, withinKm: area.withinKm, zone: area.zone }
+    : {};
   const stops = villageStops(experiences, opts);
   const other = otherStops(experiences, opts);
   const resort: Record<string, { page?: string; menus: string[] }> = {};

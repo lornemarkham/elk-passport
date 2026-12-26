@@ -199,6 +199,8 @@ real Supabase Storage is first exercised in a deployed preview.
 
 ## 10. Not built (P1 / P2)
 
+_M2266: crews and crew challenges now exist for the whole mountain, as a Snow Day tab; see `SESH-WARS-WHOLE-MOUNTAIN.md`. The park competition itself is unchanged._
+
 Crews and crew challenges (Squadron Leader is shown locked), friends/follows
 (the feed uses "rivals" — riders you've faced), feature proposals UI (the
 function exists), moderation queue UI, notifications, link-preview images,

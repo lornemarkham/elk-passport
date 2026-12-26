@@ -377,3 +377,38 @@ describe("ordering a section around the person", () => {
     expect(nearestFirst(unplaced, VERNON)).toEqual(unplaced);
   });
 });
+
+describe("US entities (M2243 expansion) stay out of BC near-me", () => {
+  const at = (title: string, latitude: number, longitude: number) =>
+    withGeography(
+      { coordinates: [longitude, latitude] } as CandidateGeography,
+      title,
+    );
+  const US = [
+    at("Park City Main Street", 40.6461, -111.498),
+    at("Vail Village", 39.6403, -106.3742),
+    at("Breckenridge Main Street", 39.4817, -106.0384),
+  ];
+  const BC_PEOPLE = {
+    Vernon: { latitude: 50.267, longitude: -119.272 },
+    Kelowna: { latitude: 49.888, longitude: -119.496 },
+    Vancouver: { latitude: 49.2827, longitude: -123.1207 },
+    "Silver Star": { latitude: 50.36, longitude: -119.06 },
+  };
+
+  for (const [name, origin] of Object.entries(BC_PEOPLE)) {
+    it(`a person in ${name} gets none of them as near`, () => {
+      expect(nearYou(US, origin)).toEqual([]);
+      expect(placementCounts(US, origin)).toEqual({
+        near: 0,
+        far: 3,
+        unplaced: 0,
+      });
+    });
+  }
+
+  it("does not disturb a BC person's real near list", () => {
+    const bc = at("Polson Park", 50.2556, -119.2715);
+    expect(nearYou([...US, bc], BC_PEOPLE.Vernon)).toEqual([bc]);
+  });
+});

@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import { PHOTOS } from "@/components/silverstar/photos";
 import { Panel } from "@/components/mountain/Panel";
 import { StayPhoto } from "@/components/mountain/StayPhoto";
 import type {
@@ -385,5 +387,67 @@ export function LiftsAndRuns({
         </p>
       </div>
     </Panel>
+  );
+}
+
+/**
+ * **Arriving without a car** (Winter Park Express). The resort's own published
+ * lines about the train, each with its page, and the links to book. Passport
+ * states no fare and does not say a train is running today: the operators do.
+ */
+export function Transit({ dest }: { readonly dest: MountainDestination }) {
+  const t = dest.transit;
+  if (!t) return null;
+  const photo = PHOTOS[t.photo];
+  return (
+    <section
+      className="grid gap-5 overflow-hidden rounded-3xl bg-white ring-1 ring-black/[0.07] lg:grid-cols-[1fr_1.1fr]"
+      data-testid="transit"
+    >
+      <figure className="relative min-h-48 lg:min-h-full">
+        <Image
+          src={photo.image}
+          alt={photo.alt}
+          fill
+          loading="lazy"
+          sizes="(min-width: 1024px) 40vw, 100vw"
+          className="object-cover"
+          style={{ objectPosition: photo.focus }}
+        />
+        <figcaption className="absolute right-3 bottom-1.5">
+          <a
+            href={photo.page}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[10px] text-white/90 [text-shadow:0_1px_3px_rgba(0,0,0,0.6)] hover:underline"
+          >
+            Photo: {photo.author}, {photo.taken} · {photo.license}
+          </a>
+        </figcaption>
+      </figure>
+      <div className="space-y-3 p-5 sm:p-6">
+        <p className="text-xs font-black tracking-[0.2em] text-[var(--mt-accent)] uppercase">
+          No car, no problem
+        </p>
+        <h3 className="text-2xl font-black">🚆 {t.title}</h3>
+        <ul className="space-y-2 text-[#1b1712]/80">
+          {t.facts.map((f) => (
+            <li key={f.text} className="flex gap-2">
+              <span aria-hidden="true">•</span>
+              <span>{f.text}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm text-[#1b1712]/60">
+          As the resort published it (read 2026-12-22). Check the day&apos;s
+          timetable and book with the operators.
+        </p>
+        <div className="flex flex-col items-start gap-2">
+          {t.links.map((l) => (
+            <Ext key={l.url} l={l} />
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

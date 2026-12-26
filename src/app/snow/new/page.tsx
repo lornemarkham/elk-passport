@@ -32,6 +32,7 @@ async function seedsFor(
     villageData(null, undefined, {
       origin: dest.centre,
       withinKm: dest.withinKm,
+      zone: dest.timeZone,
     })
       .then((v) => crewSeeds(v.stops, ids))
       .catch(() => []),
@@ -53,9 +54,10 @@ export default async function NewSnowDay({
     again?: string;
     atlas?: string;
     with?: string;
+    sesh?: string;
   }>;
 }) {
-  const { mountain, again, atlas, with: picked } = await searchParams;
+  const { mountain, again, atlas, with: picked, sesh } = await searchParams;
   // Offered only where the database can hold a shared day (see readiness.ts).
   const [sharedReady, seeds] = await Promise.all([
     sharedDaysReady(),
@@ -71,6 +73,7 @@ export default async function NewSnowDay({
             atlasName={atlas?.slice(0, 80)}
             sharedReady={sharedReady}
             seeds={seeds}
+            sesh={sesh === "1"}
           />
         </main>
       </SnowPage>

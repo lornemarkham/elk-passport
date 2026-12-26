@@ -37,6 +37,7 @@ export function NewDay({
   atlasName,
   sharedReady = false,
   seeds = [],
+  sesh = false,
 }: {
   /**
    * Things already chosen for the day (cards picked on SilverStar's front
@@ -53,6 +54,8 @@ export function NewDay({
   atlasName?: string;
   /** The database can hold a shared day (migration applied). */
   sharedReady?: boolean;
+  /** Came from "start a crew sesh": open the day on its Sesh Wars tab. */
+  sesh?: boolean;
 }) {
   const router = useRouter();
   const [sentence, setSentence] = useState("");
@@ -93,6 +96,7 @@ export function NewDay({
           mountain: mountainId,
           atlas: atlasName,
           with: seeds.map((x) => x.id).join(",") || undefined,
+          sesh: sesh ? "1" : undefined,
         }))
           if (v) back.set(k, v);
         router.push(
@@ -162,7 +166,7 @@ export function NewDay({
             },
           });
       if (ask?.date) await send({ type: "when", date: ask.date.date });
-      router.push(`/snow/day/${made.id}`);
+      router.push(`/snow/day/${made.id}${sesh ? "?tab=sesh" : ""}`);
     } catch {
       setError("No signal — a shared day needs one to start.");
     } finally {
@@ -256,7 +260,7 @@ export function NewDay({
     const failed = writeDay(day);
     if (failed) return setError(failed);
     writeMe(id, hostId);
-    router.push(`/snow/day/${id}`);
+    router.push(`/snow/day/${id}${sesh ? "?tab=sesh" : ""}`);
   }
 
   return (

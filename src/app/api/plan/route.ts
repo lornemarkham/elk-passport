@@ -51,9 +51,11 @@ const limiter = rateLimiter({
 });
 
 /** The resort clock pin the mountain pages use, so a spec's "Saturday" is one day. */
-function today(now: Date): string {
+function today(now: Date, zone?: string): string {
   const pinned = process.env.SILVERSTAR_TODAY;
-  return pinned && /^\d{4}-\d{2}-\d{2}$/.test(pinned) ? pinned : localDay(now);
+  return pinned && /^\d{4}-\d{2}-\d{2}$/.test(pinned)
+    ? pinned
+    : localDay(now, zone);
 }
 
 /** Gemini through the gateway can take longer than the default window. */
@@ -109,7 +111,7 @@ async function plan(request: Request) {
 
   const started = performance.now();
   const now = new Date();
-  const day = today(now);
+  const day = today(now, scope.zone);
   const asked = typeof body.date === "string" ? body.date : "";
   const pageDate =
     /^\d{4}-\d{2}-\d{2}$/.test(asked) &&
@@ -175,7 +177,7 @@ async function plan(request: Request) {
       theme,
       today: day,
       pageDate,
-      nowMinutes: wallMinutes(now, ZONE),
+      nowMinutes: wallMinutes(now, scope.zone ?? ZONE),
       pool: pool.pool,
     },
     hooks,

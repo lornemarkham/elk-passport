@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { depth } from "@/domain/mountain/units";
 import { Panel } from "@/components/mountain/Panel";
 import { ViewLink } from "@/components/mountain/MountainControls";
 import { StopActions } from "@/components/silverstar/front/StopActions";
@@ -258,7 +259,7 @@ export function PlanPanel({
                     rel="noreferrer"
                     className="font-bold underline"
                   >
-                    DriveBC ↗
+                    {p.road.by.split(" (")[0]} ↗
                   </a>
                   )
                 </>
@@ -327,7 +328,10 @@ export function PlanPanel({
             {forecast && (
               <li data-testid="day-forecast">
                 Forecast: {forecast.sky}, {forecast.highLow}
-                {forecast.snowCm > 0 ? `, ${forecast.snowCm} cm of snow` : ""}.
+                {forecast.snowCm > 0
+                  ? `, ${depth(forecast.snowCm, dest.units)} of snow`
+                  : ""}
+                .
               </li>
             )}
             {live?.lifts ? (

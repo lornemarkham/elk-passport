@@ -137,6 +137,30 @@ export const DEMO_FEATURES: readonly Feature[] = [
     ["small"],
     "Rollers and a mini spine. Fictional.",
   ),
+  F(
+    "d-wp-bunny",
+    "winter-park",
+    "Bluebird Box",
+    "box",
+    ["small"],
+    "A wide, low box for first slides. Fictional.",
+  ),
+  F(
+    "d-wp-tabletop",
+    "winter-park",
+    "Fraser Tabletop",
+    "jump",
+    ["medium"],
+    "A medium tabletop with a smooth landing. Fictional.",
+  ),
+  F(
+    "d-wp-rails",
+    "winter-park",
+    "Moffat Rails",
+    "rail",
+    ["medium"],
+    "Two rails to trade runs on. Fictional.",
+  ),
 ];
 
 const NAMES = [
@@ -172,7 +196,12 @@ const NAMES = [
   "Rascal",
 ];
 
-const MOUNTAINS = ["silverstar", "big-white", "whistler-blackcomb"] as const;
+const MOUNTAINS = [
+  "silverstar",
+  "big-white",
+  "whistler-blackcomb",
+  "winter-park",
+] as const;
 const DIVS: readonly Division[] = ["beginner", "intermediate", "advanced"];
 
 /** A tiny deterministic PRNG (mulberry32). */
@@ -256,7 +285,7 @@ export function demoWorld(t0: number): World {
   const riders: Rider[] = NAMES.map((name, i) => ({
     id: `d-r${String(i + 1).padStart(2, "0")}`,
     name,
-    homeMountain: MOUNTAINS[i % 3],
+    homeMountain: MOUNTAINS[i % MOUNTAINS.length],
     sport: (i % 5 === 2 || i % 5 === 4 ? "ski" : "snowboard") as Sport,
     division: DIVS[i % 3],
     // Six of the thirty are 13–17 — the demo shows how they're protected.

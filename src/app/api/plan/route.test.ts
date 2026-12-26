@@ -76,6 +76,9 @@ describe("/api/plan", () => {
 
   it("turns a place down by tap with no words and no model", async () => {
     vi.stubEnv("SILVERSTAR_TODAY", "2026-11-29");
+    // Hermetic: no AI switched on, whatever the machine running this has set.
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("CONVERSE_PROVIDER", "");
     const first = await (
       await post({ said: "a day for two, lunch and coffee", at: "silverstar" })
     ).json();

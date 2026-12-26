@@ -70,6 +70,18 @@ ADMIN_TOKEN=test ATLAS_API_URL=http://localhost:3123 npx next start -p 3127
 E2E_PORT=3127 E2E_ATLAS_STANDIN=http://localhost:3123 npx playwright test e2e/insiders.spec.ts
 ```
 
+**Markets (Denver)**: the saved corpus holds no Denver record, so
+`markets.spec.ts`'s two Denver tests skip unless the stand-in adds its own
+fixture of fictional Denver events, dated from the day it starts
+(`e2e/support/markets-fixture.mjs`). They need their own stand-in, so the
+product shape's corpus is unchanged:
+
+```bash
+node e2e/support/atlas-standin.mjs docs/product/critic/evidence/atlas-candidates-2026-10-11.json.gz 3126 --markets
+ATLAS_API_URL=http://localhost:3126 npx next start -p 3128
+E2E_PORT=3128 E2E_ATLAS=1 E2E_MARKETS=1 npx playwright test e2e/markets.spec.ts   # 3 passed
+```
+
 **CourtQueue on a club night** — the club and tonight's night are one document
 each, so every badminton spec wants a server nobody else is using:
 

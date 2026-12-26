@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { chosenFor, isSharedId, type Person } from "@/domain/snow/day";
 import { countdownToDay, phaseOf, type Phase } from "@/domain/snow/prep";
+import { CrewSesh } from "./CrewSesh";
 import { useSharedSnowDay, useSnowDay, type DayState } from "./store";
 import { TABS, type TabKey } from "./tabs";
 import { Card, SoftLink, btn, field, styles } from "./kit";
@@ -79,9 +80,13 @@ function DayScreen({ id, state }: { id: string; state: DayState }) {
   const [opening, setOpening] = useState<TabKey | null>(null);
   const openingPhase = day ? phaseOf(day.date, localDay(new Date())) : null;
   useEffect(() => {
-    if (openingPhase && opening === null)
+    if (openingPhase && opening === null) {
+      // "Start a crew sesh" lands on the sesh tab (?tab=sesh), once.
+      const asked = new URLSearchParams(window.location.search).get("tab");
+      const wanted = TABS.find(([k]) => k === asked)?.[0];
       /* eslint-disable-next-line react-hooks/set-state-in-effect -- decided once, when the day first loads */
-      setOpening(START_TAB[openingPhase]);
+      setOpening(wanted ?? START_TAB[openingPhase]);
+    }
   }, [openingPhase, opening]);
 
   if (status === "loading")
@@ -167,7 +172,14 @@ function DayScreen({ id, state }: { id: string; state: DayState }) {
       window.scrollTo?.({ top: 0 });
     },
     crew: shared ? crew : undefined,
-    shared: shared ? { id, isOwner: shared.isOwner } : undefined,
+    shared: shared
+      ? {
+          id,
+          isOwner: shared.isOwner,
+          seshReady: shared.seshReady,
+          queued: shared.queued,
+        }
+      : undefined,
   };
 
   return (
@@ -266,7 +278,7 @@ function DayScreen({ id, state }: { id: string; state: DayState }) {
       {problem && (
         <p
           role="alert"
-          className="mb-3 rounded-xl border border-[var(--sn-glow)] p-3 text-sm font-semibold"
+          className="sticky top-28 z-10 mb-3 rounded-xl border border-[var(--sn-glow)] bg-[#0b1d33] p-3 text-sm font-semibold"
           data-testid="problem"
         >
           {problem}
@@ -282,6 +294,7 @@ function DayScreen({ id, state }: { id: string; state: DayState }) {
         {active === "crew" && <CrewTab {...props} />}
         {active === "hype" && <HypeTab {...props} />}
         {active === "play" && <PlayTab {...props} />}
+        {active === "sesh" && <CrewSesh {...props} />}
         {active === "mountain" && <MountainTab {...props} />}
         {active === "memories" && <MemoriesTab {...props} />}
       </div>

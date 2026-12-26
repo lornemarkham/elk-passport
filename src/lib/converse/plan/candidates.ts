@@ -62,6 +62,8 @@ export interface Scope {
   readonly withinKm: number;
   /** Mountains: a village you walk; towns: places you drive between. */
   readonly travel: "walk" | "drive";
+  /** The place's time zone; absent is the Okanagan's. */
+  readonly zone?: string;
   /** A theme an experience brings with it (Christmas, Date Night…). */
   readonly leaning?: readonly Interest[];
 }
@@ -241,7 +243,7 @@ export function retrieve(
   for (const w of wishes) named[w.name] = "missing";
 
   for (const e of pool) {
-    const s = stopFrom(e, scope.origin);
+    const s = stopFrom(e, scope.origin, scope.zone);
     if (!s || s.km > radius) continue;
     const asked = wishes.find((w) => namesPlace(s.title, w.name))?.name;
     const key = `${sameName(s.title)}|${s.when.day ?? ""}`;

@@ -45,6 +45,13 @@ export interface MountainDestination {
   readonly onAccent: string;
   /** One line under the headline. */
   readonly line: string;
+  /**
+   * The IANA zone the resort keeps time in. Absent means the Okanagan's
+   * `America/Vancouver`, which is what every Canadian mountain here uses.
+   */
+  readonly timeZone?: string;
+  /** How a visitor reads snow depth: Canadian mountains in cm, American in inches. */
+  readonly units?: "metric" | "imperial";
   /** Who this mountain is, in a breath (the hero's strapline). */
   readonly tagline?: string;
   /** Starter sentences under the ask box: what people most want to know. */
@@ -68,6 +75,41 @@ export interface MountainDestination {
   readonly practical?: Practical;
   /** Where a mountain day continues past the boundary (a town, a valley). */
   readonly beyond?: Beyond;
+  /** The resort's own named places to ski, ride and play, for "find your terrain". */
+  readonly highlights?: readonly Highlight[];
+  /** A way to arrive that is not a car, when the resort publishes one. */
+  readonly transit?: Transit;
+}
+
+export type Vibe = "learn" | "cruise" | "steep" | "park" | "night" | "family";
+
+/**
+ * **One place or experience, in the resort's own words** (Winter Park,
+ * 2026-12-22). `quote` is verbatim and `source` is the page it was read on, so
+ * the card can say who is talking. Identity, never a condition: nothing here
+ * says what is open today, how much snow there is, or what anything costs.
+ */
+export interface Highlight {
+  readonly id: string;
+  readonly emoji: string;
+  readonly title: string;
+  readonly vibes: readonly Vibe[];
+  readonly quote: string;
+  readonly source: string;
+  /** A date the resort published, shown beside the card ("opens Dec 19"). */
+  readonly note?: string;
+}
+
+/**
+ * **Arriving without a car** (Winter Park Express). Every fact is the resort's
+ * published line with its page; tickets and today's running are the
+ * operators' to say, and the links go to them.
+ */
+export interface Transit {
+  readonly title: string;
+  readonly photo: MountainPhotoId;
+  readonly facts: readonly { readonly text: string; readonly source: string }[];
+  readonly links: readonly PracticalLink[];
 }
 
 export interface PracticalLink {
@@ -112,7 +154,10 @@ export type MountainPhotoId =
   | "mainStreet"
   | "chalet"
   | "bigWhiteGhosts"
-  | "bigWhiteGemLake";
+  | "bigWhiteGemLake"
+  | "winterParkVillage"
+  | "winterParkBase"
+  | "winterParkExpress";
 
 /**
  * **What a visitor can do on a mountain, named the way they'd say it.** Each
@@ -340,6 +385,227 @@ export const DESTINATIONS: readonly MountainDestination[] = [
     onAccent: "#ffffff",
     line: "Snow ghosts, champagne powder and a village you ski right through. Bring your crew. Go have a day.",
     christmasAt: "big-white",
+    activities: [
+      "ski",
+      "nordic",
+      "tubing",
+      "skating",
+      "lessons",
+      "programs",
+      "non-skier",
+    ],
+    favourites: false,
+  },
+  {
+    id: "winter-park",
+    name: "Winter Park",
+    where: "above Fraser, Colorado",
+    path: "/snow/winter-park",
+    centre: { latitude: 39.8869, longitude: -105.7625 },
+    withinKm: 4,
+    timeZone: "America/Denver",
+    units: "imperial",
+    hero: "winterParkVillage",
+    second: "winterParkBase",
+    accent: "#0b6fb8",
+    glow: "#7fd0ff",
+    onAccent: "#ffffff",
+    line: "Colorado's Playground, ninety minutes from Denver. Bumps, groomers, a gondola and a ski train. Bring your crew. Go have a day.",
+    tagline: "Colorado's Playground, 67 miles from Denver",
+    asks: [
+      "Which lifts and runs are open?",
+      "Coffee before first chair",
+      "Après with live music",
+      "A first-timer day with the kids",
+      "Take the ski train from Denver",
+      "Where do we eat in Winter Park town?",
+    ],
+    character: [
+      "Mary Jane's bumps, steeps and trees",
+      "Beginner-friendly Discovery Park",
+      "A ski train from Denver Union Station",
+    ],
+    practical: {
+      stay: [
+        {
+          label: "Lodging at the resort",
+          url: "https://www.winterparkresort.com/plan-your-trip/hotel-lodging",
+          by: "Winter Park Resort",
+        },
+        {
+          label: "Deals and packages",
+          url: "https://www.winterparkresort.com/plan-your-trip/deals-and-packages",
+          by: "Winter Park Resort",
+        },
+      ],
+      passes: [
+        {
+          label: "Lift tickets and passes",
+          url: "https://www.winterparkresort.com/plan-your-trip/lift-tickets-ski-pass",
+          by: "Winter Park Resort",
+        },
+        {
+          label: "Ikon Pass at Winter Park",
+          url: "https://www.ikonpass.com/en/local-passes/winter-park-resort",
+          by: "Ikon Pass",
+        },
+        {
+          label: "Lessons",
+          url: "https://www.winterparkresort.com/plan-your-trip/snowboard-ski-lessons",
+          by: "Winter Park Resort",
+        },
+        {
+          label: "Rentals",
+          url: "https://www.winterparkresort.com/plan-your-trip/snowboard-ski-rentals",
+          by: "Winter Park Resort",
+        },
+      ],
+      road: {
+        label: "Road conditions on COtrip",
+        url: "https://www.cotrip.org",
+        by: "Colorado Department of Transportation",
+      },
+    },
+    transit: {
+      title: "Take the train: the Winter Park Express",
+      photo: "winterParkExpress",
+      facts: [
+        {
+          text: "A seasonal train between Denver Union Station and the resort, run with Amtrak and CDOT.",
+          source:
+            "https://www.winterparkresort.com/plan-your-trip/getting-here/winter-park-express",
+        },
+        {
+          text: "Dates: December 10, 2026 to April 4, 2027, Thursday to Sunday.",
+          source:
+            "https://www.winterparkresort.com/plan-your-trip/getting-here/winter-park-express",
+        },
+        {
+          text: "Departs Denver at 7:00 am and the resort at 4:35 pm; about 2.5 hours each way.",
+          source:
+            "https://www.winterparkresort.com/plan-your-trip/getting-here/winter-park-express",
+        },
+        {
+          text: "The platform is just west of the Moffat Tunnel, steps from the base. Skis and snowboards ride as a carry-on at no extra charge.",
+          source:
+            "https://www.winterparkresort.com/plan-your-trip/getting-here/winter-park-express",
+        },
+      ],
+      links: [
+        {
+          label: "Winter Park Express: the resort's page",
+          url: "https://www.winterparkresort.com/plan-your-trip/getting-here/winter-park-express",
+          by: "Winter Park Resort",
+        },
+        {
+          label: "Tickets on Amtrak",
+          url: "https://www.amtrak.com/winterparkexpress",
+          by: "Amtrak",
+        },
+        {
+          label: "All the ways to get here",
+          url: "https://www.winterparkresort.com/plan-your-trip/getting-here",
+          by: "Winter Park Resort",
+        },
+      ],
+    },
+    highlights: [
+      {
+        id: "discovery-park",
+        emoji: "🐣",
+        title: "Discovery Park",
+        vibes: ["learn", "family"],
+        quote: "The welcoming slopes of Discovery Park",
+        source: "https://www.winterparkresort.com",
+      },
+      {
+        id: "gemini",
+        emoji: "🚡",
+        title: "Gemini Express",
+        vibes: ["learn", "family", "cruise"],
+        quote:
+          "On the Winter Park side of the mountain, right near the base, and is an excellent way to access beginner terrain like Discovery Park.",
+        source: "https://www.winterparkresort.com",
+      },
+      {
+        id: "galloping-goose",
+        emoji: "🪿",
+        title: "Galloping Goose",
+        vibes: ["learn", "family"],
+        quote:
+          "On the Mary Jane side of the mountain, the Galloping Goose is great for young skiers and riders looking for some practice laps and doesn't require a lift ticket.",
+        source: "https://www.winterparkresort.com",
+      },
+      {
+        id: "groomers",
+        emoji: "🌲",
+        title: "Scenic groomers and tree-lined trails",
+        vibes: ["cruise"],
+        quote:
+          "From easygoing groomers and tree-lined trails to Mary Jane's legendary bumps and wide-open views above trees, every lap offers another way to experience the mountain.",
+        source: "https://www.winterparkresort.com",
+      },
+      {
+        id: "mary-jane",
+        emoji: "⛰️",
+        title: "Mary Jane",
+        vibes: ["steep"],
+        quote: "Mary Jane's legendary bumps, steeps and trees",
+        source: "https://www.winterparkresort.com",
+        note: "Opens for skiing and riding Saturday, December 19, 2026",
+      },
+      {
+        id: "railyard",
+        emoji: "🛹",
+        title: "Railyard terrain parks",
+        vibes: ["park"],
+        quote:
+          "An 18-foot superpipe and more than 80 other innovative, progressive features that we're always re-configuring",
+        source:
+          "https://www.winterparkresort.com/the-mountain/mountain-information",
+      },
+      {
+        id: "sunspot",
+        emoji: "🌄",
+        title: "Gondola to The Lodge at Sunspot",
+        vibes: ["night", "cruise", "family"],
+        quote:
+          "Sweeping views of the Continental Divide on the way to The Lodge at Sunspot for dining, drinks, and mountaintop events.",
+        source: "https://www.winterparkresort.com",
+        note: "Live music Thursday to Saturday nights; free gondola ride after 4 pm",
+      },
+      {
+        id: "tubing",
+        emoji: "🛷",
+        title: "Coca-Cola Tubing Hill",
+        vibes: ["family", "night"],
+        quote: "Race down the lanes at Coca-Cola Tubing Hill.",
+        note: "GlowNight Tubing runs Thursday to Saturday nights, the resort's family guide says",
+        source: "https://www.winterparkresort.com",
+      },
+      {
+        id: "snowcat",
+        emoji: "🔥",
+        title: "Snowcat and S'mores tour",
+        vibes: ["night", "family"],
+        quote:
+          "Climb inside a heated snowcat cab to learn about the mountain while you take in sunset views, then settle in around the fire at Lunch Rock for some hot cocoa and s'mores.",
+        source: "https://www.winterparkresort.com",
+      },
+    ],
+    beyond: {
+      town: "Winter Park and Fraser",
+      asks: [
+        {
+          label: "Dinner and a brewery in downtown Winter Park",
+          ask: "dinner or a brewery in downtown Winter Park after skiing",
+        },
+        {
+          label: "Hot Sulphur Springs after a ski day",
+          ask: "hot springs near Winter Park Colorado",
+        },
+      ],
+    },
     activities: [
       "ski",
       "nordic",

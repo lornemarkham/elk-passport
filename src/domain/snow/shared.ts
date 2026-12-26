@@ -13,6 +13,9 @@ import {
 } from "./day";
 import { isAbility, isDiscipline } from "./ability";
 import type { Prediction } from "./predictions";
+import { MODES, entriesOf, type SeshBallot, type SeshEntry } from "./sesh/crew";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * **A snow day shared between phones: rows in, one `SnowDay` out; one
@@ -143,6 +146,26 @@ export interface SharedRows {
     readonly id: string;
     readonly title: string;
   })[];
+  /**
+   * Crew sesh (`passport_snow_sesh_*`, 20261224000000). Absent while that
+   * migration is not applied: a shared day then simply has no entries.
+   */
+  readonly sesh_entries?: readonly (Authored & {
+    readonly id: string;
+    readonly mode: string;
+    readonly challenge_id: string;
+    readonly d: string;
+    readonly kind: string;
+    readonly body: string | null;
+    readonly n: number | null;
+    readonly pick: number | null;
+    readonly clip: boolean;
+    readonly has_photo: boolean;
+  })[];
+  readonly sesh_ballots?: readonly {
+    readonly entry_id: string;
+    readonly user_id: string;
+  }[];
 }
 
 /** An id for somebody who is no longer in the day. Matches no person. */
@@ -228,6 +251,40 @@ export function assemble(rows: SharedRows): SnowDay {
       src: photoPath(rows.adventure.id, m.id),
       at: m.created_at,
     }));
+
+  const seshEntries: SeshEntry[] = [...(rows.sesh_entries ?? [])]
+    .sort(byTime)
+    .filter((e) => who(e.user_id) && e.mode in MODES)
+    .map((e) => ({
+      id: e.id,
+      mode: e.mode as SeshEntry["mode"],
+      challengeId: e.challenge_id,
+      personId: who(e.user_id),
+      d: e.d,
+      at: e.created_at,
+      kind: e.kind as SeshEntry["kind"],
+      ...(e.body ? { text: e.body } : {}),
+      ...(e.n !== null ? { n: e.n } : {}),
+      ...(e.pick !== null ? { pick: e.pick } : {}),
+      ...(e.clip ? { clip: true } : {}),
+      ...(e.has_photo ? { photoId: e.id } : {}),
+    }));
+  const seshIds = new Set(seshEntries.map((e) => e.id));
+  const seshBallots: SeshBallot[] = (rows.sesh_ballots ?? []).flatMap((b) =>
+    who(b.user_id) && seshIds.has(b.entry_id)
+      ? [{ entryId: b.entry_id, personId: who(b.user_id) }]
+      : [],
+  );
+  // An entry's picture is a photo of the day, read through the same route.
+  for (const e of seshEntries)
+    if (e.photoId)
+      photos.push({
+        id: e.id,
+        personId: e.personId,
+        caption: e.text ?? "",
+        src: photoPath(rows.adventure.id, e.id),
+        at: e.at,
+      });
 
   const guessesOf = new Map<string, Record<string, boolean>>();
   for (const g of rows.guesses) {
@@ -322,6 +379,8 @@ export function assemble(rows: SharedRows): SnowDay {
     })),
     predictions,
     chat,
+    seshEntries,
+    seshBallots,
   };
 }
 
@@ -368,6 +427,19 @@ export type Op =
       readonly on: boolean;
     }
   | { readonly k: "photo"; readonly caption: string; readonly src: string }
+  | {
+      readonly k: "seshEntry";
+      readonly entry: SeshEntry;
+      readonly src: string | null;
+      /** An earlier answer to the same prompt that this one replaces. */
+      readonly replaces: string | null;
+    }
+  | { readonly k: "seshRemove"; readonly id: string }
+  | {
+      readonly k: "seshVote";
+      readonly entryId: string;
+      readonly on: boolean;
+    }
   | { readonly k: "moment"; readonly text: string }
   | { readonly k: "unmoment"; readonly id: string }
   | { readonly k: "checkin"; readonly spot: string | null }
@@ -487,6 +559,19 @@ export function plan(
     case "moment":
       if (!mine(action.moment.personId)) return refuse(ONLY_YOU);
       break;
+    case "seshEntry":
+      if (!mine(action.entry.personId)) return refuse(ONLY_YOU);
+      if (!UUID.test(action.entry.id)) return refuse("That entry isn't valid.");
+      break;
+    case "seshVote":
+      if (!mine(action.personId)) return refuse(ONLY_YOU);
+      break;
+    case "seshRemove":
+      if (
+        !authorOrHost(entriesOf(day).find((e) => e.id === action.id)?.personId)
+      )
+        return refuse(NOT_YOURS);
+      break;
     case "removePhoto":
       if (!authorOrHost(day.photos.find((p) => p.id === action.id)?.personId))
         return refuse(NOT_YOURS);
@@ -595,6 +680,24 @@ function opsFor(before: SnowDay, after: SnowDay, a: Action): Op[] {
       return [{ k: "unmoment", id: a.id }];
     case "moment":
       return [{ k: "moment", text: after.moments.at(-1)!.text }];
+    case "seshEntry": {
+      const entry = entriesOf(after).find((e) => e.id === a.entry.id);
+      if (!entry || entriesOf(before).some((e) => e.id === entry.id)) return [];
+      const kept = new Set(entriesOf(after).map((e) => e.id));
+      const replaced = entriesOf(before).find((e) => !kept.has(e.id));
+      return [
+        {
+          k: "seshEntry",
+          entry,
+          src: a.photo?.src ?? null,
+          replaces: replaced?.id ?? null,
+        },
+      ];
+    }
+    case "seshRemove":
+      return [{ k: "seshRemove", id: a.id }];
+    case "seshVote":
+      return [{ k: "seshVote", entryId: a.entryId, on: a.on }];
     case "checkIn":
       return [{ k: "checkin", spot: after.checkIns.at(-1)!.spot }];
     case "checkOut":
@@ -789,6 +892,59 @@ export function parseAction(raw: unknown): Action | null {
           }
         : null;
     }
+    case "seshEntry": {
+      const e = r.entry;
+      if (!obj(e)) return null;
+      const photo = r.photo;
+      if (
+        photo !== undefined &&
+        !(obj(photo) && str(photo.src, 700_000) && PHOTO.test(photo.src))
+      )
+        return null;
+      if (
+        !(
+          str(e.id, 80) &&
+          str(e.mode, 20) &&
+          str(e.challengeId, 64) &&
+          str(e.personId, 80) &&
+          str(e.d, 10) &&
+          str(e.kind, 10)
+        ) ||
+        !(e.text === undefined || str(e.text, 400)) ||
+        !(e.n === undefined || typeof e.n === "number") ||
+        !(e.pick === undefined || typeof e.pick === "number") ||
+        !(e.clip === undefined || typeof e.clip === "boolean") ||
+        !(e.mode in MODES)
+      )
+        return null;
+      return {
+        type: t,
+        entry: {
+          id: e.id,
+          mode: e.mode as SeshEntry["mode"],
+          challengeId: e.challengeId,
+          personId: e.personId,
+          d: e.d,
+          kind: e.kind as SeshEntry["kind"],
+          ...(e.text !== undefined ? { text: e.text } : {}),
+          ...(e.n !== undefined ? { n: e.n } : {}),
+          ...(e.pick !== undefined ? { pick: e.pick } : {}),
+          ...(e.clip ? { clip: true } : {}),
+        },
+        ...(photo ? { photo: { src: (photo as { src: string }).src } } : {}),
+      };
+    }
+    case "seshRemove":
+      return ids("id") ? { type: t, id: r.id as string } : null;
+    case "seshVote":
+      return ids("entryId", "personId") && typeof r.on === "boolean"
+        ? {
+            type: t,
+            entryId: r.entryId as string,
+            personId: r.personId as string,
+            on: r.on,
+          }
+        : null;
     case "moment": {
       const m = r.moment;
       return obj(m) && str(m.id, 80) && str(m.personId, 80) && str(m.text, 400)

@@ -1,6 +1,7 @@
 import { awards, standings } from "./scoring";
 import { challengeById } from "./challenges";
 import { chosenFor, type SnowDay } from "./day";
+import { seshRecapLines } from "./sesh/recap";
 
 /**
  * **The recap: what the day was, in the order a person would tell it.**
@@ -95,6 +96,7 @@ export function recapText(day: SnowDay): string {
       lines.push(`${p.happened ? "✅" : "❌"} ${p.text}`),
     );
   }
+  lines.push(...seshRecapLines(day));
   const best = r.moments[0];
   if (best) lines.push("", `“${best.text}” — ${best.who}`);
   const next = r.ideas[0];

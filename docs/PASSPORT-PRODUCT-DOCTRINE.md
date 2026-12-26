@@ -1202,6 +1202,69 @@ head-to-head challenges, and the mountain votes champions in. Its fictional
 activity lives only in `/snow/sesh-wars/demo`, on the visitor's own phone,
 never beside real riders.
 
+_Sesh Wars grew to the whole mountain 2026-12-23_ (owner brief "SESH WARS: THE
+WHOLE MOUNTAIN", mission 2266; `docs/product/snow/SESH-WARS-WHOLE-MOUNTAIN.md`):
+a crew competition, in a Snow Day's own Sesh Wars tab, for everyone on the
+hill, skiing or not: photos, a funny clip, exploring, outfits, trivia, bingo,
+mystery landmarks, après and the crew's own challenges, scored by the crew's
+votes and a daily table, with a shared recap. It times and ranks no speed; a
+timed run belongs to a sanctioned, resort-run course and is not built. Whether
+this is an "elaborate social game" (§14) is still the owner's open call
+(`SESH-WARS.md` §9.1); this records what was built, it does not answer it.
+
+_Sesh Wars became seven Wars 2026-12-23_ (mission 2267): Park, Race, Style,
+Crew, Mountain, Rookie and Après Wars over the same crew tab, with skill
+divisions, derived trophies and personal records. Speed is still never timed
+by the product: Race Wars takes only the official time from a resort-run
+course, ranked within a skill division. Public cross-crew leaderboards are not
+built and wait for the owner (`SESH-WARS-WHOLE-MOUNTAIN.md` addendum).
+
+_Sesh Wars grew local competitions 2026-12-23_ (owner brief "SESH WARS: LOCAL
+COMPETITION PLATFORM", mission 2268; `docs/product/snow/COMPETITIONS.md`,
+[ADR 031](architecture/decisions/031-local-competitions-one-reducer-two-tiers.md)
+proposed): `/snow/sesh-wars/competitions` is where resorts, ski shops, clubs
+and independent organizers run real events — registration, beginner /
+intermediate / expert divisions, ski and snowboard, individual and team,
+judging and a crowd vote, official timing, photos and clips, live
+leaderboards, sponsors and prizes, season standings, a calendar and awards.
+Private crew challenges and Park Wars are untouched. Two lines are code, not
+copy: **nothing real is announced until its organizer approves it** (and the
+resort's permission, safety and a waiver are on record), and **Passport takes
+no payment** (a paid event says how to pay the organizer, who records it).
+SilverStar's rail jam and club slalom are _proposals_, labelled, with
+fictional riders in a device-only sandbox. **This reconciles, and does not
+overturn,** M2266's "speed is never timed": a timed event needs a named
+timekeeper on a designated, resort-run course, and only the timekeeper's
+official numbers are imported; there is still no clock in Passport. Under-13s
+never show pictures; under-18s show a first name only. **Named, not resolved:**
+§14 "elaborate social games" (is an organizer-run event platform §6 or §14?);
+cross-crew public leaderboards (an event's board is public once announced; an
+always-on mountain-wide board is still not built); payments and organizer
+accounts, which are the owner's. Events live on the organizer's device until
+a shared tier is approved. It answers no question in §15.
+
+_Sesh Wars grew event management 2026-12-23_ (mission 2270;
+`docs/product/snow/EVENT-MANAGEMENT.md`): the SilverStar Rail Jam pilot became an
+organizer's working tool: public event page, age and skill divisions, capacity
+and waitlist, organizer-approved waivers with guardian consent for minors, fee
+and refund _records_, prepared reminders, volunteers and judges, gated digital
+check-in, a dashboard of what needs attention, sponsor pipeline, post-event
+report, feedback, and repeat / season creation. Lines that are code: **the
+organizer approves before anything is public; Passport takes no money and sends
+no message; a freed place is offered by the organizer.** Still on the organizer's
+device; accounts, payments, processors and minors' data retention are the
+owner's and PROTECTED. Names no open question in §15 as resolved; §14 "elaborate
+social games" versus an organizer tool stays open.
+
+_The Rail Jam pilot became demo-ready 2026-12-23_ (mission 2283;
+`docs/product/snow/RAIL-JAM-PILOT.md` "Coordinator walk-through"): one guided
+path on a phone through the labelled sample event "SilverStar Rail Jam — demo",
+reset in one tap, from opening registration to published, printed and exported
+results, with `/rail-jam/about` saying plainly what one device can and can't
+do. `/rail-jam` is the coordinator's entry point and the competitions platform
+links to it — a reversible HYPOTHESIS; the two event models are not merged.
+Nothing in §14 or §15 is resolved by it.
+
 _SilverStar is Snow's flagship mountain 2026-11-28_ (owner brief "SESH WARS — SILVERSTAR SHOWCASE", mission 1188;
 `docs/product/snow/SILVERSTAR.md`): `/snow/silverstar` is the front door for the
 mountain a crew most likely skis. It starts a snow day there, quotes the
@@ -1665,6 +1728,56 @@ From the owner's _Go Have a Day organic growth engine_ brief (missions 1431,
   swapped into a template never qualifies. Vernon is first.
 
 This answers no question in §15.
+
+### A new market is shown only as far as Atlas holds it (2026-12-21)
+
+From the owner's _P1 — United States market launch_ brief (mission 2209), recorded
+in [`product/markets/README.md`](product/markets/README.md): Go Have a Day is a
+North American brand, but Atlas's corpus is not yet. Measured on the production
+corpus that day, Denver has 384 events and nothing else, Park City 74 events and
+nothing else, Salt Lake City one event.
+
+- **`/markets/denver` and `/markets/utah` say what is on** — today, this weekend,
+  the next 30 days, what is running — from Atlas's own dated events, and **list
+  every other capability** (date night, family, ski, road trips, game days, food
+  and drink, a whole day) **as "not yet" with the number behind it.** A capability
+  turns on by itself when Atlas holds enough places of the right kind there
+  (12 described records); no flag is edited. §7's _a fiction_ and §12's _silence
+  removes nothing_ both apply: a page for a place we cannot send anybody around
+  is not launched.
+- **A market with fewer than 12 dated events is a 404**, is not offered to a
+  visitor, and is never listed. A market is indexable only with a written,
+  sourced lead, enough events and enough venues (the town-page rule).
+- **Dates, never clocks:** Atlas keeps one timezone and drops the publisher's
+  offset, so a stated date is the fact and no hour is printed.
+- A visitor near Denver, Salt Lake City or Park City is offered one line on
+  Discovery; everyone else sees nothing new.
+- **Named, not resolved:** the shared location picker (ADR 020) still covers BC
+  towns only. Adding US towns would offer planners a start with no places to
+  build a day from; it waits for Atlas places. Answers no question in §15.
+
+### Sourced guides where Atlas has no places yet (2026-12-22)
+
+From the owner's _P0 — Growth and market launch_ brief (mission 2211), recorded in
+[`product/markets/GUIDES-M2211.md`](product/markets/GUIDES-M2211.md): the owner
+told this mission not to wait for Atlas and to source destination content
+independently. `/markets/<market>/guides` therefore holds guides (a list with a
+lead) and day itineraries (the same, in the order of a day) for Denver and Utah.
+
+- **Every stop is a place plus one sentence a fetched page states, the page, the
+  day it was read, and a verbatim quote that was machine-checked against the
+  page text.** No stop without them is shipped. This is the Snow-resort-facts and
+  local-favourites exception (Passport keeps a sourced fact Atlas lacks), widened
+  from a handful of businesses to a destination's stops.
+- **No price, opening hour, ticket, season date, distance or superlative is
+  printed** (a unit test fails the build on one), and each page sends the reader
+  to the place for them. No restaurant is recommended: none is sourced.
+- **Atlas stays the record when it has one.** These pages are an interim, labelled
+  independent guide; when Atlas holds a place it should replace the stop.
+- **Named, not resolved:** §17's "Atlas understands; Passport inspires" and §1's
+  "not a directory" are strained by a hand-sourced list. The owner's brief
+  overrides for this launch; whether the stops should move into Atlas
+  (and by whose mission) is open. Answers no question in §15.
 
 ### Something new: ideas you never considered, on five boards (2026-12-17)
 

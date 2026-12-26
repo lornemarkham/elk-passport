@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, MapPin } from "lucide-react";
 import type { OffBeatenCardModel } from "@/domain/discovery/offBeatenPath";
+import { OffBeatenPhoto } from "@/components/featured/OffBeatenPhoto";
 import { SuggestSomething } from "@/components/contributions/SuggestSomething";
 
 /**
@@ -78,14 +79,7 @@ function OffBeatenTile({ card: c }: { readonly card: OffBeatenCardModel }) {
       className="group relative flex h-full min-h-[22rem] min-w-0 flex-col overflow-hidden rounded-2xl bg-white text-[#111] shadow-sm ring-1 ring-black/10"
     >
       <div className="relative aspect-[3/2] w-full shrink-0 overflow-hidden bg-black/[0.06]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- own or Atlas-hosted photographs */}
-        <img
-          src={c.image.src}
-          alt={c.image.alt}
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-        />
+        <OffBeatenPhoto src={c.image.src} alt={c.image.alt} />
         <span className="absolute top-3 left-3 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-white uppercase backdrop-blur">
           {c.label}
         </span>

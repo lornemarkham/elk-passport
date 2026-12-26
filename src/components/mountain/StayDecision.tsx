@@ -156,7 +156,7 @@ export function StayDecision({
             )}
             {p?.road && (
               <li>
-                🛣️ Driving up means the Silver Star road in winter:{" "}
+                🛣️ Driving up means the road to {dest.name} in winter:{" "}
                 <a
                   href={p.road.url}
                   target="_blank"
