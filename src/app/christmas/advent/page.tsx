@@ -73,27 +73,6 @@ export default async function AdventPage({
     : stage === "before"
       ? [{ n: 0, date: today, door: false }]
       : openDays(today);
-  const corpus = days.length
-    ? await christmasPageFinds({ at, km: prefs.km, ages: prefs.ages }, today)
-    : { finds: [], experiences: [] };
-  const plans = planDays(days, corpus.finds, prefs, {
-    at,
-    townName,
-    today,
-    now: new Date(),
-  });
-  const moviesWho: Record<string, string> = {
-    family: "family",
-    couple: "date",
-    friends: "grownups",
-    solo: "grownups",
-  };
-  const moviesHref = `/christmas/movies?${new URLSearchParams({
-    ...(prefs.who ? { who: moviesWho[prefs.who] ?? "family" } : {}),
-    stream: "1",
-    at,
-  })}#movie-night`;
-  const lightsTown = (TOWNS as readonly string[]).includes(at);
   const toGo = daysBetween(today, dayOf(1).date);
 
   return (
@@ -152,30 +131,100 @@ export default async function AdventPage({
               </Suspense>
             </div>
           </header>
-          <div className="mx-auto max-w-3xl px-4 pt-4 sm:px-6 sm:pt-5">
-            <AdventCalendar
-              plans={plans}
+          <Suspense
+            fallback={
+              <div
+                className="mx-auto max-w-3xl px-4 pt-4 sm:px-6 sm:pt-5"
+                data-testid="advent-loading"
+                role="status"
+              >
+                <p className="text-sm font-semibold text-[var(--gh-ink-soft)]">
+                  Opening the doors around {townName}…
+                </p>
+              </div>
+            }
+          >
+            <AdventDoors
+              at={at}
+              townName={townName}
+              days={days}
               today={today}
               stage={stage}
               preview={preview}
               prefs={prefs}
-              said={hasSaid(prefs)}
-              townName={townName}
-              lightsHref={`/christmas/lights${lightsTown ? `?at=${at}` : ""}`}
-              moviesHref={moviesHref}
-              plannerBase={`/christmas/itinerary?at=${encodeURIComponent(at)}`}
-              outage={Boolean(corpus.outage)}
             />
-            <p className="mt-8 text-sm text-[var(--gh-ink-soft)]">
-              A real event is behind a door only on a day its own listing
-              confirms, and only when it is placed within your distance. Ideas
-              say they&apos;re ideas and name no venue, time or price. Nothing
-              needs an account: what you open and complete stays on this
-              browser.
-            </p>
-          </div>
+          </Suspense>
         </main>
       </ThemeProvider>
     </>
+  );
+}
+
+/**
+ * The doors themselves. They wait on the Christmas corpus (a cold instance
+ * can take many seconds to read it), so they stream in behind the page shell
+ * rather than holding the whole page — a visitor who taps Advent always gets
+ * the header at once (QA-3eafee545839f50d).
+ */
+async function AdventDoors({
+  at,
+  townName,
+  days,
+  today,
+  stage,
+  preview,
+  prefs,
+}: {
+  at: string;
+  townName: string;
+  days: AdventDay[];
+  today: string;
+  stage: ReturnType<typeof stageOf>;
+  preview: boolean;
+  prefs: ReturnType<typeof readPrefs>;
+}) {
+  const corpus = days.length
+    ? await christmasPageFinds({ at, km: prefs.km, ages: prefs.ages }, today)
+    : { finds: [], experiences: [] };
+  const plans = planDays(days, corpus.finds, prefs, {
+    at,
+    townName,
+    today,
+    now: new Date(),
+  });
+  const moviesWho: Record<string, string> = {
+    family: "family",
+    couple: "date",
+    friends: "grownups",
+    solo: "grownups",
+  };
+  const moviesHref = `/christmas/movies?${new URLSearchParams({
+    ...(prefs.who ? { who: moviesWho[prefs.who] ?? "family" } : {}),
+    stream: "1",
+    at,
+  })}#movie-night`;
+  const lightsTown = (TOWNS as readonly string[]).includes(at);
+  return (
+    <div className="mx-auto max-w-3xl px-4 pt-4 sm:px-6 sm:pt-5">
+      <AdventCalendar
+        plans={plans}
+        today={today}
+        stage={stage}
+        preview={preview}
+        prefs={prefs}
+        said={hasSaid(prefs)}
+        townName={townName}
+        lightsHref={`/christmas/lights${lightsTown ? `?at=${at}` : ""}`}
+        moviesHref={moviesHref}
+        plannerBase={`/christmas/itinerary?at=${encodeURIComponent(at)}`}
+        outage={Boolean(corpus.outage)}
+      />
+      <p className="mt-8 text-sm text-[var(--gh-ink-soft)]">
+        A real event is behind a door only on a day its own listing confirms,
+        and only when it is placed within your distance. Ideas say they&apos;re
+        ideas and name no venue, time or price. Nothing needs an account: what
+        you open and complete stays on this browser.
+      </p>
+    </div>
   );
 }
